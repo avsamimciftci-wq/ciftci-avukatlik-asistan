@@ -83,6 +83,24 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px 96px; }
 .kutu small { color: var(--soluk); font-size: 13.5px; line-height: 1.3; }
 .kutu .rozet { position: absolute; top: 10px; right: 10px; }
 .kutu.genis { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; }
+/* Ana ekran kutuları: her biri kendi kurumsal renginde (üst şerit, ikon zemini, hafif renk geçişi) */
+.kutu { --r: #6b6862; border-top: 4px solid var(--r);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--r) 9%, var(--kart)) 0%, var(--kart) 62%); }
+.kutu .ik { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+  color: #fff; background: linear-gradient(145deg, color-mix(in srgb, var(--r) 82%, #fff), var(--r)); box-shadow: 0 3px 8px color-mix(in srgb, var(--r) 35%, transparent); }
+.kutu b { letter-spacing: .1px; }
+.kutu:active { transform: translateY(1px); }
+.r-takvim  { --r: #a07a2e; }  /* altın: duruşma */
+.r-gorevler{ --r: #2f5d9a; }  /* lacivert: görevler */
+.r-isler   { --r: #a8322a; }  /* bordo: süreli işler */
+.r-sohbet  { --r: #18806e; }  /* zümrüt: sohbet */
+.r-ekip    { --r: #6a4c9c; }  /* mor: ekip */
+.r-buro    { --r: #3f5468; }  /* arduvaz: büro bilgileri */
+.r-ayarlar { --r: #6b6862; }  /* gri: ayarlar */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .kutu { background: linear-gradient(165deg, color-mix(in srgb, var(--r) 22%, var(--kart)) 0%, var(--kart) 70%); }
+}
+:root[data-theme="dark"] .kutu { background: linear-gradient(165deg, color-mix(in srgb, var(--r) 22%, var(--kart)) 0%, var(--kart) 70%); }
 /* Okunmamış sohbet mesajı: kutu kırmızı yanıp söner */
 .kutu.yanip-son { border: 2px solid var(--kirmizi); animation: yanip-son 1.1s ease-in-out infinite; }
 @keyframes yanip-son { 0%, 100% { background: var(--kart); } 50% { background: var(--kirmizi); color: #fff; } }
