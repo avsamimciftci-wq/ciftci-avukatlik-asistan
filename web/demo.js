@@ -54,6 +54,11 @@
     { id: 2, kisi_id: 6, metin: "Gölbaşı keşif avansını öğleden önce yatırıyorum, makbuzu masraf olarak gireceğim.", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "08:12") },
     { id: 3, kisi_id: 2, metin: "Teşekkürler. Bilirkişi raporu itirazı taslağı hazır, öğlen kontrol ederim.", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "08:20") },
     { id: 4, kisi_id: 8, metin: "Yılmaz İnşaat'tan Kerem Bey aradı, toplantıyı perşembe 16:00 olarak teyit etti.", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "09:02") },
+    { id: 5, kisi_id: 6, metin: "", tur: "resim", yol: "logo.png", dosya_adi: "makbuz.jpg", created_at: zaman(0, "11:40") },
+    { id: 6, kisi_id: 6, metin: "Keşif avansı yatırıldı 👆", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "11:41"), yanit_id: 2 },
+    { id: 7, kisi_id: 1, metin: "Eline sağlık Deniz.", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "11:52"), yanit_id: 6 },
+    { id: 8, kisi_id: 2, metin: "", tur: "dosya", yol: "#", dosya_adi: "Bilirkişi raporuna itiraz.pdf", created_at: zaman(0, "13:05") },
+    { id: 9, kisi_id: 2, metin: "Taslak ekte, bakabilir misiniz?", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "13:05") },
   ];
   const masraflar = [
     { id: 1, tur: "avans", tarih: g(-20), muvekkil: "Ali VURAL", esas_no: "2026/31 E.", aciklama: "Havale", tutar: 15000, yol: null, giren_id: 8, islendi: true, islendi_at: zaman(-19, "10:00") },
@@ -64,7 +69,7 @@
     { id: 6, tur: "masraf", tarih: g(-4), muvekkil: "Mehmet TEKİN", esas_no: "2026/245 E.", aciklama: "Bilirkişi ek ücreti", tutar: 3500, yol: null, giren_id: 2, islendi: false, islendi_at: null },
     { id: 7, tur: "masraf", tarih: g(-2), muvekkil: "Ege Gıda A.Ş.", esas_no: "2026/77 E.", aciklama: "İstinaf harcı", tutar: 2170.3, yol: null, giren_id: 5, islendi: false, islendi_at: null },
   ];
-  const okuma = new Map([[1, 4], [2, 4], [6, 4], [8, 4]]);
+  const okuma = new Map([[1, 7], [2, 9], [3, 9], [4, 7], [5, 9], [6, 7], [7, 9], [8, 9], [9, 7], [10, 7]]);
   let yeniId = 1000;
   const ad = (id) => kisiler.find((k) => k.id === id);
   const H = (m) => { throw new Error(m); };
@@ -129,8 +134,9 @@
       case "duyuru_gor": gorulme.add(v.id + ":" + ben.id); return { tamam: true };
       case "duyuru_gorenler": return { gorenler: [...gorulme].filter((x) => x.startsWith(v.id + ":")).map((x) => ({ kisi_id: +x.split(":")[1], at: zaman(0, "09:00") })) };
       case "duyuru_sil": duyurular.splice(duyurular.findIndex((d) => d.id === v.id), 1); return { tamam: true };
-      case "sohbet_liste": return { mesajlar: sohbet.filter((m) => !v.sonra_id || m.id > v.sonra_id), okuma: [] };
-      case "sohbet_gonder": sohbet.push({ id: ++yeniId, kisi_id: ben.id, metin: v.metin || "", tur: v.tur || "metin", yol: v.yol || null, dosya_adi: v.dosya_adi || null, created_at: new Date().toISOString() }); return { tamam: true };
+      case "sohbet_liste": return { mesajlar: sohbet.filter((m) => !v.once_id || m.id < v.once_id).slice(-60).map((m) => ({ ...m })), okuma: [...okuma].map(([kisi_id, son_id]) => ({ kisi_id, son_id })), alintilar: [] };
+      case "sohbet_gonder": sohbet.push({ id: ++yeniId, kisi_id: ben.id, metin: v.metin || "", tur: v.tur || "metin", yol: v.yol || null, dosya_adi: v.dosya_adi || null, yanit_id: v.yanit_id || null, created_at: new Date().toISOString() }); okuma.set(ben.id, yeniId); return { id: yeniId };
+      case "sohbet_duzenle": Object.assign(sohbet.find((m) => m.id === v.id), { metin: v.metin, duzenlendi_at: new Date().toISOString() }); return { tamam: true };
       case "sohbet_okundu": okuma.set(ben.id, v.son_id); return { tamam: true };
       case "sohbet_sil": Object.assign(sohbet.find((m) => m.id === v.id), { metin: "", tur: "metin", yol: null }); return { tamam: true };
       case "masraf_liste": {

@@ -466,7 +466,22 @@ async function isle(g: any, ip: string): Promise<unknown> {
       if (g.sonra_id) q = q.gt("id", Number(g.sonra_id) || 0);
       const { data } = await q;
       const { data: ok } = await db.from("sohbet_okuma").select("kisi_id, son_id");
-      return { mesajlar: (data ?? []).reverse(), okuma: ok ?? [] };
+      // Yanıt verilen mesajların kısa hâli (liste dışında kalmış olabilirler)
+      const yanitIdler = [...new Set((data ?? []).map((m: any) => m.yanit_id).filter(Boolean))];
+      const { data: al } = yanitIdler.length
+        ? await db.from("sohbet").select("id, kisi_id, metin, tur, dosya_adi").in("id", yanitIdler)
+        : { data: [] as any[] };
+      return { mesajlar: (data ?? []).reverse(), okuma: ok ?? [], alintilar: al ?? [] };
+    }
+    case "sohbet_duzenle": {
+      // WhatsApp gibi: kendi yazı mesajını 15 dakika içinde düzenleyebilir
+      const id = idMi(g.id), metin = temiz(g.metin, 4000);
+      if (!metin) throw new Hata("Mesaj boş.");
+      const { data: m } = await db.from("sohbet").select("kisi_id, tur, created_at").eq("id", id).maybeSingle();
+      if (!m || m.kisi_id !== ben.id || m.tur !== "metin") throw new Hata("Yalnızca kendi yazı mesajınızı düzenleyebilirsiniz.", 403);
+      if (Date.now() - Date.parse(m.created_at) > 15 * 60000) throw new Hata("Mesajlar yalnızca gönderildikten sonraki 15 dakika içinde düzenlenebilir.");
+      await db.from("sohbet").update({ metin, duzenlendi_at: new Date().toISOString() }).eq("id", id);
+      return { tamam: true };
     }
     case "sohbet_gonder": {
       const tur = ["metin", "resim", "dosya", "ses"].includes(g.tur) ? g.tur : "metin";
@@ -474,7 +489,8 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const yol = tur === "metin" ? null : yolMu(g.yol);
       if (tur === "metin" && !metin) throw new Hata("Mesaj boş.");
       if (tur !== "metin" && !yol) throw new Hata("Dosya yüklenemedi.");
-      const { data, error } = await db.from("sohbet").insert({ kisi_id: ben.id, metin, tur, yol, dosya_adi: yol ? dosyaAdi(g.dosya_adi) : null }).select("id").single();
+      const yanit_id = g.yanit_id ? idMi(g.yanit_id) : null;
+      const { data, error } = await db.from("sohbet").insert({ kisi_id: ben.id, metin, tur, yol, dosya_adi: yol ? dosyaAdi(g.dosya_adi) : null, yanit_id }).select("id").single();
       if (error) throw error;
       await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: data.id });
       const ozet = tur === "metin" ? metin.slice(0, 140) : { resim: "📷 Fotoğraf", dosya: "📎 " + (dosyaAdi(g.dosya_adi) ?? "Dosya"), ses: "🎤 Sesli mesaj" }[tur as "resim"];
