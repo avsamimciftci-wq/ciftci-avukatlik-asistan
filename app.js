@@ -11,11 +11,9 @@ const BURO_BILGI = {
   adres: "Atatürk Bulvarı, Sefaretler Apartmanı No: 199/1 (Bayındır Hastanesi Yanı) Kavaklıdere / ANKARA",
   harita: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Çiftçi Avukatlık Bürosu, Atatürk Bulvarı 199, Kavaklıdere, Ankara"),
   telefonlar: ["0312 466 93 96", "0312 229 82 37", "0312 229 82 39"],
-  faks: "0312 466 65 83",
   epostalar: ["avsamimciftci@gmail.com", "sevdaalacam@hotmail.com"],
   site: "https://www.samimciftci.av.tr",
   baro: "Ankara Barosu",
-  alanlar: ["Gayrimenkul Hukuku", "Ticaret Hukuku", "İcra ve İflas Hukuku", "İş Hukuku"],
 };
 
 const ROL_AD = { kurucu: "Kurucu Avukat", avukat: "Avukat", stajyer: "Stajyer Avukat", sekreter: "Sekreter", muhasebe: "Muhasebe" };
@@ -176,7 +174,7 @@ function sayfa(baslik, govde, { geri = true, sag = "" } = {}) {
   $("#uygulama").innerHTML = `
     ${DEMO ? `<div class="demo-serit">DENEME SÜRÜMÜ · veriler yalnızca bu tarayıcıda tutulur</div>` : ""}
     <header class="ust">
-      ${geri ? `<button class="geri" aria-label="Geri" onclick="git('')">‹</button>` : ""}
+      ${geri ? `<button class="geri" aria-label="Geri" onclick="git('${typeof geri === "string" ? geri : ""}')">‹</button>` : ""}
       <h1>${baslik}</h1>${sag}
     </header>
     <main id="icerik">${govde}</main>`;
@@ -327,9 +325,8 @@ async function anaEkran() {
       ${kutu("gorevler", "📌", "Görevler", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `Büroda ${s.gorev} açık iş` : "Açık iş yok", s.gorev)}
       ${benMi(...TAKVIM_ROL) ? kutu("isler", "⏰", "Yakın Tarihli İşler", s.yakin ? `7 gün içinde ${s.yakin} iş` : "Keşif, kesin süre", s.yakin, true) : ""}
       ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
-      ${benMi("kurucu") ? kutu("ekip", "👥", "Ekip ve Kodlar", "Kişiler, giriş kodları") : ""}
       ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, telefon, faks, e-posta")}
-      ${kutu("ayarlar", "⚙️", "Ayarlar", "Bildirimler, çıkış")}
+      ${kutu("ayarlar", "⚙️", benMi("kurucu") ? "Ayarlar ve Ekip" : "Ayarlar", benMi("kurucu") ? "Ekip, kodlar, profil, bildirimler" : "Profil, fotoğraf, bildirimler")}
     </div>`, { geri: false });
   // Ana ekran açıkken 30 sn'de bir yeni mesaj / iş var mı bakılır (bildirim kapalı telefonlar için de)
   clearInterval(sohbetZamanlayici);
@@ -887,7 +884,7 @@ function csvIndir(kayitlar) {
 async function ekipEkrani() {
   if (!benMi("kurucu")) return git("");
   sayfa("Ekip ve Kodlar", `<div class="bilgi">Her kişinin kendi giriş kodu vardır. Kodu kişiye WhatsApp ile gönderin; o da uygulamayı açıp kodu yazar. Kodu yenilerseniz kişinin telefonlarındaki oturum kapanır.</div>
-    <div id="liste">${bos("⏳", "Yükleniyor…")}</div><button class="dugme yuzen" onclick="kisiForm()">+ Kişi ekle</button>`);
+    <div id="liste">${bos("⏳", "Yükleniyor…")}</div><button class="dugme yuzen" onclick="kisiForm()">+ Kişi ekle</button>`, { geri: "ayarlar" });
   try {
     const { kisiler, cihazlar, bildirimli = [] } = await api("ekip_liste");
     const acik = new Set(bildirimli);
@@ -948,15 +945,18 @@ function kisiForm(k = {}) {
     <label class="alan"><span>Ad soyad</span><input name="ad" required value="${h(k.ad || "")}" placeholder="Av. Ayşe YILMAZ"></label>
     <label class="alan"><span>Görevi</span><select name="rol" required>${Object.entries(ROL_AD).map(([r, a]) => `<option value="${r}" ${(k.rol || "avukat") === r ? "selected" : ""}>${a}</option>`).join("")}</select></label>
     <label class="alan"><span>Unvan (ekranda görünür)</span><input name="unvan" value="${h(k.unvan || "")}" placeholder="Örn. Kıdemli Avukat"></label>
-    <label class="alan"><span>Cep telefonu (kodu WhatsApp ile göndermek için)</span><input name="telefon" type="tel" value="${h(k.telefon || "")}" placeholder="05xx xxx xx xx"></label>
-    <div class="bilgi"><b>Görevlere göre yetkiler</b><br>Kurucu Avukat: her şey, ekip ve kodlar · Avukat: takvim, iş verme, duyuru, bütün masraflar · Stajyer: takvim, kendi işleri, kendi masrafları · Sekreter: takvim, iş verme, duyuru, avans girişi · Muhasebe: bütün masraf ve avanslar, muhasebeye işleme (takvimi görmez)</div>
+    <label class="alan"><span>Cep telefonu (WhatsApp, arama, SMS ve kod gönderme için)</span><input name="telefon" type="tel" value="${h(k.telefon || "")}" placeholder="05xx xxx xx xx"></label>
+    <label class="alan"><span>Fotoğraf (Büro Bilgileri › Personel'de görünür)</span><input name="foto_dosya" type="file" accept="image/*"></label>
+    <div class="bilgi"><b>Görevlere göre yetkiler</b><br>Herkes duruşma takvimini, yakın tarihli işleri ve bütün görevleri görür, bütün bildirimleri alır. Kurucu Avukat ayrıca ekip ve kodları yönetir; Kurucu Avukat, avukat ve sekreter başkasına iş verebilir.</div>
     <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme">Kaydet</button></div></form>`);
   const f = $("#f", p);
   f.onsubmit = async (e) => {
     e.preventDefault();
     await mesgul($("button:not([data-kapat])", f), async () => {
       try {
-        const r = await api("kisi_kaydet", { id: k.id, ...formVeri(f) });
+        const v = formVeri(f); delete v.foto_dosya;
+        if (f.foto_dosya.files[0]) v.foto = await fotoYukle(f.foto_dosya.files[0]);
+        const r = await api("kisi_kaydet", { id: k.id, ...v });
         p.remove(); await ekipEkrani();
         if (!k.id) { toast("Kişi eklendi."); kodPaylas({ ...formVeri(f), ad: f.ad.value, telefon: f.telefon.value, kod: r.kod }); }
         if (k.id === S.kisi.id) baslat();
@@ -975,19 +975,67 @@ function buroEkrani() {
     <div class="gun-baslik">Adres</div>
     <div class="kart" style="cursor:default">${h(b.adres)}
       <div class="dugmeler"><a class="dugme" href="${b.harita}" target="_blank" rel="noopener">📍 Haritada aç</a>${kopyala(b.adres)}</div></div>
-    <div class="gun-baslik">Telefon ve faks</div>
+    <div class="gun-baslik">Büro telefonları</div>
     <div class="kart" style="cursor:default">
-      ${b.telefonlar.map((t) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0"><span>📞 ${h(t)}</span><a class="dugme ikincil" style="padding:7px 14px" href="tel:${t.replace(/\s/g, "")}">Ara</a></div>`).join("")}
-      <div style="padding:6px 0">📠 Faks: ${h(b.faks)}</div></div>
+      ${b.telefonlar.map((t) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0"><span>📞 ${h(t)}</span><a class="dugme ikincil" style="padding:7px 14px" href="tel:${t.replace(/\s/g, "")}">Ara</a></div>`).join("")}</div>
     <div class="gun-baslik">E-posta</div>
     <div class="kart" style="cursor:default">${b.epostalar.map((e) => `<div style="padding:4px 0">✉️ <a href="mailto:${h(e)}">${h(e)}</a></div>`).join("")}</div>
-    <div class="gun-baslik">Faaliyet alanları</div>
-    <div class="kart" style="cursor:default"><div class="secenekler">${b.alanlar.map((a) => `<span class="etiket kisi-etk" style="font-size:14px;padding:5px 12px">${h(a)}</span>`).join("")}</div></div>
-    <div class="dugmeler"><button class="dugme ikincil tam" data-kopya="${h(`${BURO}\n${b.adres}\nTel: ${b.telefonlar.join(" / ")}\nFaks: ${b.faks}\nE-posta: ${b.epostalar[0]}`)}">📋 Bütün iletişim bilgilerini kopyala</button>
+    <div class="gun-baslik">Personel</div>
+    <div id="rehber">${bos("⏳", "Yükleniyor…")}</div>
+    <div class="dugmeler"><button class="dugme ikincil tam" data-kopya="${h(`${BURO}\n${b.adres}\nTel: ${b.telefonlar.join(" / ")}\nE-posta: ${b.epostalar[0]}`)}">📋 Büro iletişim bilgilerini kopyala</button>
       <a class="dugme ikincil tam" href="${b.site}" target="_blank" rel="noopener">🌐 ${h(b.site.replace("https://", ""))}</a></div>`);
   $$("[data-kopya]").forEach((d) => d.onclick = async () => {
     try { await navigator.clipboard.writeText(d.dataset.kopya); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); }
   });
+  rehberCiz();
+}
+
+// ---------- Personel rehberi: fotoğraf, ad soyad, WhatsApp / Ara / SMS ----------
+// Türkiye cep numarası uluslararası biçime: 0532 123 45 67 → 905321234567
+function telUluslararasi(t) {
+  let d = String(t || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("0")) d = "90" + d.slice(1);
+  else if (d.length === 10) d = "90" + d;
+  return d.length >= 11 ? d : "";
+}
+const basHarfler = (ad) => ad.replace(/^(Stj\.?\s*)?(Av\.?\s*)/i, "").split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toLocaleUpperCase("tr");
+const avatar = (k, boy = 64) => k.foto_adres
+  ? `<img class="avatar" src="${h(k.foto_adres)}" alt="${h(k.ad)}" style="width:${boy}px;height:${boy}px">`
+  : `<span class="avatar bos-avatar" style="width:${boy}px;height:${boy}px;font-size:${Math.round(boy * .36)}px">${h(basHarfler(k.ad))}</span>`;
+async function rehberCiz() {
+  const k = $("#rehber");
+  try {
+    const { kisiler } = await api("rehber");
+    if (!$("#rehber")) return;
+    k.innerHTML = kisiler.map((x) => {
+      const n = telUluslararasi(x.telefon);
+      const tus = (cls, href, ik, ad) => n
+        ? `<a class="iletisim-tus ${cls}" href="${href}" ${cls === "wa" ? 'target="_blank" rel="noopener"' : ""} aria-label="${ad} · ${h(x.ad)}">${ik}<span>${ad}</span></a>`
+        : `<span class="iletisim-tus pasif" title="Telefon numarası girilmemiş">${ik}<span>${ad}</span></span>`;
+      return `<div class="kart kisi-kart" style="cursor:default">
+        ${avatar(x)}
+        <div class="kisi-bilgi"><div class="baslik">${h(x.ad)}</div><div class="alt">${h(x.unvan || ROL_AD[x.rol])}${x.telefon ? " · " + h(x.telefon) : ""}</div>
+          <div class="iletisim">
+            ${tus("wa", `https://wa.me/${n}`, '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.2z"/></svg>', "WhatsApp")}
+            ${tus("tel", `tel:+${n}`, '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>', "Ara")}
+            ${tus("sms", `sms:+${n}`, '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>', "SMS")}
+          </div></div></div>`;
+    }).join("") + (benMi("kurucu") ? `<div class="bilgi">Fotoğraf ve telefonu her kişi kendi <b>Ayarlar</b> ekranından girebilir; siz de <b>Ayarlar › Ekip ve Kodlar › Düzenle</b>'den ekleyebilirsiniz.</div>`
+      : `<div class="bilgi">Kendi fotoğrafınızı ve telefonunuzu <b>Ayarlar</b> ekranından ekleyebilirsiniz.</div>`);
+  } catch (e) { if (k) k.innerHTML = bos("📡", e.message); }
+}
+
+// Fotoğrafı telefonda küçültüp (en çok 480 px, JPEG) yükler; döndürdüğü yol kişiye kaydedilir
+async function fotoYukle(dosya) {
+  const resim = await createImageBitmap(dosya).catch(() => null);
+  if (!resim) throw new Error("Fotoğraf açılamadı. JPG ya da PNG seçin.");
+  const o = Math.min(1, 480 / Math.max(resim.width, resim.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(resim.width * o); c.height = Math.round(resim.height * o);
+  c.getContext("2d").drawImage(resim, 0, 0, c.width, c.height);
+  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
+  return (await yukle(new File([blob], "foto.jpg", { type: "image/jpeg" }))).yol;
 }
 
 // ---------- Ayarlar ----------
@@ -995,7 +1043,13 @@ function ayarlarEkrani() {
   const izin = "Notification" in window ? Notification.permission : "yok";
   const tema = depo.al("ca_tema") || "oto";
   sayfa("Ayarlar", `
-    <div class="kart" style="cursor:default"><div class="baslik">${h(S.kisi.ad)}</div><div class="alt">${h(S.kisi.unvan || ROL_AD[S.kisi.rol])} · ${h(ROL_AD[S.kisi.rol])}</div></div>
+    <div class="kart kisi-kart" style="cursor:default" id="profil">
+      <span id="profil-foto">${avatar({ ad: S.kisi.ad }, 72)}</span>
+      <div class="kisi-bilgi"><div class="baslik">${h(S.kisi.ad)}</div><div class="alt">${h([...new Set([S.kisi.unvan, ROL_AD[S.kisi.rol]].filter(Boolean))].join(" · "))}</div>
+        <div class="dugmeler" style="margin-top:8px"><button class="dugme ikincil" id="foto-sec">📷 Fotoğraf</button><button class="dugme ikincil" id="tel-duz">📱 Telefon</button></div></div>
+      <input type="file" id="foto-dosya" accept="image/*" hidden>
+    </div>
+    ${benMi("kurucu") ? `<button class="kart ekip-git" onclick="git('ekip')"><span class="ik">${IKON.ekip}</span><span><b>Ekip ve Kodlar</b><br><small>Kişiler, giriş kodları, kimin bildirimi açık</small></span><span style="margin-left:auto;font-size:22px;color:var(--soluk)">›</span></button>` : ""}
     <div class="gun-baslik">Bildirimler</div>
     <div class="kart" style="cursor:default">
       ${izin === "granted" ? "✅ Bildirimler açık. Duruşma hatırlatmaları, yeni işler, duyurular ve sohbet mesajları bu telefona gelir."
@@ -1015,6 +1069,28 @@ function ayarlarEkrani() {
     </div>
     <div class="dugmeler"><button class="dugme tehlike tam" id="cikis">Bu telefonda oturumu kapat</button></div>
     <p class="alt" style="text-align:center;color:var(--soluk);font-size:13px;margin-top:24px">${BURO} Hukuk Bürosu Asistanı · sürüm ${window.SURUM || "1"}</p>`);
+  // Profil: kendi fotoğrafı ve telefonu (Büro Bilgileri › Personel'de görünür)
+  api("rehber").then(({ kisiler }) => {
+    const ben = kisiler.find((x) => x.id === S.kisi.id);
+    S.benTelefon = ben?.telefon || "";
+    if (ben && $("#profil-foto")) $("#profil-foto").innerHTML = avatar(ben, 72);
+  }).catch(() => {});
+  $("#foto-sec").onclick = () => $("#foto-dosya").click();
+  $("#foto-dosya").onchange = async (e) => {
+    const d = e.target.files[0]; e.target.value = "";
+    if (!d) return;
+    toast("Fotoğraf yükleniyor…");
+    try { await api("profil_guncelle", { foto: await fotoYukle(d) }); toast("Fotoğrafınız güncellendi."); ayarlarEkrani(); } catch (er) { hata(er); }
+  };
+  $("#tel-duz").onclick = () => {
+    const p = pencere(`<form id="f"><h2>Cep telefonunuz</h2>
+      <label class="alan"><span>Numara (WhatsApp, arama ve SMS için)</span><input name="telefon" type="tel" value="${h(S.benTelefon || "")}" placeholder="05xx xxx xx xx"></label>
+      <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme">Kaydet</button></div></form>`);
+    $("#f", p).onsubmit = async (e) => {
+      e.preventDefault();
+      try { await api("profil_guncelle", { telefon: e.target.telefon.value }); p.remove(); toast("Telefonunuz kaydedildi."); ayarlarEkrani(); } catch (er) { hata(er); }
+    };
+  };
   $("#bildirim-ac") && ($("#bildirim-ac").onclick = async () => { await bildirimAc(); ayarlarEkrani(); });
   $("#deneme") && ($("#deneme").onclick = async () => { try { const r = await api("deneme_bildirim"); toast(r.gonderilen ? "Bildirim gönderildi." : "Bildirim gönderilemedi; bildirimleri kapatıp yeniden açın.", !r.gonderilen); } catch (e) { hata(e); } });
   $$("[name=tema]").forEach((r) => r.onchange = () => { depo.yaz("ca_tema", r.value === "oto" ? null : r.value); temaUygula(); });
