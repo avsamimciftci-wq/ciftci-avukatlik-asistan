@@ -32,7 +32,7 @@
     T("durusma", 5, "10:00", "Ankara 4. Tüketici Mahkemesi", "2026/88 E.", "Ayten GÜL", "Ayıplı araç · ön inceleme", 7),
     T("durusma", 8, "09:00", "Ankara 3. İş Mahkemesi", "2026/301 E.", "Hakan POLAT", "İşe iade", 5),
     T("kesif", 12, "11:00", "Polatlı 2. Asliye Hukuk", "2025/644 E.", "Ali VURAL", "Ortaklığın giderilmesi", 4),
-    { ...T("durusma", 6, "10:20", "Ankara 9. İcra Hukuk", "2026/518 E.", "Kara Lojistik A.Ş.", "Şikâyet · duruşma", 3), kaynak: "icraprof", kaynak_id: "d:1", ekleyen_id: null },
+    { ...T("durusma", 6, "10:20", "Ankara 9. İcra Hukuk", "2026/518 E.", "Kara Lojistik A.Ş.", "Şikâyet · duruşma", null), kaynak: "icraprof", kaynak_id: "d:1", ekleyen_id: null },
   ];
   const gorevler = [
     { id: 1, baslik: "2026/245 E. bilirkişi raporuna itiraz dilekçesini hazırla", aciklama: "Rapor UYAP'ta, 2 haftalık süre 10. günde.", veren_id: 1, atanan_id: 2, son_tarih: g(2), oncelik: "acil", durum: "acik", yapildi_not: "", yapildi_at: null, created_at: zaman(-2, "10:12") },
@@ -90,7 +90,7 @@
             duyuru: duyurular.filter((d) => !gorulme.has(d.id + ":" + ben.id)).length, sohbet: (okuma.get(ben.id) ?? 0) < sohbet.at(-1).id ? 1 : 0 } };
       }
       case "cikis": case "abone_ol": case "deneme_bildirim": return { tamam: true, gonderilen: 0 };
-      case "takvim_liste": return { kayitlar: takvim.filter((t) => t.tarih >= v.bas && t.tarih <= v.bit && (!v.benim || t.sorumlu_id === ben.id)).sort((a, b) => (a.tarih + (a.saat || "")).localeCompare(b.tarih + (b.saat || ""))) };
+      case "takvim_liste": return { kayitlar: takvim.filter((t) => t.tarih >= v.bas && t.tarih <= v.bit && (!v.benim || t.sorumlu_id === ben.id || (!t.sorumlu_id && t.kaynak === "icraprof"))).sort((a, b) => (a.tarih + (a.saat || "")).localeCompare(b.tarih + (b.saat || ""))) };
       case "takvim_ara": { const s = String(v.metin || "").toLocaleLowerCase("tr"); return { kayitlar: s.length < 2 ? [] : takvim.filter((t) => [t.muvekkil, t.esas_no, t.mahkeme, t.konu].join(" ").toLocaleLowerCase("tr").includes(s)) }; }
       case "takvim_kaydet": {
         if (!v.tarih) H("Tarihi seçin.");

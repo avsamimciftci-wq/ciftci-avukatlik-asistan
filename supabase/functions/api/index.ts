@@ -313,7 +313,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       yetki(ben, TAKVIM);
       const bas = gunMu(g.bas) ?? trGun(-7), bit = gunMu(g.bit) ?? trGun(60);
       let q = db.from("takvim").select("*").gte("tarih", bas).lte("tarih", bit).order("tarih").order("saat", { nullsFirst: true });
-      if (g.benim) q = q.eq("sorumlu_id", ben.id);
+      if (g.benim) q = q.or(`sorumlu_id.eq.${ben.id},and(sorumlu_id.is.null,kaynak.eq.${KAYNAK})`);
       const { data } = await q;
       return { kayitlar: data ?? [] };
     }
@@ -611,6 +611,10 @@ async function sayilar(ben: Kisi) {
 }
 
 // ---------- Zamanlanmış bildirimler ----------
+// Kayıt bu kişiyi ilgilendiriyor mu: Kurucu hepsini; diğerleri kendine verileni; İcra Profesörü'nden
+// sorumlusuz gelen kayıtları ise takvimi gören herkes alır.
+const bana = (x: any, k: any) =>
+  k.rol === "kurucu" || x.sorumlu_id === k.id || (!x.sorumlu_id && x.kaynak === KAYNAK && TAKVIM.includes(k.rol));
 // Sabah 07:30: herkese bugünkü duruşmaları, 3 gün içindeki kesin süreleri ve geciken işleri
 async function sabahOzet() {
   const bugun = trGun(), uc = trGun(3);
@@ -621,7 +625,7 @@ async function sabahOzet() {
   for (const k of kisiler as any[]) {
     const satir: string[] = [];
     const takvimGoren = TAKVIM.includes(k.rol);
-    const benimkiler = (t ?? []).filter((x: any) => k.rol === "kurucu" || x.sorumlu_id === k.id);
+    const benimkiler = (t ?? []).filter((x: any) => bana(x, k));
     if (takvimGoren) {
       for (const x of benimkiler.filter((x: any) => x.tarih === bugun)) satir.push("Bugün " + takvimSatir(x));
       for (const x of benimkiler.filter((x: any) => x.tur === "kesin_sure" && x.tarih > bugun)) satir.push(`⚠️ Kesin süre ${trTarih(x.tarih)}: ${x.konu || x.esas_no}`);
@@ -640,7 +644,7 @@ async function aksamHatirlat() {
   const kisiler = await kisiAdlari();
   let gonderilen = 0;
   for (const k of kisiler as any[]) {
-    const liste = t.filter((x: any) => k.rol === "kurucu" || x.sorumlu_id === k.id);
+    const liste = t.filter((x: any) => bana(x, k));
     if (liste.length) gonderilen += await bildir([k.id], `📅 Yarın ${liste.length} kayıt var`, liste.map(takvimSatir).slice(0, 6).join("\n"), { sayfa: "takvim" });
   }
   return { gonderilen };
