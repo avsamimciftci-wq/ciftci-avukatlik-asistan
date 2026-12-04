@@ -160,6 +160,8 @@
       case "kisi_kod_yenile": ad(v.id).kod = "ca-" + Math.random().toString(36).slice(2, 6) + "-yeni-kod0"; return { tamam: true };
       case "kisi_aktif": ad(v.id).aktif = v.aktif; return { tamam: true };
       case "cihaz_cikar": return { tamam: true };
+      case "rehber": return { kisiler: kisiler.filter((k) => k.aktif).map((k, i) => ({ ...k, telefon: k.telefon || (i % 4 === 3 ? "" : `0532 ${String(100 + i * 37).padStart(3, "0")} ${10 + i} ${20 + i}`), foto_adres: k.foto || null })) };
+      case "profil_guncelle": if (v.foto !== undefined) ben.foto = v.foto; if (v.telefon !== undefined) ben.telefon = v.telefon; return { tamam: true };
       case "tutanak_oku":
         await new Promise((r) => setTimeout(r, 900));
         return { yol: v.yol, belge_turu: "Duruşma Tutanağı (örnek)", mahkeme: "Ankara 5. Asliye Hukuk Mahkemesi", esas_no: "2026/245 E.", belge_tarihi: g(0),

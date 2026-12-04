@@ -544,12 +544,36 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const { data: a } = await db.from("abonelikler").select("cihaz, kisi_id");
       return { kisiler: k ?? [], cihazlar: c ?? [], bildirimli: [...new Set((a ?? []).map((x: any) => x.cihaz))] };
     }
+    // ----- Personel rehberi (Büro Bilgileri): ad, unvan, telefon, fotoğraf -----
+    case "rehber": {
+      const { data } = await db.from("kisiler").select("id, ad, unvan, rol, telefon, foto").eq("aktif", true).order("id");
+      const kisiler = data ?? [];
+      const yollar = kisiler.map((k: any) => k.foto).filter(Boolean);
+      const adres = new Map<string, string>();
+      if (yollar.length) {
+        const { data: u } = await db.storage.from(BUCKET).createSignedUrls(yollar, 3600);
+        for (const x of u ?? []) if (x.path && x.signedUrl) adres.set(x.path, x.signedUrl);
+      }
+      return { kisiler: kisiler.map((k: any) => ({ ...k, foto_adres: k.foto ? adres.get(k.foto) ?? null : null })) };
+    }
+    case "profil_guncelle": {
+      // Herkes kendi fotoğrafını ve telefonunu değiştirebilir
+      const v: Record<string, unknown> = {};
+      if (g.foto !== undefined) v.foto = g.foto ? yolMu(g.foto) : null;
+      if (g.telefon !== undefined) v.telefon = temiz(g.telefon, 30) || null;
+      if (!Object.keys(v).length) throw new Hata("Değişiklik yok.");
+      const { data: eski } = await db.from("kisiler").select("foto").eq("id", ben.id).maybeSingle();
+      await db.from("kisiler").update(v).eq("id", ben.id);
+      if (v.foto !== undefined && eski?.foto && eski.foto !== v.foto) await dosyaSil(eski.foto);
+      return { tamam: true };
+    }
     case "kisi_kaydet": {
       yetki(ben, ["kurucu"]);
       const ad = temiz(g.ad, 100), rol = String(g.rol) as Rol;
       if (!ad) throw new Hata("Adı yazın.");
       if (!ROLLER.includes(rol)) throw new Hata("Görevini seçin.");
-      const v = { ad, unvan: temiz(g.unvan, 80), rol, telefon: temiz(g.telefon, 30) || null };
+      const v: Record<string, unknown> = { ad, unvan: temiz(g.unvan, 80), rol, telefon: temiz(g.telefon, 30) || null };
+      if (g.foto !== undefined) v.foto = g.foto ? yolMu(g.foto) : null;
       if (g.id) {
         const id = idMi(g.id);
         if (id === ben.id && rol !== "kurucu") throw new Hata("Kendi Kurucu Avukat yetkinizi kaldıramazsınız.");
