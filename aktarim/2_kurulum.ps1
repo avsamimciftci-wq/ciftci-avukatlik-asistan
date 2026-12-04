@@ -34,7 +34,7 @@ $anahtar = if ($eski -and $eski.aktarim_anahtari) { $eski.aktarim_anahtari } els
   api_adresi       = 'https://zikrefifmuryndeooodd.supabase.co/functions/v1/api'
   anon_anahtar     = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inppa3JlZmlmbXVyeW5kZW9vb2RkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODU0ODUsImV4cCI6MjExMTk2MTQ4NX0.JINKejseEgTGbIhQ7bVPsNymZiLMEwCzGRusbfBn8u0'
   yedek_klasoru    = 'D:\MeseYedek'
-  ajanda_hepsi     = $false   # true: ajandadaki her kayıt gider; false: yalnızca keşif/kesin süre/duruşma geçenler
+  ajanda_hepsi     = $true    # true: ajandadaki her kayıt gider (Kurucu Avukatın isteği, 2026-12-04: Yakın Tarihli İşler tamamen yedekten beslenir); false: yalnızca keşif/kesin süre/duruşma geçenler
   geri_gun         = 30
   ileri_gun        = 183
 } | ConvertTo-Json | Set-Content $ayarYol -Encoding UTF8

@@ -38,6 +38,17 @@ Büro Asistanı'nın `takvim` tablosuna aktarmak. Hatırlatmaları uygulama zate
   02:00 ve 06:30).
 - Sunucu: `takvim_aktar` eylemi ve `kaynak/kaynak_id` göçü canlıda. `AKTARIM_ANAHTARI` sırrı kurulumdan sonra ayarlanır.
 
+## Sıradaki iş (Pazartesi, sekreter makinesinde) — Kurucu Avukatın isteği 2026-12-04
+1. **Önce anahtarı düzelt:** Kurucu Avukatın bilgisayarındaki oturum `AKTARIM_ANAHTARI` sırrını yanlışlıkla değiştirdi.
+   Yönetici PowerShell'de `aktarim\2_kurulum.ps1 -SirriYenile` çalıştır (makinedeki ayar.json'daki anahtarı yeniden tanımlar ve aktarır).
+   Bu çalıştırma ayar.json'u yeniden yazar; artık `ajanda_hepsi = $true` (ajandadaki her kayıt gelir).
+2. **"Yakın Tarihli İşler" yedekten beslenmeli:** uygulamada elle ekleme yok; keşif, kesin süre ve duruşma dışı bütün süreli işler
+   İcra Profesörü yedeğinden gelmeli. 2026-12-04 itibarıyla gelen 236 kaydın hepsi `durusma` türünde (ajandadan keşif/kesin süre gelmedi).
+   Yedekte (`D:\MeseYedek\*.backup`) süreli işlerin tutulduğu başka tablolar var mı incele (ör. süre/hatırlatma/görev/yapılacak iş,
+   icra dosyası süreleri, durusmalar.aciklama içindeki "kesin süre" ifadeleri). Bulunanları `icraprof_aktar.ps1`'e ekle:
+   tür `kesif` / `kesin_sure` / `diger`, tarih = son gün, konu = yapılacak iş; yalnızca takvim alanları gönderilir.
+3. `-Kuru` ile dene, tür dağılımını Kurucu Avukata göster, sonra gerçek aktarımı yap.
+
 ## Altyapı
 - Uygulama: https://avsamimciftci-wq.github.io/ciftci-avukatlik-asistan/
 - Supabase projesi: `ciftci-avukatlik` (Frankfurt). Supabase CLI komutlarında `--remote` gerekir; bu makinede `npx supabase login` ile bir kez giriş yapılmalı.
