@@ -3,6 +3,8 @@
 // sunucunun ürettiği gizli anahtarla çalışır. Tarayıcıya hiçbir tablo açık değildir.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
+import Anthropic from "npm:@anthropic-ai/sdk";
+import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC") ?? "";
@@ -536,12 +538,38 @@ async function isle(g: any, ip: string): Promise<unknown> {
       return { tamam: true };
     }
 
+    // ----- Tutanak / tensip zaptı okuma (Yakın Tarihli İşler) -----
+    case "tutanak_oku": {
+      yetki(ben, TAKVIM);
+      const yol = yolMu(g.yol);
+      if (!yol) throw new Hata("Belge yüklenemedi.");
+      return { yol, ...(await tutanakOku(yol, temiz(g.dosya_adi, 120))) };
+    }
+    case "takvim_toplu_ekle": {
+      // Tutanaktan çıkarılan ve kullanıcının onayladığı işler; aynı belgeden aynı satır iki kez eklenmez
+      yetki(ben, TAKVIM);
+      const yol = yolMu(g.yol);
+      if (!yol) throw new Hata("Belge bulunamadı.");
+      const isler: any[] = Array.isArray(g.isler) ? g.isler.slice(0, 40) : [];
+      const satirlar = isler.map((x, i) => {
+        const v = takvimVeri({ ...x, mahkeme: g.mahkeme, esas_no: g.esas_no, muvekkil: g.muvekkil });
+        return { ...v, kaynak: "tutanak", kaynak_id: `${yol}#${temiz(x.sira ?? i, 4)}`, ekleyen_id: ben.id };
+      });
+      if (!satirlar.length) throw new Hata("Eklenecek iş seçilmedi.");
+      const { error } = await db.from("takvim").upsert(satirlar, { onConflict: "kaynak,kaynak_id", ignoreDuplicates: true });
+      if (error) throw error;
+      const ozet = satirlar.slice(0, 4).map((s) => `${trTarih(s.tarih)} · ${s.konu}`);
+      await bildir("hepsi", `📄 Tutanaktan ${satirlar.length} iş eklendi · ${temiz(g.esas_no, 40) || temiz(g.mahkeme, 60)}`, ozet.join("\n"), { sayfa: "isler", haric: ben.id });
+      return { eklenen: satirlar.length };
+    }
+
     // ----- Ekip (Kurucu Avukat) -----
     case "ekip_liste": {
       yetki(ben, ["kurucu"]);
       const { data: k } = await db.from("kisiler").select("id, ad, unvan, rol, kod, telefon, aktif").order("aktif", { ascending: false }).order("id");
       const { data: c } = await db.from("cihazlar").select("cihaz, kisi_id, aciklama, son_gorulme");
-      return { kisiler: k ?? [], cihazlar: c ?? [] };
+      const { data: a } = await db.from("abonelikler").select("cihaz, kisi_id");
+      return { kisiler: k ?? [], cihazlar: c ?? [], bildirimli: [...new Set((a ?? []).map((x: any) => x.cihaz))] };
     }
     case "kisi_kaydet": {
       yetki(ben, ["kurucu"]);
@@ -587,11 +615,13 @@ async function isle(g: any, ip: string): Promise<unknown> {
 // Ana ekrandaki sayılar
 async function sayilar(ben: Kisi) {
   const bugun = trGun();
-  const [g, d, s, o] = await Promise.all([
+  const [g, d, s, o, y] = await Promise.all([
     db.from("gorevler").select("id, son_tarih").eq("durum", "acik"), // bütün büronun açık işleri
     TAKVIM.includes(ben.rol) ? db.from("takvim").select("id").eq("tarih", bugun).eq("durum", "bekliyor") : Promise.resolve({ data: [] }),
     db.from("sohbet").select("id").order("id", { ascending: false }).limit(1),
     db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle(),
+    // Yakın tarihli işler: duruşma dışındaki bekleyen kayıtlar, bugünden 7 gün sonrasına kadar
+    db.from("takvim").select("id").neq("tur", "durusma").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(7)),
   ]);
   const { data: duy } = await db.from("duyurular").select("id").gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString());
   const { data: gor } = await db.from("duyuru_gorulme").select("duyuru_id").eq("kisi_id", ben.id);
@@ -605,8 +635,109 @@ async function sayilar(ben: Kisi) {
       duyuru: (duy ?? []).filter((x: any) => !gordum.has(x.id)).length,
       sohbet: sonMesaj > okunan ? 1 : 0,
       sohbet_son: sonMesaj, // uygulama yeni mesaj geldiğini anlayıp ses çalsın diye
+      yakin: (y.data ?? []).length,
     },
   };
+}
+
+// ---------- Tutanak / tensip zaptı okuma ----------
+// Belge Claude'a gönderilir; yalnızca belgede yazan süreli işler çıkarılır. Son günü telefon hesaplar,
+// kullanıcı kontrol edip onaylamadan takvime hiçbir şey yazılmaz.
+const TUTANAK_TALIMAT = `Türk usul hukukunu (HMK, İYUK, İİK, CMK) bilen bir hukuk bürosu asistanısın. Sana bir duruşma tutanağı, tensip zaptı, ara karar, bilirkişi/keşif kararı ya da benzeri bir mahkeme veya icra dairesi belgesi verilecek.
+
+Görevin: belgede taraflara ya da vekillerine yüklenen veya büronun takip etmesi gereken tarihli ve süreli işleri çıkarmak. Örnekler: kesin süreler (delil/tanık listesi, beyan, cevap, itiraz, harç ve gider avansı tamamlama), bilirkişi veya keşif avansı yatırma süresi, keşif günü ve saati, bir sonraki duruşma günü ve saati, belgede açıkça istenen başka işler.
+
+Kurallar:
+- Yalnızca belgede yazanı çıkar; tahmin etme, uydurma.
+- Süreyi belgedeki gibi ver (sure_sayi + sure_birim). Sürenin neyden itibaren işlediğini baslangic alanında belirt: "belge_tarihi" (tefhimle/duruşmada yüzüne karşı verilen süreler ya da belge tarihinden işleyenler), "teblig" (tebliğden itibaren), "belirli_tarih" (belgede doğrudan bir gün yazıyorsa), "yok" (süre yoksa).
+- Son günü SEN HESAPLAMA. tarih alanına yalnızca belgede açıkça yazan günü (keşif günü, duruşma günü, "... tarihine kadar" gibi) YYYY-MM-DD olarak yaz; yoksa boş bırak.
+- kime: işin kime yüklendiğini belgedeki ifadeyle yaz (ör. "davacı vekili", "taraflar", "davalı"). Belli değilse boş bırak.
+- dayanak: işi çıkardığın belge cümlesinden en fazla 30 kelimelik birebir alıntı.
+- is: işi kısa ve açık yaz (ör. "Bilirkişi ücreti için 3.000 TL gider avansı yatırılması").
+- Okunamayan, eksik ya da çelişkili bir yer varsa uyari alanında kısaca belirt.`;
+const TUTANAK_SEMA = {
+  type: "object",
+  properties: {
+    belge_turu: { type: "string" },
+    mahkeme: { type: "string" },
+    esas_no: { type: "string" },
+    belge_tarihi: { type: "string", description: "YYYY-MM-DD ya da boş" },
+    taraflar: { type: "string" },
+    uyari: { type: "string" },
+    isler: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          tur: { type: "string", enum: ["kesin_sure", "kesif", "durusma", "diger"] },
+          is: { type: "string" },
+          kime: { type: "string" },
+          sure_sayi: { type: "integer", description: "Süre yoksa 0" },
+          sure_birim: { type: "string", enum: ["gun", "hafta", "ay", "yok"] },
+          baslangic: { type: "string", enum: ["belge_tarihi", "teblig", "belirli_tarih", "yok"] },
+          tarih: { type: "string", description: "Belgede açıkça yazan gün, YYYY-MM-DD; yoksa boş" },
+          saat: { type: "string", description: "SS:DD ya da boş" },
+          dayanak: { type: "string" },
+        },
+        required: ["tur", "is", "kime", "sure_sayi", "sure_birim", "baslangic", "tarih", "saat", "dayanak"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["belge_turu", "mahkeme", "esas_no", "belge_tarihi", "taraflar", "uyari", "isler"],
+  additionalProperties: false,
+};
+// UYAP .udf ve Word .docx dosyaları zip içinde XML'dir; düz metne çevrilir
+function xmldenMetin(xml: string) {
+  return xml.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<\/(w:p|p|paragraph)>/gi, "\n").replace(/<[^>]+>/g, " ")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")
+    .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+}
+async function tutanakOku(yol: string, dosyaAdi: string) {
+  const anahtar = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!anahtar) throw new Hata("Tutanak okuma henüz açılmadı: sunucuya Claude API anahtarı tanımlanmalı.", 503);
+  const { data: blob, error } = await db.storage.from(BUCKET).download(yol);
+  if (error || !blob) throw new Hata("Belge okunamadı.");
+  const bayt = new Uint8Array(await blob.arrayBuffer());
+  const uz = yol.split(".").pop()!.toLowerCase();
+  const b64 = () => { let s = ""; for (let i = 0; i < bayt.length; i += 0x8000) s += String.fromCharCode(...bayt.subarray(i, i + 0x8000)); return btoa(s); };
+  let belge: any;
+  if (uz === "pdf") belge = { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64() } };
+  else if (["jpg", "jpeg", "png", "webp", "gif"].includes(uz))
+    belge = { type: "image", source: { type: "base64", media_type: uz === "jpg" ? "image/jpeg" : `image/${uz}`, data: b64() } };
+  else if (uz === "udf" || uz === "docx") {
+    let dosyalar: Record<string, Uint8Array>;
+    try { dosyalar = unzipSync(bayt); } catch { throw new Hata("Dosya açılamadı. PDF olarak kaydedip tekrar deneyin."); }
+    const ad = uz === "udf" ? Object.keys(dosyalar).find((k) => /content\.xml$/i.test(k)) : "word/document.xml";
+    const metin = ad && dosyalar[ad] ? xmldenMetin(strFromU8(dosyalar[ad])) : "";
+    if (metin.length < 20) throw new Hata("Dosyada okunacak metin bulunamadı. PDF olarak deneyin.");
+    belge = { type: "text", text: `Belge (${dosyaAdi || "UYAP belgesi"}):\n\n${metin.slice(0, 400_000)}` };
+  } else if (uz === "txt") belge = { type: "text", text: new TextDecoder().decode(bayt).slice(0, 400_000) };
+  else throw new Hata("Bu dosya türü okunamıyor. PDF, UDF, Word ya da fotoğraf (JPG/PNG) yükleyin.");
+
+  const istemci = new Anthropic({ apiKey: anahtar });
+  let yanit: any;
+  try {
+    yanit = await istemci.beta.messages.create({
+      model: "claude-opus-5-5",
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "high", format: { type: "json_schema", schema: TUTANAK_SEMA } },
+      system: TUTANAK_TALIMAT,
+      messages: [{ role: "user", content: [belge, { type: "text", text: "Bu belgedeki süreli ve tarihli işleri çıkar." }] }],
+    } as any);
+  } catch (e) {
+    if (e instanceof Anthropic.RateLimitError) throw new Hata("Yapay zekâ şu an yoğun. Bir dakika sonra tekrar deneyin.", 429);
+    if (e instanceof Anthropic.AuthenticationError) throw new Hata("Claude API anahtarı geçersiz; sunucudaki anahtarı kontrol edin.", 503);
+    if (e instanceof Anthropic.BadRequestError) throw new Hata("Belge okunamadı (çok büyük ya da bozuk olabilir).");
+    if (e instanceof Anthropic.APIError) throw new Hata("Yapay zekâ hizmetine ulaşılamadı. Biraz sonra tekrar deneyin.", 502);
+    throw e;
+  }
+  if (yanit.stop_reason === "refusal") throw new Hata("Belge yapay zekâ tarafından işlenemedi.");
+  if (yanit.stop_reason === "max_tokens") throw new Hata("Belge çok uzun; ilgili sayfaları ayırıp tekrar deneyin.");
+  const metin = (yanit.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
+  try { return JSON.parse(metin); } catch { throw new Hata("Yapay zekânın yanıtı okunamadı; tekrar deneyin.", 502); }
 }
 
 // ---------- Zamanlanmış bildirimler ----------
@@ -614,10 +745,11 @@ async function sayilar(ben: Kisi) {
 const bana = (_x: any, k: any) => TAKVIM.includes(k.rol);
 // Bildirim gövdesi uzarsa ilk satırlar + "… N kayıt daha"
 const satirlar = (l: string[], n = 8) => l.length > n ? [...l.slice(0, n), `… ${l.length - n} kayıt daha`].join("\n") : l.join("\n");
-// Sabah 07:30: herkese bugünkü duruşmaları, 3 gün içindeki kesin süreleri ve geciken işleri
+// Sabah 07:30: herkese bugünkü duruşma ve işler; keşif, kesin süre ve diğer işler için 7, 3 ve 1 gün kala uyarı; geciken görevler
+const gunFarki = (a: string, b: string) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
 async function sabahOzet() {
-  const bugun = trGun(), uc = trGun(3);
-  const { data: t } = await db.from("takvim").select("*").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", uc).order("tarih").order("saat");
+  const bugun = trGun();
+  const { data: t } = await db.from("takvim").select("*").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(7)).order("tarih").order("saat");
   const { data: gec } = await db.from("gorevler").select("atanan_id, baslik, son_tarih").eq("durum", "acik").lte("son_tarih", bugun);
   const kisiler = await kisiAdlari();
   let gonderilen = 0;
@@ -627,7 +759,8 @@ async function sabahOzet() {
     const benimkiler = (t ?? []).filter((x: any) => bana(x, k));
     if (takvimGoren) {
       for (const x of benimkiler.filter((x: any) => x.tarih === bugun)) satir.push("Bugün " + takvimSatir(x));
-      for (const x of benimkiler.filter((x: any) => x.tur === "kesin_sure" && x.tarih > bugun)) satir.push(`⚠️ Kesin süre ${trTarih(x.tarih)}: ${x.konu || x.esas_no}`);
+      for (const x of benimkiler.filter((x: any) => x.tur !== "durusma" && [1, 3, 7].includes(gunFarki(bugun, x.tarih))))
+        satir.push(`⏰ ${gunFarki(bugun, x.tarih)} gün kaldı (${trTarih(x.tarih)}) · ${TUR_AD[x.tur]}: ${x.konu || x.esas_no}`);
     }
     if ((gec ?? []).length) satir.push(`📌 Büroda ${(gec ?? []).length} işin son günü geldi/geçti`);
     if (satir.length) gonderilen += await bildir([k.id], "☀️ Günaydın · Bugünün özeti", satirlar(satir), { sayfa: "ana" });
