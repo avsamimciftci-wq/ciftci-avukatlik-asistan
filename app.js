@@ -334,7 +334,7 @@ async function anaEkran() {
       ${benMi(...TAKVIM_ROL) ? kutu("isler", "⏰", "Yakın Tarihli İşler", s.yakin ? `7 gün içinde ${s.yakin} iş` : "Keşif, kesin süre", s.yakin, true) : ""}
       ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
       ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, telefon, personel")}
-      ${kutu("ayarlar", "⚙️", benMi("kurucu") ? "Ayarlar ve Ekip" : "Ayarlar", benMi("kurucu") ? "Ekip, kodlar, profil, bildirimler" : "Profil, fotoğraf, bildirimler")}
+      ${benMi("kurucu") ? kutu("ayarlar", "⚙️", "Ayarlar ve Ekip", "Ekip, kodlar, profil, bildirimler") : ""}
     </div>`, { geri: false });
   // Ana ekran açıkken 30 sn'de bir yeni mesaj / iş var mı bakılır (bildirim kapalı telefonlar için de)
   clearInterval(sohbetZamanlayici);
@@ -1194,8 +1194,8 @@ async function rehberCiz() {
             ${tus("tel", `tel:+${n}`, '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>', "Ara")}
             ${tus("sms", `sms:+${n}`, '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>', "SMS")}
           </div></div></div>`;
-    }).join("") + (benMi("kurucu") ? `<div class="bilgi">Fotoğraf ve telefonu her kişi kendi <b>Ayarlar</b> ekranından girebilir; siz de <b>Ayarlar › Ekip ve Kodlar › Düzenle</b>'den ekleyebilirsiniz.</div>`
-      : `<div class="bilgi">Kendi fotoğrafınızı ve telefonunuzu <b>Ayarlar</b> ekranından ekleyebilirsiniz.</div>`);
+    }).join("") + (benMi("kurucu") ? `<div class="bilgi">Çalışanların fotoğraf ve telefonunu <b>Ayarlar ve Ekip › Ekip ve Kodlar › Düzenle</b>'den ekleyebilirsiniz.</div>`
+      : "");
   } catch (e) { if (k) k.innerHTML = bos("📡", e.message); }
 }
 
@@ -1213,6 +1213,7 @@ async function fotoYukle(dosya) {
 
 // ---------- Ayarlar ----------
 function ayarlarEkrani() {
+  if (!benMi("kurucu")) return git(""); // Ayarlar yalnızca Kurucu Avukatta (2026-12-04)
   const izin = "Notification" in window ? Notification.permission : "yok";
   const tema = depo.al("ca_tema") || "oto";
   sayfa("Ayarlar", `
