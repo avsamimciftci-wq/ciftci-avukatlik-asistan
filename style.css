@@ -57,6 +57,9 @@ a { color: var(--mavi); }
   box-shadow: 0 2px 0 #9c7a3c;
 }
 .ust-logo { height: 42px; display: block; }
+/* Ana ekranda logo ortada, daha büyük ve daha açık */
+.ust h1:has(.ana-logo) { display: flex; justify-content: center; }
+.ust-logo.ana-logo { height: 62px; filter: brightness(1.35) saturate(1.1); }
 .ust h1 { flex: 1; margin: 0; font-size: 18px; font-weight: 650; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ust .marka { font-family: Georgia, "Times New Roman", serif; letter-spacing: .5px; }
 .ust .marka small { display: block; font: 12px system-ui, sans-serif; opacity: .75; letter-spacing: 1.5px; }

@@ -87,7 +87,8 @@
         return { kisi: ben, vapid: "", kisiler: kisiler.filter((k) => k.aktif).map(({ id, ad, unvan, rol }) => ({ id, ad, unvan, rol })),
           sayilar: { gorev: acik.length, geciken: acik.filter((t) => t.son_tarih && t.son_tarih < bugun).length,
             bugun: takvim.filter((t) => t.tarih === bugun && t.durum === "bekliyor").length,
-            duyuru: duyurular.filter((d) => !gorulme.has(d.id + ":" + ben.id)).length, sohbet: (okuma.get(ben.id) ?? 0) < sohbet.at(-1).id ? 1 : 0, sohbet_son: sohbet.at(-1).id } };
+            duyuru: duyurular.filter((d) => !gorulme.has(d.id + ":" + ben.id)).length, sohbet: (okuma.get(ben.id) ?? 0) < sohbet.at(-1).id ? 1 : 0, sohbet_son: sohbet.at(-1).id,
+            yakin: takvim.filter((t) => t.tur !== "durusma" && t.durum === "bekliyor" && t.tarih >= bugun && t.tarih <= g(7)).length } };
       }
       case "cikis": case "abone_ol": case "deneme_bildirim": return { tamam: true, gonderilen: 0 };
       case "takvim_liste": return { kayitlar: takvim.filter((t) => t.tarih >= v.bas && t.tarih <= v.bit && (!v.benim || t.sorumlu_id === ben.id || (!t.sorumlu_id && t.kaynak === "icraprof"))).sort((a, b) => (a.tarih + (a.saat || "")).localeCompare(b.tarih + (b.saat || ""))) };
@@ -149,7 +150,7 @@
       case "ekip_liste": return { kisiler, cihazlar: [
         { cihaz: "a", kisi_id: 1, aciklama: "iPhone", son_gorulme: zaman(0, "09:10") }, { cihaz: "b", kisi_id: 1, aciklama: "Windows", son_gorulme: zaman(-1, "18:00") },
         { cihaz: "c", kisi_id: 2, aciklama: "Android", son_gorulme: zaman(0, "08:20") }, { cihaz: "d", kisi_id: 6, aciklama: "iPhone", son_gorulme: zaman(0, "08:12") },
-        { cihaz: "e", kisi_id: 8, aciklama: "Android", son_gorulme: zaman(0, "09:02") }] };
+        { cihaz: "e", kisi_id: 8, aciklama: "Android", son_gorulme: zaman(0, "09:02") }], bildirimli: ["a", "c", "e"] };
       case "kisi_kaydet": {
         if (v.id) { Object.assign(ad(v.id), { ad: v.ad, unvan: v.unvan, rol: v.rol, telefon: v.telefon }); return { id: v.id }; }
         const kod = "ca-" + Math.random().toString(36).slice(2, 6) + "-yeni-demo";
@@ -159,6 +160,20 @@
       case "kisi_kod_yenile": ad(v.id).kod = "ca-" + Math.random().toString(36).slice(2, 6) + "-yeni-kod0"; return { tamam: true };
       case "kisi_aktif": ad(v.id).aktif = v.aktif; return { tamam: true };
       case "cihaz_cikar": return { tamam: true };
+      case "tutanak_oku":
+        await new Promise((r) => setTimeout(r, 900));
+        return { yol: v.yol, belge_turu: "Duruşma Tutanağı (örnek)", mahkeme: "Ankara 5. Asliye Hukuk Mahkemesi", esas_no: "2026/245 E.", belge_tarihi: g(0),
+          taraflar: "Davacı: Mehmet TEKİN · Davalı: Yılmaz İnşaat Ltd. Şti.", uyari: "",
+          isler: [
+            { tur: "kesin_sure", is: "Bilirkişi ücreti için 6.000 TL gider avansının yatırılması", kime: "davacı vekili", sure_sayi: 2, sure_birim: "hafta", baslangic: "belge_tarihi", tarih: "", saat: "", dayanak: "Davacı vekiline bilirkişi ücreti için 6.000 TL gider avansını yatırması için 2 haftalık kesin süre verilmesine," },
+            { tur: "kesin_sure", is: "Tanık listesinin sunulması", kime: "taraflar", sure_sayi: 1, sure_birim: "hafta", baslangic: "teblig", tarih: "", saat: "", dayanak: "Taraflara tanık listelerini ibraz etmeleri için ara kararın tebliğinden itibaren 1 haftalık kesin süre verilmesine," },
+            { tur: "kesif", is: "Mahallinde keşif", kime: "", sure_sayi: 0, sure_birim: "yok", baslangic: "belirli_tarih", tarih: g(21), saat: "10:00", dayanak: "Mahallinde keşif yapılmasına, keşfin saat 10.00'da icrasına," },
+            { tur: "durusma", is: "Sonraki duruşma", kime: "", sure_sayi: 0, sure_birim: "yok", baslangic: "belirli_tarih", tarih: g(56), saat: "09:30", dayanak: "Duruşmanın saat 09.30'a ertelenmesine karar verildi." },
+          ] };
+      case "takvim_toplu_ekle":
+        for (const x of v.isler) takvim.push({ id: ++sira, tur: x.tur, tarih: x.tarih, saat: x.saat || null, mahkeme: v.mahkeme, esas_no: v.esas_no, muvekkil: v.muvekkil,
+          konu: x.konu, sorumlu_id: null, notlar: x.notlar, durum: "bekliyor", sonuc: "", sonraki_id: null, ekleyen_id: ben.id, kaynak: "tutanak", kaynak_id: v.yol + "#" + x.sira, created_at: new Date().toISOString() });
+        return { eklenen: v.isler.length };
     }
     return { hata: "Deneme sürümünde bu işlem yok." };
   };

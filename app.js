@@ -191,8 +191,9 @@ function yonlendir() {
   clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
   $$(".perde").forEach((p) => p.remove());
   if (!S.kisi) return;
+  if (S.kapi) return bildirimKapisi();
   const [ekran, alt] = location.hash.slice(1).split("-");
-  const EKRANLAR = { takvim: takvimEkrani, gorevler: gorevlerEkrani, duyurular: duyurularEkrani, sohbet: sohbetEkrani, masraf: masrafEkrani, ekip: ekipEkrani, ayarlar: ayarlarEkrani, buro: buroEkrani };
+  const EKRANLAR = { takvim: takvimEkrani, gorevler: gorevlerEkrani, duyurular: duyurularEkrani, sohbet: sohbetEkrani, masraf: masrafEkrani, ekip: ekipEkrani, ayarlar: ayarlarEkrani, buro: buroEkrani, isler: islerEkrani };
   (EKRANLAR[ekran] ?? anaEkran)(alt);
 }
 window.addEventListener("hashchange", yonlendir);
@@ -232,8 +233,51 @@ async function baslat() {
     const r = await api("ben");
     Object.assign(S, { kisi: r.kisi, kisiler: r.kisiler, sayilar: r.sayilar, vapid: r.vapid });
   } catch (e) { if (S.kisi === null && !depo.al("ca_anahtar")) return; return hataEkrani(e); }
+  // Bildirimleri açık olmayan uygulamayı kullanamaz (Kurucu Avukatın kararı, 2026-12-04)
+  S.kapi = !(await bildirimHazir());
   yonlendir();
-  bildirimYenile();
+}
+
+// ---------- Bildirim zorunluluğu ----------
+async function bildirimHazir() {
+  if (DEMO) return true;
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+  if (Notification.permission !== "granted") return false;
+  try {
+    const kayit = await Promise.race([navigator.serviceWorker.ready, new Promise((_, r) => setTimeout(r, 8000))]);
+    if (!(await kayit.pushManager.getSubscription())) await aboneOl();
+    else aboneOl().catch(() => {}); // sunucudaki kaydı tazele
+    return true;
+  } catch { return false; }
+}
+function bildirimKapisi() {
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const destekYok = !("Notification" in window) || !("PushManager" in window);
+  const engelli = !destekYok && Notification.permission === "denied";
+  const yol = destekYok
+    ? (iphone
+      ? `<b>iPhone'da önce uygulamayı ana ekrana ekleyin:</b><br>1. Bu sayfayı <b>Safari</b>'de açın.<br>2. Alttaki Paylaş düğmesine (□↑) dokunun.<br>3. <b>Ana Ekrana Ekle</b>'yi seçin.<br>4. Ana ekrandaki <b>Çiftçi Avukatlık</b> simgesinden açıp kodunuzla girin.`
+      : `Bu tarayıcı bildirim desteklemiyor. Uygulamayı <b>Chrome</b> (Android/bilgisayar) ya da iPhone'da ana ekrana eklenmiş haliyle açın.`)
+    : engelli
+      ? `<b>Bildirim izni bu telefonda engellenmiş.</b><br>${iphone
+        ? "iPhone: Ayarlar › Bildirimler › <b>Çiftçi Avukatlık</b> › Bildirimlere İzin Ver."
+        : "Android: adres çubuğundaki kilit/ayar simgesi › İzinler › <b>Bildirimler › İzin ver</b> (ya da Ayarlar › Uygulamalar › Chrome › Bildirimler)."}<br>Sonra aşağıdaki <b>Tekrar kontrol et</b>'e dokunun.`
+      : `Aşağıdaki düğmeye dokunun ve çıkan soruda <b>İzin ver</b>'i seçin.`;
+  sayfa(`<img class="ust-logo ana-logo" src="logo-koyu-zemin.png" alt="${BURO}">`, `
+    <div class="kart" style="cursor:default;text-align:center;padding:24px 16px">
+      <div style="font-size:48px">🔔</div>
+      <h2 style="margin:8px 0">Bildirimleri açmanız gerekiyor</h2>
+      <p style="margin:0 0 14px">Duruşma, keşif ve kesin süre hatırlatmaları ile ekip mesajları bildirimle gelir. <b>Bildirimleri açık olmayan bu uygulamayı kullanamaz.</b></p>
+      <div class="bilgi" style="text-align:left">${yol}</div>
+      ${destekYok ? "" : `<button class="dugme tam" id="ac">${engelli ? "Tekrar kontrol et" : "🔔 Bildirimleri aç"}</button>`}
+    </div>
+    <button class="dugme ikincil tam" id="cik" style="margin-top:14px">Bu telefonda oturumu kapat</button>`, { geri: false });
+  $("#ac") && ($("#ac").onclick = async () => {
+    if (Notification.permission === "default") await bildirimAc();
+    S.kapi = !(await bildirimHazir());
+    if (S.kapi) toast("Bildirimler hâlâ kapalı.", true); else { toast("Bildirimler açıldı. Hoş geldiniz!"); yonlendir(); }
+  });
+  $("#cik").onclick = async () => { try { await api("cikis"); } catch {} depo.yaz("ca_anahtar", null); S.kisi = null; girisEkrani(); };
 }
 function hataEkrani(e) {
   sayfa(BURO, `${bos("📡", e.message)}<button class="dugme tam" onclick="baslat()">Tekrar dene</button>`, { geri: false });
@@ -262,15 +306,14 @@ async function anaEkran() {
   const bugunKarti = bugunkuler.length ? `<div class="bugun-kart" onclick="git('takvim')">
     <h3><span>Bugün · ${bugunkuler.length} kayıt</span><span class="tum-takvim">Tüm takvim ›</span></h3>${bugunkuler.map((x) =>
       `<div class="satir"><b>${h(x.saat || "Son gün")}</b> · ${h(TUR_AD[x.tur])} · ${h([x.mahkeme, x.esas_no].filter(Boolean).join(" "))}${x.muvekkil ? " · " + h(x.muvekkil) : ""}${sorumluEtk(x) ? " " + sorumluEtk(x) : ""}</div>`).join("")}</div>` : "";
-  sayfa(`<img class="ust-logo" src="logo-koyu-zemin.png" alt="${BURO}">`, `
+  sayfa(`<img class="ust-logo ana-logo" src="logo-koyu-zemin.png" alt="${BURO}">`, `
     <div class="selam"><b>${selam}, ${h(k.ad.split(" ")[0] === "Av." ? k.ad.split(" ").slice(0, 2).join(" ") : k.ad.split(" ")[0])}</b><span>${h(k.unvan || ROL_AD[k.rol])} · ${gunAdi(bugun()) === "Bugün" ? GUNLER[new Date().getDay()] + ", " + new Date().getDate() + " " + AYLAR[new Date().getMonth()] : ""}</span></div>
     ${bugunKarti}
     <div class="kutular">
       ${benMi(...TAKVIM_ROL) && !bugunkuler.length ? kutu("takvim", "⚖️", "Duruşma Takvimi", s.bugun ? `Bugün ${s.bugun} kayıt` : "Duruşma, keşif, kesin süre", s.bugun, true) : ""}
       ${kutu("gorevler", "📌", "Görevler", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `Büroda ${s.gorev} açık iş` : "Açık iş yok", s.gorev)}
-      ${kutu("duyurular", "📢", "Duyurular", "Büro duyuruları", s.duyuru)}
+      ${benMi(...TAKVIM_ROL) ? kutu("isler", "⏰", "Yakın Tarihli İşler", s.yakin ? `7 gün içinde ${s.yakin} iş` : "Keşif, kesin süre, tutanak okuma", s.yakin, true) : ""}
       ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
-      ${kutu("masraf", "🧾", "Masraf & Avans", benMi(...MASRAF_HEPSI) ? "Müvekkil bakiyeleri" : "Yaptığınız masraflar")}
       ${benMi("kurucu") ? kutu("ekip", "👥", "Ekip ve Kodlar", "Kişiler, giriş kodları") : ""}
       ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, telefon, faks, e-posta")}
       ${kutu("ayarlar", "⚙️", "Ayarlar", "Bildirimler, çıkış")}
@@ -322,8 +365,7 @@ async function takvimEkrani() {
   sayfa("Duruşma Takvimi", `
     <div class="sekmeler">${sekmeler.map(([k, a]) => `<button class="sekme ${k === takvimSekme ? "secili" : ""}" data-s="${k}">${a}</button>`).join("")}</div>
     ${takvimSekme === "ara" ? `<input class="ara" id="ara" type="search" placeholder="Müvekkil, esas no ya da mahkeme ara" autofocus>` : ""}
-    <div id="liste">${bos("⏳", "Yükleniyor…")}</div>
-    <button class="dugme yuzen" onclick="takvimForm()">+ Yeni kayıt</button>`);
+    <div id="liste">${bos("⏳", "Yükleniyor…")}</div>`);
   $$("[data-s]").forEach((b) => b.onclick = () => { takvimSekme = b.dataset.s; takvimEkrani(); });
   try {
     if (takvimSekme === "ara") {
@@ -385,18 +427,20 @@ function takvimDetay(x) {
     <dl>${satir("Tarih", trTarih(x.tarih) + (tatilNotu(x.tarih) ? " (" + tatilNotu(x.tarih) + ")" : ""))}${satir("Saat", x.saat)}${satir("Mahkeme", x.mahkeme)}${satir("Esas no", x.esas_no)}
       ${satir("Müvekkil", x.muvekkil)}${satir("Konu", x.konu)}${satir("Sorumlu", sorumluAd(x))}${satir("Not", x.notlar)}
       ${satir("Durum", { bekliyor: "Bekliyor", tamamlandi: "Tamamlandı", ertelendi: "Ertelendi", iptal: "İptal" }[x.durum])}${satir("Sonuç", x.sonuc)}
-      ${sonraki ? satir("Yeni tarih", trTarih(sonraki.tarih) + " " + (sonraki.saat || "")) : ""}${satir("Giren", x.ekleyen_id ? kisiAd(x.ekleyen_id) : "")}${satir("Kaynak", x.kaynak === "icraprof" ? "İcra Profesörü (tarih, saat ve dosya bilgisi oradan güncellenir)" : "")}</dl>
+      ${sonraki ? satir("Yeni tarih", trTarih(sonraki.tarih) + " " + (sonraki.saat || "")) : ""}${satir("Giren", x.ekleyen_id ? kisiAd(x.ekleyen_id) : "")}${satir("Kaynak", x.kaynak === "icraprof" ? "İcra Profesörü (tarih, saat ve dosya bilgisi oradan güncellenir)" : x.kaynak === "tutanak" ? "Tutanaktan okundu" : "")}</dl>
     <div class="dugmeler">
-      <button class="dugme yesil" id="sonuc">${x.durum === "bekliyor" ? "Sonuç gir" : "Sonucu değiştir"}</button>
+      <button class="dugme yesil" id="sonuc">${x.durum === "bekliyor" ? (x.tur === "durusma" ? "Sonuç gir" : "✓ Yapıldı") : "Sonucu değiştir"}</button>
+      ${x.kaynak === "tutanak" && x.kaynak_id ? `<button class="dugme ikincil" id="belge">📄 Tutanağı aç</button>` : ""}
       <button class="dugme ikincil" id="duzenle">Düzenle</button>
       ${benMi("kurucu") || x.ekleyen_id === S.kisi.id ? `<button class="dugme tehlike" id="sil">Sil</button>` : ""}
     </div></div>`);
   $("#sonuc", p).onclick = () => { p.remove(); takvimSonuc(x); };
+  $("#belge", p) && ($("#belge", p).onclick = () => dosyaAc(x.kaynak_id.split("#")[0]));
   $("#duzenle", p).onclick = () => { p.remove(); takvimForm(x); };
   $("#sil", p) && ($("#sil", p).onclick = async () => {
     p.remove();
     if (!(await onayla("Bu kayıt silinsin mi?", "Sil"))) return;
-    try { await api("takvim_sil", { id: x.id }); toast("Silindi."); takvimEkrani(); } catch (e) { hata(e); }
+    try { await api("takvim_sil", { id: x.id }); toast("Silindi."); yonlendir(); } catch (e) { hata(e); }
   });
 }
 function takvimSonuc(x) {
@@ -417,7 +461,7 @@ function takvimSonuc(x) {
   f.onsubmit = async (e) => {
     e.preventDefault();
     await mesgul($("button:not([data-kapat])", f), async () => {
-      try { await api("takvim_sonuc", { id: x.id, ...formVeri(f) }); p.remove(); toast("Kaydedildi."); takvimEkrani(); } catch (er) { hata(er); }
+      try { await api("takvim_sonuc", { id: x.id, ...formVeri(f) }); p.remove(); toast("Kaydedildi."); yonlendir(); } catch (er) { hata(er); }
     });
   };
 }
@@ -447,11 +491,124 @@ function takvimForm(x = {}) {
   f.onsubmit = async (e) => {
     e.preventDefault();
     await mesgul($("button:not([data-kapat])", f), async () => {
-      try { await api("takvim_kaydet", { id: x.id, ...formVeri(f) }); p.remove(); toast("Kaydedildi."); takvimEkrani(); } catch (er) { hata(er); }
+      try { await api("takvim_kaydet", { id: x.id, ...formVeri(f) }); p.remove(); toast("Kaydedildi."); yonlendir(); } catch (er) { hata(er); }
     });
   };
 }
 window.takvimForm = takvimForm;
+
+// ---------- Yakın Tarihli İşler (keşif, kesin süre ve duruşma dışı işler) ----------
+async function islerEkrani() {
+  if (!benMi(...TAKVIM_ROL)) return git("");
+  sayfa("Yakın Tarihli İşler", `
+    <div class="bilgi">Keşif, kesin süre ve duruşma dışındaki işler. Duruşma tutanağı ya da tensip zaptını yükleyin; içindeki süreli işler çıkarılır, siz onaylayınca hatırlatma kurulur. Hatırlatma 7, 3 ve 1 gün kala ve günü gelince herkese gider.</div>
+    <div id="liste">${bos("⏳", "Yükleniyor…")}</div>
+    <input type="file" id="tutanak" hidden accept=".pdf,.udf,.docx,.txt,image/*">
+    <button class="dugme yuzen" id="oku">📄 Tutanak / zapt oku</button>`);
+  $("#oku").onclick = () => $("#tutanak").click();
+  $("#tutanak").onchange = (e) => { const d = e.target.files[0]; e.target.value = ""; if (d) tutanakYukle(d); };
+  try {
+    const b = bugun();
+    const { kayitlar } = await api("takvim_liste", { bas: gunEkle(b, -30), bit: gunEkle(b, 120) });
+    // Geçmişte kalıp yapılmamış (elle ya da tutanaktan girilmiş) işler en üstte; İcra Profesörü'nün geçmiş kayıtları orada takip edilir
+    const isler = kayitlar.filter((x) => x.tur !== "durusma" && x.durum === "bekliyor" && (x.tarih >= b || x.kaynak !== "icraprof"));
+    takvimKayitlar = isler;
+    if (!isler.length) { $("#liste").innerHTML = bos("✅", "Yakın tarihli iş yok. Yeni tutanak geldiğinde aşağıdaki düğmeyle okutun."); return; }
+    takvimCiz();
+    // Kartlara "N gün kaldı" ekle
+    $$("#liste [data-id]").forEach((k) => {
+      const x = isler.find((y) => y.id === +k.dataset.id), n = Math.round((new Date(x.tarih + "T12:00:00") - new Date(b + "T12:00:00")) / 864e5);
+      const etk = document.createElement("span");
+      etk.className = "etiket " + (n < 0 ? "e-gecikti" : n <= 3 ? "e-acil" : "e-soluk");
+      etk.textContent = n < 0 ? `${-n} gün geçti` : n === 0 ? "Son gün bugün" : `${n} gün kaldı`;
+      k.querySelector(".ust-satir").prepend(etk);
+    });
+  } catch (e) { hata(e); }
+}
+
+// Türk usul hukukunda süre sonu (HMK 92-93, 104): gün/hafta/ay eklenir; tatil ya da hafta sonuna denk gelirse
+// sonraki iş günü; adli tatilde biterse tatilin bitiminden itibaren bir hafta uzar. Yalnızca öneri — kullanıcı kontrol eder.
+const isGunuMu = (g) => !tatilNotu(g).replace("adli tatil", "").replace(/^[,\s]+|[,\s]+$/g, "");
+function sureSonu(bas, sayi, birim) {
+  if (!bas || !sayi || birim === "yok") return "";
+  const d = new Date(bas + "T12:00:00");
+  if (birim === "gun") d.setDate(d.getDate() + sayi);
+  else if (birim === "hafta") d.setDate(d.getDate() + 7 * sayi);
+  else if (birim === "ay") { const gun = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + sayi); d.setDate(Math.min(gun, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
+  let g = yerelGun(d);
+  const ag = g.slice(5);
+  if (ag >= "07-20" && ag <= "08-31") g = `${g.slice(0, 4)}-09-07`; // adli tatil: 31 Ağustos + 1 hafta
+  while (!isGunuMu(g)) g = gunEkle(g, 1);
+  return g;
+}
+const SURE_AD = { gun: "gün", hafta: "hafta", ay: "ay" };
+
+async function tutanakYukle(dosya) {
+  const p = pencere(`<h2>📄 ${h(dosya.name)}</h2>${bos("⏳", "Belge okunuyor… Bu işlem 1-2 dakika sürebilir, ekranı kapatmayın.")}`);
+  try {
+    const { yol } = await yukle(dosya);
+    const r = await api("tutanak_oku", { yol, dosya_adi: dosya.name });
+    p.remove();
+    tutanakOnay(r, dosya.name);
+  } catch (e) { p.remove(); hata(e); }
+}
+function tutanakOnay(r, dosyaAdi) {
+  const isler = (r.isler || []).map((x, i) => ({ ...x, sira: i }));
+  const satir = (x) => {
+    const otomatik = x.tarih || (x.baslangic === "belge_tarihi" ? sureSonu(r.belge_tarihi, x.sure_sayi, x.sure_birim) : "");
+    const sure = x.sure_sayi ? `${x.sure_sayi} ${SURE_AD[x.sure_birim] || ""}${x.baslangic === "teblig" ? " (tebliğden itibaren)" : x.baslangic === "belge_tarihi" ? " (belge tarihinden)" : ""}` : "";
+    return `<div class="kart" style="cursor:default" data-sira="${x.sira}">
+      <label class="ust-satir" style="cursor:pointer"><input type="checkbox" class="sec" checked style="width:20px;height:20px">
+        <select class="tur">${Object.entries(TUR_AD).map(([k, a]) => `<option value="${k}" ${x.tur === k ? "selected" : ""}>${a}</option>`).join("")}</select>
+        ${sure ? `<span class="etiket e-soluk">${h(sure)}</span>` : ""}${x.kime ? `<span class="etiket kisi-etk">${h(x.kime)}</span>` : ""}</label>
+      <input class="is ara" style="margin:6px 0" value="${h(x.is)}">
+      <div class="iki">
+        ${x.baslangic === "teblig" && !x.tarih ? `<label class="alan" style="margin:0"><span>Tebliğ tarihi</span><input type="date" class="teblig"></label>` : ""}
+        <label class="alan" style="margin:0"><span>Son gün ${otomatik && !x.tarih ? "(hesaplandı, kontrol edin)" : ""}</span><input type="date" class="tarih" value="${h(otomatik)}"></label>
+        <label class="alan" style="margin:0"><span>Saat</span><input type="time" class="saat" value="${h(x.saat || "")}"></label>
+      </div>
+      <div class="uyari tatil" hidden style="margin:8px 0 0"></div>
+      ${x.dayanak ? `<div class="alt" style="margin-top:8px;font-style:italic">“${h(x.dayanak)}”</div>` : ""}
+    </div>`;
+  };
+  const p = pencere(`<form id="f"><h2>Tutanaktaki işler</h2>
+    <div class="bilgi"><b>${h(r.belge_turu || "Belge")}</b>${r.belge_tarihi ? " · " + trTarih(r.belge_tarihi) : ""}${r.taraflar ? "<br>" + h(r.taraflar) : ""}</div>
+    ${r.uyari ? `<div class="uyari" style="margin:0 0 14px">⚠️ ${h(r.uyari)}</div>` : ""}
+    <div class="iki">
+      <label class="alan"><span>Mahkeme / daire</span><input name="mahkeme" value="${h(r.mahkeme || "")}"></label>
+      <label class="alan"><span>Esas no</span><input name="esas_no" value="${h(r.esas_no || "")}"></label>
+    </div>
+    <label class="alan"><span>Müvekkil</span><input name="muvekkil" placeholder="Müvekkilin adı"></label>
+    ${isler.length ? isler.map(satir).join("") : bos("🔍", "Bu belgede süreli ya da tarihli bir iş bulunamadı.")}
+    <div class="bilgi">Son günler belgedeki süreye göre önerildi; tatil, adli tatil ve tebliğ tarihini kontrol ederek gerekiyorsa düzeltin. Yalnızca işaretli satırlar eklenir.</div>
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button>${isler.length ? `<button class="dugme yesil">Seçilenleri ekle</button>` : ""}</div></form>`);
+  const f = $("#f", p);
+  const kontrol = (k) => { const g = $(".tarih", k).value, n = tatilNotu(g), u = $(".tatil", k); u.hidden = !n; u.textContent = n ? `Seçilen gün ${n}.` : ""; };
+  $$("[data-sira]", f).forEach((k) => {
+    const x = isler[+k.dataset.sira];
+    $(".teblig", k) && ($(".teblig", k).oninput = (e) => { $(".tarih", k).value = sureSonu(e.target.value, x.sure_sayi, x.sure_birim); kontrol(k); });
+    $(".tarih", k).oninput = () => kontrol(k);
+    kontrol(k);
+  });
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const secilen = $$("[data-sira]", f).filter((k) => $(".sec", k).checked).map((k) => ({
+      sira: +k.dataset.sira, tur: $(".tur", k).value, konu: $(".is", k).value.trim(), tarih: $(".tarih", k).value, saat: $(".saat", k).value,
+      notlar: [isler[+k.dataset.sira].dayanak && `Tutanak: “${isler[+k.dataset.sira].dayanak}”`, `Belge: ${dosyaAdi}`].filter(Boolean).join("\n"),
+    }));
+    const eksik = secilen.find((x) => !x.tarih);
+    if (eksik) return toast(`"${eksik.konu}" için son günü girin.`, true);
+    const saatsiz = secilen.find((x) => x.tur === "durusma" && !x.saat);
+    if (saatsiz) return toast("Duruşma için saati girin.", true);
+    await mesgul($("button.yesil", f), async () => {
+      try {
+        const v = formVeri(f);
+        const s = await api("takvim_toplu_ekle", { yol: r.yol, mahkeme: v.mahkeme, esas_no: v.esas_no, muvekkil: v.muvekkil, isler: secilen });
+        p.remove(); toast(`${s.eklenen} iş takvime eklendi, herkese bildirim gitti.`); islerEkrani();
+      } catch (er) { hata(er); }
+    });
+  };
+}
 
 // ---------- Görevler ----------
 async function gorevlerEkrani(alt) {
@@ -808,15 +965,19 @@ async function ekipEkrani() {
   sayfa("Ekip ve Kodlar", `<div class="bilgi">Her kişinin kendi giriş kodu vardır. Kodu kişiye WhatsApp ile gönderin; o da uygulamayı açıp kodu yazar. Kodu yenilerseniz kişinin telefonlarındaki oturum kapanır.</div>
     <div id="liste">${bos("⏳", "Yükleniyor…")}</div><button class="dugme yuzen" onclick="kisiForm()">+ Kişi ekle</button>`);
   try {
-    const { kisiler, cihazlar } = await api("ekip_liste");
-    $("#liste").innerHTML = kisiler.map((k) => {
+    const { kisiler, cihazlar, bildirimli = [] } = await api("ekip_liste");
+    const acik = new Set(bildirimli);
+    const kapalilar = kisiler.filter((k) => k.aktif && !cihazlar.some((x) => x.kisi_id === k.id && acik.has(x.cihaz)));
+    $("#liste").innerHTML = (kapalilar.length ? `<div class="uyari" style="margin:0 0 14px">🔕 Bildirimi açık olmayan ${kapalilar.length} kişi uygulamayı kullanamıyor: ${kapalilar.map((k) => h(k.ad)).join(", ")}</div>` : `<div class="bilgi">🔔 Herkesin bildirimi açık.</div>`) + kisiler.map((k) => {
       const c = cihazlar.filter((x) => x.kisi_id === k.id);
+      const kapali = k.aktif && kapalilar.includes(k);
       return `<div class="kart ${k.aktif ? "" : "soluk"}" style="cursor:default">
-        <div class="ust-satir"><span class="baslik">${h(k.ad)}</span><span class="etiket kisi-etk">${h(ROL_AD[k.rol])}</span>${k.aktif ? "" : `<span class="etiket e-soluk">Çıkarıldı</span>`}</div>
+        <div class="ust-satir"><span class="baslik">${h(k.ad)}</span><span class="etiket kisi-etk">${h(ROL_AD[k.rol])}</span>${k.aktif ? (kapali ? `<span class="etiket e-acil">🔕 Bildirim kapalı</span>` : `<span class="etiket e-tamam">🔔 Bildirim açık</span>`) : `<span class="etiket e-soluk">Çıkarıldı</span>`}</div>
         <div class="alt">${h(k.unvan || "")}${k.telefon ? " · " + h(k.telefon) : ""}</div>
         ${k.aktif ? `<p style="margin:8px 0 4px">Kod: <span class="kod">${h(k.kod)}</span></p>
-        <div class="alt">${c.length ? c.map((x) => `📱 ${h(cihazAdi(x.aciklama))} · son ${h(zamanYaz(x.son_gorulme))} <a href="#" data-cikar="${h(x.cihaz)}">çıkar</a>`).join("<br>") : "Henüz giriş yapmadı"}</div>` : ""}
+        <div class="alt">${c.length ? c.map((x) => `${acik.has(x.cihaz) ? "🔔" : "🔕"} ${h(cihazAdi(x.aciklama))} · son ${h(zamanYaz(x.son_gorulme))} <a href="#" data-cikar="${h(x.cihaz)}">çıkar</a>`).join("<br>") : "Henüz giriş yapmadı"}</div>` : ""}
         <div class="dugmeler">
+          ${kapali ? `<button class="dugme" data-uyar="${k.id}">📣 Bildirim uyarısı gönder</button>` : ""}
           ${k.aktif ? `<button class="dugme ikincil" data-paylas="${k.id}">📤 Kodu gönder</button><button class="dugme ikincil" data-duzenle="${k.id}">Düzenle</button>
           ${k.id !== S.kisi.id ? `<button class="dugme ikincil" data-yenile="${k.id}">Kodu yenile</button><button class="dugme tehlike" data-aktif="${k.id}" data-deger="0">Çıkar</button>` : ""}`
           : `<button class="dugme ikincil" data-aktif="${k.id}" data-deger="1">Geri al</button>`}
@@ -824,6 +985,7 @@ async function ekipEkrani() {
     }).join("");
     const bul = (id) => kisiler.find((k) => k.id === +id);
     $$("[data-paylas]").forEach((b) => b.onclick = () => kodPaylas(bul(b.dataset.paylas)));
+    $$("[data-uyar]").forEach((b) => b.onclick = () => bildirimUyarisi(bul(b.dataset.uyar)));
     $$("[data-duzenle]").forEach((b) => b.onclick = () => kisiForm(bul(b.dataset.duzenle)));
     $$("[data-yenile]").forEach((b) => b.onclick = async () => {
       if (!(await onayla(`${bul(b.dataset.yenile).ad} için yeni kod üretilsin mi? Eski kod ve açık oturumlar kapanır.`, "Yenile"))) return;
@@ -842,6 +1004,14 @@ async function ekipEkrani() {
   } catch (e) { hata(e); }
 }
 const cihazAdi = (ua = "") => /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android telefon" : /Windows/.test(ua) ? "Windows bilgisayar" : /Mac/.test(ua) ? "Mac" : "Cihaz";
+// Bildirimi kapalı kişiye (push gidemeyeceği için) WhatsApp ile uyarı
+function bildirimUyarisi(k) {
+  const adres = location.href.split("#")[0].split("?")[0];
+  const metin = `Merhaba ${k.ad.split(" ").find((s) => !/^(Av\.|Stj\.)$/.test(s)) || ""},\n${BURO} uygulamasında bildirimleriniz açık değil. Duruşma, keşif ve kesin süre hatırlatmaları bildirimle geldiği için bildirimleri açmadan uygulama kullanılamaz.\n\nUygulamayı açın (${adres}) ve ekrandaki "Bildirimleri aç" düğmesine dokunup İzin ver'i seçin. iPhone'da önce Safari › Paylaş › Ana Ekrana Ekle ile kurup ana ekrandaki simgeden açmanız gerekir.`;
+  const p = pencere(`<h2>Bildirim uyarısı · ${h(k.ad)}</h2><div class="bilgi" style="white-space:pre-wrap">${h(metin)}</div>
+    <div class="dugmeler"><button class="dugme ikincil" id="kopyala">Kopyala</button><a class="dugme yesil" target="_blank" rel="noopener" href="https://wa.me/${(k.telefon || "").replace(/\D/g, "").replace(/^0/, "90")}?text=${encodeURIComponent(metin)}">WhatsApp</a></div>`);
+  $("#kopyala", p).onclick = async () => { try { await navigator.clipboard.writeText(metin); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); } };
+}
 function kodPaylas(k) {
   const adres = location.href.split("#")[0].split("?")[0];
   const metin = `Merhaba ${k.ad.split(" ")[0]},\n${BURO} büro uygulamasına giriş bilgileriniz:\n\nAdres: ${adres}\nKişisel kodunuz: ${k.kod}\n\nAdresi telefonunuzda açın, "Ana ekrana ekle" deyin ve kodu yazın. Kod size özeldir, kimseyle paylaşmayın.`;
