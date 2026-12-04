@@ -187,6 +187,7 @@ function git(hedef) {
 window.git = git;
 function yonlendir() {
   clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
+  document.body.classList.remove("sohbet-acik"); window.onscroll = null;
   $$(".perde").forEach((p) => p.remove());
   if (!S.kisi) return;
   if (S.kapi) return bildirimKapisi();
@@ -299,6 +300,13 @@ const IKON = {
   ayarlar: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
 };
 
+// Selamlama: "Av. Samim ÇİFTÇİ" → "Av. Samim", "Stj. Av. Deniz YILDIZ" → "Deniz", "Sezai AKKAYA" → "Sezai"
+function hitap(ad) {
+  const p = String(ad).trim().split(/\s+/);
+  if (/^stj\.?$/i.test(p[0])) return p.find((s, i) => i > 0 && !/^(av|stj)\.?$/i.test(s)) || p[0];
+  return /^av\.?$/i.test(p[0]) && p[1] ? `${p[0]} ${p[1]}` : p[0];
+}
+
 // ---------- Ana ekran ----------
 async function anaEkran() {
   // Sayılar ve bugünün takvimi birlikte alınır; Bugün kartı varsa ayrıca "Duruşma Takvimi" kutusu gösterilmez
@@ -318,14 +326,14 @@ async function anaEkran() {
     <h3><span>Bugün · ${bugunkuler.length} kayıt</span><span class="tum-takvim">Tüm takvim ›</span></h3>${bugunkuler.map((x) =>
       `<div class="satir"><b>${h(x.saat || "Son gün")}</b> · ${h(TUR_AD[x.tur])} · ${h([x.mahkeme, x.esas_no].filter(Boolean).join(" "))}${x.muvekkil ? " · " + h(x.muvekkil) : ""}${sorumluEtk(x) ? " " + sorumluEtk(x) : ""}</div>`).join("")}</div>` : "";
   sayfa(`<img class="ust-logo ana-logo" src="logo-koyu-zemin.png" alt="${BURO}">`, `
-    <div class="selam"><b>${selam}, ${h(k.ad.split(" ")[0] === "Av." ? k.ad.split(" ").slice(0, 2).join(" ") : k.ad.split(" ")[0])}</b><span>${h(k.unvan || ROL_AD[k.rol])} · ${gunAdi(bugun()) === "Bugün" ? GUNLER[new Date().getDay()] + ", " + new Date().getDate() + " " + AYLAR[new Date().getMonth()] : ""}</span></div>
+    <div class="selam"><b>${selam}, ${h(hitap(k.ad))}</b><span>${h(k.unvan || ROL_AD[k.rol])} · ${gunAdi(bugun()) === "Bugün" ? GUNLER[new Date().getDay()] + ", " + new Date().getDate() + " " + AYLAR[new Date().getMonth()] : ""}</span></div>
     ${bugunKarti}
     <div class="kutular">
       ${benMi(...TAKVIM_ROL) && !bugunkuler.length ? kutu("takvim", "⚖️", "Duruşma Takvimi", s.bugun ? `Bugün ${s.bugun} kayıt` : "Duruşma, keşif, kesin süre", s.bugun, true) : ""}
       ${kutu("gorevler", "📌", "Görevler", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `Büroda ${s.gorev} açık iş` : "Açık iş yok", s.gorev)}
       ${benMi(...TAKVIM_ROL) ? kutu("isler", "⏰", "Yakın Tarihli İşler", s.yakin ? `7 gün içinde ${s.yakin} iş` : "Keşif, kesin süre", s.yakin, true) : ""}
       ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
-      ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, telefon, faks, e-posta")}
+      ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, telefon, personel")}
       ${kutu("ayarlar", "⚙️", benMi("kurucu") ? "Ayarlar ve Ekip" : "Ayarlar", benMi("kurucu") ? "Ekip, kodlar, profil, bildirimler" : "Profil, fotoğraf, bildirimler")}
     </div>`, { geri: false });
   // Ana ekran açıkken 30 sn'de bir yeni mesaj / iş var mı bakılır (bildirim kapalı telefonlar için de)
@@ -664,110 +672,269 @@ function duyuruForm() {
 }
 window.duyuruForm = duyuruForm;
 
-// ---------- Ekip sohbeti ----------
-let sohbetMesajlar = [];
+// ---------- Ekip sohbeti (WhatsApp düzeninde, büro renklerinde) ----------
+// Balonlar, okundu tikleri (✓ gönderildi · ✓✓ gri: bazıları okudu · ✓✓ altın: herkes okudu), yanıtlama (kaydır ya da basılı tut),
+// düzenleme (15 dk), silme, mesaj bilgisi, okunmamış ayracı, aşağı in düğmesi, fotoğraf/belge/kamera, sesli mesaj, tam ekran fotoğraf.
+const SB = { mesajlar: [], okuma: new Map(), alintilar: new Map(), yanit: null, duzen: null, ayrac: null, imza: "", dahaVar: false, bekleyen: [] };
+const KISI_RENK = ["#b5651d", "#2f5d9a", "#18806e", "#6a4c9c", "#a8322a", "#3f6f1f", "#9c4f7a", "#2b7a8c", "#8a6a2e", "#55606e"];
+const kisiRengi = (id) => KISI_RENK[(Number(id) || 0) % KISI_RENK.length];
+const saatYaz = (iso) => new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+const silindiMi = (x) => x.tur === "metin" && !x.metin;
+const mesajOzet = (x) => !x ? "" : silindiMi(x) ? "🚫 Bu mesaj silindi" : x.tur === "resim" ? "📷 Fotoğraf" : x.tur === "ses" ? "🎤 Sesli mesaj" : x.tur === "dosya" ? "📄 " + (x.dosya_adi || "Belge") : x.metin;
+const SB_IKON = {
+  ek: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>',
+  kamera: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+  mikrofon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8"/></svg>',
+  gonder: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3.4 20.4 21.5 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>',
+  dur: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+  belge: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
+};
+
 async function sohbetEkrani() {
-  sayfa("Ekip Sohbeti", `<div class="sohbet" id="sohbet">${bos("⏳", "Yükleniyor…")}</div>
-    <div class="yazma"><div class="ic">
-      <button class="yuvarlak" id="ek" aria-label="Dosya ekle">📎</button>
-      <input type="file" id="dosya" hidden>
-      <textarea id="mesaj" rows="1" placeholder="Mesaj yazın"></textarea>
-      <button class="yuvarlak" id="mikrofon" aria-label="Sesli mesaj">🎤</button>
-      <button class="yuvarlak gonder" id="gonder" aria-label="Gönder" hidden>➤</button>
+  const grupAvatar = `<img src="icons/ikon-192.png" alt="" style="width:38px;height:38px;border-radius:50%;flex:none">`;
+  sayfa(`<span class="sb-baslik" id="sb-baslik">${grupAvatar}<span><b>Çiftçi Avukatlık Ekibi</b><small>${S.kisiler.map((k) => k.ad.replace(/^(Stj\.?\s*)?Av\.?\s*/, "").split(" ")[0]).join(", ")}</small></span></span>`,
+    `<div class="sb-duvar" id="sohbet"><div class="sohbet-yukleniyor">${bos("⏳", "Yükleniyor…")}</div></div>
+    <button class="sb-asagi" id="sb-asagi" hidden aria-label="En alta in">⌄<span class="rozet" id="sb-yeni" hidden></span></button>
+    <div class="sb-yazma"><div class="sb-ic">
+      <div class="sb-yanit-on" id="sb-yanit-on" hidden></div>
+      <div class="sb-satir">
+        <div class="sb-kutu">
+          <textarea id="mesaj" rows="1" placeholder="Mesaj"></textarea>
+          <button class="sb-simge" id="ek" aria-label="Belge veya fotoğraf ekle">${SB_IKON.ek}</button>
+          <button class="sb-simge" id="kamera" aria-label="Fotoğraf çek">${SB_IKON.kamera}</button>
+        </div>
+        <button class="sb-ana-tus" id="sb-tus" aria-label="Sesli mesaj">${SB_IKON.mikrofon}</button>
+      </div>
+      <input type="file" id="dosya" hidden><input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
     </div></div>`);
-  const m = $("#mesaj");
-  m.oninput = () => { m.style.height = "auto"; m.style.height = Math.min(m.scrollHeight, 120) + "px"; const dolu = !!m.value.trim(); $("#gonder").hidden = !dolu; $("#mikrofon").hidden = dolu; };
-  $("#gonder").onclick = async () => {
+  document.body.classList.add("sohbet-acik");
+  $("#sb-baslik").onclick = sohbetUyeleri;
+  const m = $("#mesaj"), tus = $("#sb-tus");
+  const tusGuncelle = () => { const dolu = !!m.value.trim() || !!SB.duzen; tus.innerHTML = kaydedici ? SB_IKON.dur : dolu ? SB_IKON.gonder : SB_IKON.mikrofon; tus.classList.toggle("kayit", !!kaydedici); tus.setAttribute("aria-label", dolu ? "Gönder" : "Sesli mesaj"); };
+  m.oninput = () => { m.style.height = "auto"; m.style.height = Math.min(m.scrollHeight, 140) + "px"; tusGuncelle(); };
+  m.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); tus.click(); } if (e.key === "Escape") yanitBirak(); };
+  tus.onclick = async () => {
+    if (kaydedici || (!m.value.trim() && !SB.duzen)) return sesKaydi(tusGuncelle);
     const metin = m.value.trim();
     if (!metin) return;
     m.value = ""; m.oninput();
-    try { await api("sohbet_gonder", { metin }); await sohbetYenile(); } catch (e) { m.value = metin; m.oninput(); hata(e); }
+    if (SB.duzen) {
+      const id = SB.duzen; yanitBirak();
+      try { await api("sohbet_duzenle", { id, metin }); await sohbetYenile(); } catch (e) { m.value = metin; m.oninput(); hata(e); }
+      return;
+    }
+    const yanit_id = SB.yanit?.id; yanitBirak();
+    // Hemen ekranda göster (saat simgesiyle), sunucu onaylayınca tik gelir
+    const gecici = { id: "g" + Date.now(), kisi_id: S.kisi.id, metin, tur: "metin", created_at: new Date().toISOString(), yanit_id, bekliyor: true };
+    SB.bekleyen.push(gecici); sohbetCiz(true);
+    try { await api("sohbet_gonder", { metin, yanit_id }); } catch (e) { m.value = metin; m.oninput(); hata(e); }
+    SB.bekleyen = SB.bekleyen.filter((x) => x !== gecici);
+    await sohbetYenile(false, true);
   };
-  m.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("#gonder").click(); } };
   $("#ek").onclick = () => $("#dosya").click();
-  $("#dosya").onchange = async (e) => {
+  $("#kamera").onclick = () => $("#kamera-dosya").click();
+  const dosyaGonder = async (e) => {
     const d = e.target.files[0]; e.target.value = "";
     if (!d) return;
-    toast("Yükleniyor…");
+    toast("Gönderiliyor…");
+    const yanit_id = SB.yanit?.id; yanitBirak();
     try {
-      const { yol } = await yukle(d);
-      await api("sohbet_gonder", { tur: d.type.startsWith("image/") ? "resim" : "dosya", yol, dosya_adi: d.name });
-      await sohbetYenile();
+      const { yol } = d.type.startsWith("image/") ? { yol: await fotoYukleBuyuk(d) } : await yukle(d);
+      await api("sohbet_gonder", { tur: d.type.startsWith("image/") ? "resim" : "dosya", yol, dosya_adi: d.name, yanit_id });
+      await sohbetYenile(false, true);
     } catch (er) { hata(er); }
   };
-  $("#mikrofon").onclick = sesKaydi;
-  sohbetMesajlar = [];
+  $("#dosya").onchange = dosyaGonder; $("#kamera-dosya").onchange = dosyaGonder;
+  $("#sb-asagi").onclick = () => { altaIn(true); };
+  window.onscroll = () => { const alt = enAltta(); $("#sb-asagi") && ($("#sb-asagi").hidden = alt); if (alt) { $("#sb-yeni") && ($("#sb-yeni").hidden = true); okunduIsaretle(); } };
+  Object.assign(SB, { mesajlar: [], okuma: new Map(), alintilar: new Map(), yanit: null, duzen: null, ayrac: null, imza: "", bekleyen: [] });
   await sohbetYenile(true);
-  sohbetZamanlayici = setInterval(() => { if (!document.hidden) sohbetYenile(); }, 8000);
+  sohbetZamanlayici = setInterval(() => { if (!document.hidden) sohbetYenile(); }, 4000);
 }
-async function sohbetYenile(ilk = false) {
+const enAltta = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
+const altaIn = (yumusak = false) => window.scrollTo({ top: document.body.scrollHeight, behavior: yumusak ? "smooth" : "auto" });
+function okunduIsaretle() {
+  const son = SB.mesajlar.at(-1)?.id;
+  if (son && (SB.okuma.get(S.kisi.id) ?? 0) < son && !document.hidden) { SB.okuma.set(S.kisi.id, son); api("sohbet_okundu", { son_id: son }).catch(() => {}); }
+}
+async function sohbetYenile(ilk = false, kendim = false) {
   try {
-    const sonId = sohbetMesajlar.at(-1)?.id ?? 0;
-    const { mesajlar } = await api("sohbet_liste", ilk ? {} : { sonra_id: sonId });
-    if (!ilk && !mesajlar.length) return;
-    sohbetMesajlar = ilk ? mesajlar : [...sohbetMesajlar, ...mesajlar];
-    await sohbetCiz();
-    window.scrollTo(0, document.body.scrollHeight);
-    const son = sohbetMesajlar.at(-1)?.id;
-    if (son) api("sohbet_okundu", { son_id: son }).catch(() => {});
+    const r = await api("sohbet_liste", {});
+    if (!$("#sohbet")) return;
+    const once = SB.mesajlar.at(-1)?.id ?? 0;
+    // Son 60 mesaj sunucudan gelir (düzenleme/silme de böylece görünür); daha eski yüklenmişler korunur
+    const enEski = r.mesajlar[0]?.id ?? Infinity;
+    SB.mesajlar = [...SB.mesajlar.filter((x) => x.id < enEski), ...r.mesajlar];
+    if (ilk) SB.dahaVar = r.mesajlar.length >= 60;
+    const benimSon = ilk ? (r.okuma.find((o) => o.kisi_id === S.kisi.id)?.son_id ?? 0) : null;
+    SB.okuma = new Map(r.okuma.map((o) => [o.kisi_id, o.son_id]));
+    for (const a of r.alintilar || []) SB.alintilar.set(a.id, a);
+    if (ilk) SB.ayrac = SB.mesajlar.find((x) => x.id > benimSon && x.kisi_id !== S.kisi.id)?.id ?? null;
+    const altta = enAltta();
+    if (!sohbetCiz()) return;
+    const yeni = SB.mesajlar.filter((x) => x.id > once && x.kisi_id !== S.kisi.id).length;
+    if (ilk) {
+      const a = SB.ayrac && $(`[data-mid="${SB.ayrac}"]`);
+      if (a) a.previousElementSibling?.scrollIntoView({ block: "start" }); else altaIn();
+    } else if (altta || kendim) altaIn(true);
+    else if (yeni) { const r2 = $("#sb-yeni"); r2.hidden = false; r2.textContent = String((+r2.textContent || 0) + yeni); }
+    if (enAltta()) okunduIsaretle();
   } catch (e) { if (ilk) hata(e); }
 }
-async function sohbetCiz() {
+// Değişiklik yoksa yeniden çizmez (kaydırma ve ses oynatma bozulmasın)
+function sohbetCiz(zorla = false) {
   const k = $("#sohbet");
-  if (!k) return;
-  if (!sohbetMesajlar.length) { k.innerHTML = bos("💬", "İlk mesajı siz yazın."); return; }
-  let gun = "", html = "";
-  for (const x of sohbetMesajlar) {
+  if (!k) return false;
+  const imza = JSON.stringify([SB.mesajlar.map((x) => [x.id, x.metin, x.tur, x.duzenlendi_at]), [...SB.okuma], SB.bekleyen.length]);
+  if (!zorla && imza === SB.imza) return false;
+  SB.imza = imza;
+  const liste = [...SB.mesajlar, ...SB.bekleyen];
+  if (!liste.length) { k.innerHTML = `<div class="sb-bilgi">🔒 Bu sohbet yalnızca büro çalışanlarına açıktır.</div>${bos("💬", "İlk mesajı siz yazın.")}`; return true; }
+  const digerleri = S.kisiler.filter((p) => p.id !== S.kisi.id);
+  let gun = "", onceki = null, html = SB.dahaVar ? `<button class="sb-eski" id="sb-eski">Önceki mesajları yükle</button>` : `<div class="sb-bilgi">🔒 Bu sohbet yalnızca büro çalışanlarına açıktır.</div>`;
+  for (const x of liste) {
     const g = yerelGun(new Date(x.created_at));
-    if (g !== gun) { gun = g; html += `<div class="sohbet-gun">${gunAdi(g)}</div>`; }
-    const benim = x.kisi_id === S.kisi.id;
-    const silindi = x.tur === "metin" && !x.metin;
-    let ic = "";
-    if (silindi) ic = "Bu mesaj silindi";
-    else if (x.tur === "resim") ic = `<img data-resim="${h(x.yol)}" alt="Fotoğraf">`;
-    else if (x.tur === "ses") ic = `<audio controls preload="none" data-ses="${h(x.yol)}"></audio>`;
-    else if (x.tur === "dosya") ic = `<a href="#" class="dosya-link" data-dosya="${h(x.yol)}">📎 ${h(x.dosya_adi || "Dosya")}</a>`;
-    else ic = h(x.metin).replace(/\n/g, "<br>");
-    html += `<div class="balon ${benim ? "benim" : ""} ${silindi ? "silindi" : ""}" data-mid="${x.id}">
-      ${benim ? "" : `<div class="kim">${h(kisiAd(x.kisi_id))}</div>`}${ic}<div class="zaman">${new Date(x.created_at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</div></div>`;
+    if (g !== gun) { gun = g; onceki = null; html += `<div class="sohbet-gun">${gunAdi(g) === "Bugün" || gunAdi(g) === "Dün" ? gunAdi(g) : trTarih(g)}</div>`; }
+    if (x.id === SB.ayrac) html += `<div class="sb-ayrac">Okunmamış mesajlar</div>`;
+    const benim = x.kisi_id === S.kisi.id, sil = silindiMi(x);
+    const grupBasi = !onceki || onceki.kisi_id !== x.kisi_id || (new Date(x.created_at) - new Date(onceki.created_at)) > 10 * 60000;
+    onceki = x;
+    let ic;
+    if (sil) ic = `<span class="sb-silindi">🚫 Bu mesaj silindi</span>`;
+    else if (x.tur === "resim") ic = `<img class="sb-resim" data-resim="${h(x.yol)}" alt="Fotoğraf">`;
+    else if (x.tur === "ses") ic = `<audio class="sb-ses" controls preload="none" data-ses="${h(x.yol)}"></audio>`;
+    else if (x.tur === "dosya") ic = `<a href="#" class="sb-belge" data-dosya="${h(x.yol)}"><span class="sb-belge-ik">${SB_IKON.belge}</span><span><b>${h(x.dosya_adi || "Belge")}</b><small>${h((x.dosya_adi || "").split(".").pop().toUpperCase() || "Belge")} · açmak için dokunun</small></span></a>`;
+    else ic = `<span class="sb-metin">${h(x.metin).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, "<br>")}</span>`;
+    const al = x.yanit_id && !sil ? (SB.mesajlar.find((y) => y.id === x.yanit_id) || SB.alintilar.get(x.yanit_id)) : null;
+    const alinti = al ? `<div class="sb-alinti" data-git="${al.id}" style="--kr:${kisiRengi(al.kisi_id)}"><b>${al.kisi_id === S.kisi.id ? "Siz" : h(kisiAd(al.kisi_id))}</b><span>${h(mesajOzet(al)).slice(0, 120)}</span></div>` : "";
+    // Okundu: diğer herkesin okuduğu son mesaj bu mesaja eşit ya da sonraysa
+    let tik = "";
+    if (benim && !sil) {
+      if (x.bekliyor) tik = `<span class="sb-tik">🕓</span>`;
+      else { const okuyan = digerleri.filter((p) => (SB.okuma.get(p.id) ?? 0) >= x.id).length;
+        tik = `<span class="sb-tik ${okuyan && okuyan === digerleri.length ? "okundu" : ""}">${okuyan ? "✓✓" : "✓"}</span>`; }
+    }
+    html += `<div class="sb-balon ${benim ? "benim" : ""} ${grupBasi ? "kuyruk" : ""} ${x.tur === "resim" && !sil ? "resimli" : ""}" data-mid="${x.id}">
+      ${!benim && grupBasi ? `<div class="sb-kim" style="color:${kisiRengi(x.kisi_id)}">${h(kisiAd(x.kisi_id))}</div>` : ""}${alinti}${ic}
+      <span class="sb-zaman">${x.duzenlendi_at && !sil ? "düzenlendi · " : ""}${saatYaz(x.created_at)}${tik}</span></div>`;
   }
   k.innerHTML = html;
-  for (const img of $$("[data-resim]", k)) dosyaAdresi(img.dataset.resim).then((a) => { img.src = a; img.onclick = () => window.open(a, "_blank"); }).catch(() => {});
+  for (const img of $$("[data-resim]", k)) dosyaAdresi(img.dataset.resim).then((a) => { img.src = a; img.onclick = (e) => { e.stopPropagation(); resimGoster(a); }; }).catch(() => {});
   for (const a of $$("[data-ses]", k)) dosyaAdresi(a.dataset.ses).then((u) => { a.src = u; }).catch(() => {});
   $$("[data-dosya]", k).forEach((a) => a.onclick = (e) => { e.preventDefault(); dosyaAc(a.dataset.dosya); });
-  // Kendi mesajını basılı tutunca silme
-  $$(".balon.benim:not(.silindi)", k).forEach((b) => {
-    let z;
-    b.onpointerdown = () => { z = setTimeout(async () => {
-      if (!(await onayla("Bu mesaj silinsin mi?", "Sil"))) return;
-      try { await api("sohbet_sil", { id: +b.dataset.mid }); await sohbetYenile(true); } catch (e) { hata(e); }
-    }, 650); };
-    b.onpointerup = b.onpointerleave = () => clearTimeout(z);
+  $$("[data-git]", k).forEach((a) => a.onclick = (e) => { e.stopPropagation(); const hedef = $(`[data-mid="${a.dataset.git}"]`, k); if (hedef) { hedef.scrollIntoView({ block: "center", behavior: "smooth" }); hedef.classList.add("parla"); setTimeout(() => hedef.classList.remove("parla"), 1600); } });
+  $("#sb-eski") && ($("#sb-eski").onclick = async () => {
+    try { const { mesajlar } = await api("sohbet_liste", { once_id: SB.mesajlar[0].id }); SB.dahaVar = mesajlar.length >= 60; const y = document.body.scrollHeight;
+      SB.mesajlar = [...mesajlar, ...SB.mesajlar]; sohbetCiz(true); window.scrollTo(0, document.body.scrollHeight - y); } catch (e) { hata(e); }
+  });
+  $$(".sb-balon:not([data-mid^='g'])", k).forEach(balonEtkilesim);
+  return true;
+}
+// Basılı tut / sağ tık: menü · sağa kaydır: yanıtla (WhatsApp gibi)
+function balonEtkilesim(b) {
+  const x = SB.mesajlar.find((y) => String(y.id) === b.dataset.mid);
+  if (!x || silindiMi(x)) return;
+  let z, bx = 0, by = 0, kay = false;
+  b.onpointerdown = (e) => { bx = e.clientX; by = e.clientY; kay = false; z = setTimeout(() => { navigator.vibrate?.(30); mesajMenusu(x); }, 550); };
+  b.onpointermove = (e) => {
+    const dx = e.clientX - bx, dy = Math.abs(e.clientY - by);
+    if (dy > 12 || Math.abs(dx) > 8) clearTimeout(z);
+    if (dx > 8 && dy < 30 && e.pointerType !== "mouse") { kay = true; b.style.transform = `translateX(${Math.min(dx, 70)}px)`; }
+  };
+  const bitir = (e) => { clearTimeout(z); if (kay) { const dx = e.clientX - bx; b.style.transform = ""; if (dx > 55) { navigator.vibrate?.(20); yanitla(x); } } };
+  b.onpointerup = bitir; b.onpointercancel = () => { clearTimeout(z); b.style.transform = ""; };
+  b.oncontextmenu = (e) => { e.preventDefault(); clearTimeout(z); mesajMenusu(x); };
+}
+function mesajMenusu(x) {
+  const benim = x.kisi_id === S.kisi.id;
+  const duzenlenir = benim && x.tur === "metin" && Date.now() - new Date(x.created_at) < 15 * 60000;
+  const p = pencere(`<div class="sb-menu-onizleme">${h(mesajOzet(x)).slice(0, 160)}</div>
+    <div class="sb-menu">
+      <button data-is="yanit">↩️ Yanıtla</button>
+      ${x.tur === "metin" ? `<button data-is="kopya">📋 Kopyala</button>` : ""}
+      ${duzenlenir ? `<button data-is="duzen">✏️ Düzenle</button>` : ""}
+      ${benim ? `<button data-is="bilgi">ℹ️ Bilgi</button>` : ""}
+      ${benim || benMi("kurucu") ? `<button data-is="sil" class="tehlike-yazi">🗑️ Herkesten sil</button>` : ""}
+    </div>`);
+  $$("[data-is]", p).forEach((d) => d.onclick = async () => {
+    p.remove();
+    const is = d.dataset.is;
+    if (is === "yanit") yanitla(x);
+    else if (is === "kopya") { try { await navigator.clipboard.writeText(x.metin); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); } }
+    else if (is === "duzen") { SB.duzen = x.id; SB.yanit = null; yanitCubugu(`✏️ Mesajı düzenle`, x.metin); const m = $("#mesaj"); m.value = x.metin; m.oninput(); m.focus(); }
+    else if (is === "bilgi") mesajBilgisi(x);
+    else if (is === "sil") {
+      if (!(await onayla("Bu mesaj herkesten silinsin mi?", "Herkesten sil"))) return;
+      try { await api("sohbet_sil", { id: x.id }); await sohbetYenile(); } catch (e) { hata(e); }
+    }
   });
 }
+function yanitla(x) { SB.yanit = x; SB.duzen = null; yanitCubugu(x.kisi_id === S.kisi.id ? "Siz" : kisiAd(x.kisi_id), mesajOzet(x), kisiRengi(x.kisi_id)); $("#mesaj")?.focus(); }
+function yanitCubugu(baslik, metin, renk = "var(--altin)") {
+  const c = $("#sb-yanit-on");
+  if (!c) return;
+  c.hidden = false; c.style.setProperty("--kr", renk);
+  c.innerHTML = `<div><b>${h(baslik)}</b><span>${h(metin).slice(0, 140)}</span></div><button aria-label="Vazgeç" id="sb-yanit-kapat">✕</button>`;
+  $("#sb-yanit-kapat").onclick = () => { if (SB.duzen) { const m = $("#mesaj"); m.value = ""; m.oninput(); } yanitBirak(); };
+}
+function yanitBirak() { SB.yanit = null; SB.duzen = null; const c = $("#sb-yanit-on"); if (c) { c.hidden = true; c.innerHTML = ""; } $("#mesaj")?.oninput?.(); }
+function mesajBilgisi(x) {
+  const digerleri = S.kisiler.filter((p) => p.id !== S.kisi.id);
+  const okuyan = digerleri.filter((p) => (SB.okuma.get(p.id) ?? 0) >= x.id), okumayan = digerleri.filter((p) => !okuyan.includes(p));
+  pencere(`<h2>Mesaj bilgisi</h2><div class="sb-menu-onizleme">${h(mesajOzet(x)).slice(0, 200)}</div>
+    <div class="gun-baslik"><span class="sb-tik okundu">✓✓</span> Okuyanlar (${okuyan.length})</div>${okuyan.map((p) => `<div class="kart" style="cursor:default">${h(p.ad)}</div>`).join("") || `<div class="alt">Henüz kimse okumadı.</div>`}
+    <div class="gun-baslik">Henüz okumayanlar (${okumayan.length})</div>${okumayan.map((p) => `<div class="kart" style="cursor:default">${h(p.ad)}</div>`).join("") || `<div class="alt">Herkes okudu.</div>`}
+    <button class="dugme ikincil tam" data-kapat>Kapat</button>`);
+}
+async function sohbetUyeleri() {
+  try {
+    const { kisiler } = await api("rehber");
+    pencere(`<h2>Çiftçi Avukatlık Ekibi</h2><div class="alt" style="margin:-8px 0 12px">Grup · ${kisiler.length} kişi</div>
+      ${kisiler.map((k) => `<div class="kart kisi-kart" style="cursor:default;align-items:center">${avatar(k, 44)}<div class="kisi-bilgi"><div class="baslik">${h(k.ad)}${k.id === S.kisi.id ? " (siz)" : ""}</div><div class="alt">${h(k.unvan || ROL_AD[k.rol])}</div></div></div>`).join("")}
+      <button class="dugme ikincil tam" data-kapat>Kapat</button>`);
+  } catch (e) { hata(e); }
+}
+function resimGoster(adres) {
+  const p = document.createElement("div");
+  p.className = "sb-tam-ekran";
+  p.innerHTML = `<button aria-label="Kapat">✕</button><img src="${h(adres)}" alt="Fotoğraf"><a href="${h(adres)}" target="_blank" rel="noopener" download>İndir</a>`;
+  p.onclick = (e) => { if (e.target.tagName !== "A") p.remove(); };
+  document.body.append(p);
+}
+// Sohbette fotoğraflar daha büyük (1600 px) gönderilir
+async function fotoYukleBuyuk(dosya) {
+  const resim = await createImageBitmap(dosya).catch(() => null);
+  if (!resim) return (await yukle(dosya)).yol;
+  const o = Math.min(1, 1600 / Math.max(resim.width, resim.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(resim.width * o); c.height = Math.round(resim.height * o);
+  c.getContext("2d").drawImage(resim, 0, 0, c.width, c.height);
+  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
+  return (await yukle(new File([blob], (dosya.name || "foto").replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }))).yol;
+}
 let kaydedici = null;
-async function sesKaydi() {
-  const d = $("#mikrofon");
+async function sesKaydi(guncelle = () => {}) {
   if (kaydedici) { kaydedici.stop(); return; }
   try {
     const akis = await navigator.mediaDevices.getUserMedia({ audio: true });
     const tur = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || "";
-    const parcalar = [];
+    const parcalar = [], basla = Date.now();
     kaydedici = new MediaRecorder(akis, tur ? { mimeType: tur } : undefined);
     kaydedici.ondataavailable = (e) => e.data.size && parcalar.push(e.data);
+    const m = $("#mesaj"); const sure = setInterval(() => { if (m) m.placeholder = `🔴 Kaydediliyor ${Math.floor((Date.now() - basla) / 1000)} sn · bitirmek için ■`; }, 500);
     kaydedici.onstop = async () => {
+      clearInterval(sure); if (m) m.placeholder = "Mesaj";
       akis.getTracks().forEach((t) => t.stop());
-      kaydedici = null; d.classList.remove("kayit"); d.textContent = "🎤";
+      kaydedici = null; guncelle();
       const blob = new Blob(parcalar, { type: tur || "audio/webm" });
       if (blob.size < 1500) return toast("Kayıt çok kısa.");
       const uz = (tur.split("/")[1] || "webm").split(";")[0];
       const dosya = new File([blob], `sesli-mesaj.${uz === "mp4" ? "m4a" : uz}`, { type: blob.type });
-      toast("Gönderiliyor…");
-      try { const { yol } = await yukle(dosya); await api("sohbet_gonder", { tur: "ses", yol, dosya_adi: dosya.name }); await sohbetYenile(); } catch (e) { hata(e); }
+      const yanit_id = SB.yanit?.id; yanitBirak();
+      try { const { yol } = await yukle(dosya); await api("sohbet_gonder", { tur: "ses", yol, dosya_adi: dosya.name, yanit_id }); await sohbetYenile(false, true); } catch (e) { hata(e); }
     };
     kaydedici.start();
-    d.classList.add("kayit"); d.textContent = "■";
-    toast("Kaydediliyor… bitirmek için tekrar dokunun.");
+    guncelle();
   } catch { toast("Mikrofona izin verilmedi.", true); }
 }
 
