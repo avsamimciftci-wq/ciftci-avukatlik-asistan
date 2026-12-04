@@ -1,0 +1,60 @@
+﻿// Bildirimleri gösterir ve uygulama kabuğunu önbellekte tutar.
+const SURUM = "ca-v2";
+const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "logo.png", "logo-koyu-zemin.png", "icons/ikon-192.png"];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(SURUM)
+    .then((c) => c.addAll(KABUK.map((u) => new Request(u, { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys()
+    .then((adlar) => Promise.all(adlar.filter((a) => a !== SURUM).map((a) => caches.delete(a))))
+    .then(() => self.clients.claim()));
+});
+// Önce ağ, olmazsa önbellek
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  e.respondWith(fetch(e.request, { cache: "no-cache" })
+    .then((r) => { const k = r.clone(); caches.open(SURUM).then((c) => c.put(e.request, k)); return r; })
+    .catch(() => caches.match(e.request)));
+});
+
+self.addEventListener("push", (e) => {
+  let v = {};
+  try { v = e.data.json(); } catch { v = { baslik: "Çiftçi Avukatlık Bürosu", govde: e.data ? e.data.text() : "" }; }
+  e.waitUntil((async () => {
+    await self.registration.showNotification(v.baslik || "Çiftçi Avukatlık Bürosu", {
+      body: v.govde || "",
+      icon: "icons/ikon-192.png",
+      badge: "icons/ikon-192.png",
+      tag: (v.sayfa || "genel") + "-" + Date.now(),
+      renotify: true,
+      requireInteraction: v.sayfa !== "sohbet",
+      vibrate: [400, 150, 400],
+      data: { sayfa: v.sayfa },
+    });
+    try { await self.navigator.setAppBadge?.((await self.registration.getNotifications()).length); } catch {}
+    for (const p of await clients.matchAll({ type: "window", includeUncontrolled: true })) p.postMessage({ tip: "bildirim", sayfa: v.sayfa });
+  })());
+});
+
+async function temizle() {
+  try { for (const b of await self.registration.getNotifications()) b.close(); } catch {}
+  try { await self.navigator.clearAppBadge?.(); } catch {}
+}
+self.addEventListener("message", (e) => { if (e.data?.tip === "temizle") e.waitUntil(temizle()); });
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const s = e.notification.data?.sayfa;
+  const hedef = "./" + (s && s !== "ana" ? "#" + s : "");
+  e.waitUntil((async () => {
+    await temizle();
+    for (const p of await clients.matchAll({ type: "window", includeUncontrolled: true })) {
+      if ("focus" in p) { p.navigate(hedef); return p.focus(); }
+    }
+    return clients.openWindow(hedef);
+  })());
+});

@@ -1,0 +1,939 @@
+"use strict";
+// ÇİFTÇİ AVUKATLIK ASİSTANI — telefon uygulaması (tek dosya, çerçevesiz)
+
+const AYAR = window.AYAR || {};
+const ARAMA = new URLSearchParams(location.search);
+// Supabase adresi girilmemişse ya da ?demo varsa deneme sürümü çalışır (veriler yalnızca bu tarayıcıda)
+const DEMO = ARAMA.has("demo") || !AYAR.supabaseUrl;
+const BURO = "Çiftçi Avukatlık Bürosu";
+// Büro bilgileri: www.samimciftci.av.tr (İletişim, Faaliyet Alanları sayfaları, Aralık 2026)
+const BURO_BILGI = {
+  adres: "Atatürk Bulvarı, Sefaretler Apartmanı No: 199/1 (Bayındır Hastanesi Yanı) Kavaklıdere / ANKARA",
+  harita: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Çiftçi Avukatlık Bürosu, Atatürk Bulvarı 199, Kavaklıdere, Ankara"),
+  telefonlar: ["0312 466 93 96", "0312 229 82 37", "0312 229 82 39"],
+  faks: "0312 466 65 83",
+  epostalar: ["avsamimciftci@gmail.com", "sevdaalacam@hotmail.com"],
+  site: "https://www.samimciftci.av.tr",
+  baro: "Ankara Barosu",
+  alanlar: ["Gayrimenkul Hukuku", "Ticaret Hukuku", "İcra ve İflas Hukuku", "İş Hukuku"],
+};
+
+const ROL_AD = { kurucu: "Kurucu Avukat", avukat: "Avukat", stajyer: "Stajyer Avukat", sekreter: "Sekreter", muhasebe: "Muhasebe" };
+const TUR_AD = { durusma: "Duruşma", kesif: "Keşif", kesin_sure: "Kesin süre", toplanti: "Toplantı", diger: "Diğer" };
+const TAKVIM_ROL = ["kurucu", "avukat", "stajyer", "sekreter"];
+const GOREV_VEREN = ["kurucu", "avukat", "sekreter"];
+const DUYURU_YAZAN = ["kurucu", "avukat", "sekreter"];
+const MASRAF_HEPSI = ["kurucu", "avukat", "muhasebe"];
+const MASRAF_ISLEYEN = ["kurucu", "muhasebe"];
+const AVANS_GIREN = ["kurucu", "avukat", "sekreter", "muhasebe"];
+
+const S = { kisi: null, kisiler: [], sayilar: {}, vapid: "" };
+const $ = (s, k = document) => k.querySelector(s);
+const $$ = (s, k = document) => [...k.querySelectorAll(s)];
+const h = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const benMi = (...roller) => S.kisi && roller.includes(S.kisi.rol);
+const kisiAd = (id) => S.kisiler.find((k) => k.id === id)?.ad ?? (id ? "Eski çalışan" : "—");
+const paraKisa = (n) => Math.round(Number(n)).toLocaleString("tr-TR") + " ₺";
+const para = (n) =>Number(n).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
+
+// ---------- Depolama (gizli pencerede hata verebilir) ----------
+const depo = {
+  al(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  yaz(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+};
+function cihazNo() {
+  let c = depo.al("ca_cihaz");
+  if (!c) { c = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""); depo.yaz("ca_cihaz", c); }
+  return c;
+}
+
+// ---------- Tarih ----------
+const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const GUNLER = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+const yerelGun = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const gunEkle = (g, n) => { const d = new Date(g + "T12:00:00"); d.setDate(d.getDate() + n); return yerelGun(d); };
+const bugun = () => yerelGun();
+const trTarih = (g) => g ? g.split("-").reverse().join(".") : "";
+function gunAdi(g) {
+  const b = bugun();
+  if (g === b) return "Bugün";
+  if (g === gunEkle(b, 1)) return "Yarın";
+  if (g === gunEkle(b, -1)) return "Dün";
+  const d = new Date(g + "T12:00:00");
+  return `${GUNLER[d.getDay()]}, ${d.getDate()} ${AYLAR[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""}`;
+}
+function zamanYaz(iso) {
+  const d = new Date(iso), g = yerelGun(d), s = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return g === bugun() ? s : `${gunAdi(g)} ${s}`;
+}
+// Resmî tatil, hafta sonu ve adli tatil uyarısı (kesin süre hesabında dikkat)
+const SABIT_TATIL = { "01-01": "Yılbaşı", "04-23": "23 Nisan", "05-01": "1 Mayıs", "05-19": "19 Mayıs", "07-15": "15 Temmuz", "08-30": "30 Ağustos", "10-29": "Cumhuriyet Bayramı" };
+const DINI_TATIL = {
+  "2026-03-20": "Ramazan Bayramı", "2026-03-21": "Ramazan Bayramı", "2026-03-22": "Ramazan Bayramı",
+  "2026-05-27": "Kurban Bayramı", "2026-05-28": "Kurban Bayramı", "2026-05-29": "Kurban Bayramı", "2026-05-30": "Kurban Bayramı",
+  "2027-03-09": "Ramazan Bayramı", "2027-03-10": "Ramazan Bayramı", "2027-03-11": "Ramazan Bayramı",
+  "2027-05-16": "Kurban Bayramı", "2027-05-17": "Kurban Bayramı", "2027-05-18": "Kurban Bayramı", "2027-05-19": "Kurban Bayramı",
+};
+function tatilNotu(g) {
+  if (!g) return "";
+  const n = [], d = new Date(g + "T12:00:00"), ag = g.slice(5);
+  if (d.getDay() === 0 || d.getDay() === 6) n.push("hafta sonu");
+  if (SABIT_TATIL[ag]) n.push("resmî tatil (" + SABIT_TATIL[ag] + ")");
+  if (DINI_TATIL[g]) n.push("resmî tatil (" + DINI_TATIL[g] + ")");
+  if (ag >= "07-20" && ag <= "08-31") n.push("adli tatil");
+  return n.join(", ");
+}
+
+// ---------- Sunucu ----------
+async function api(eylem, veri = {}) {
+  const govde = { eylem, cihaz: cihazNo(), anahtar: depo.al("ca_anahtar"), ...veri };
+  let yanit;
+  if (DEMO) yanit = await window.DEMO_API(govde);
+  else {
+    let r;
+    try {
+      r = await fetch(AYAR.supabaseUrl + "/functions/v1/api", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: AYAR.anonAnahtar, Authorization: "Bearer " + AYAR.anonAnahtar },
+        body: JSON.stringify(govde),
+      });
+    } catch { throw new Error("İnternet bağlantısı yok. Bağlantınızı kontrol edip tekrar deneyin."); }
+    yanit = await r.json().catch(() => ({ hata: "Sunucuya ulaşılamadı." }));
+    if (r.status === 401 && eylem !== "giris") { depo.yaz("ca_anahtar", null); S.kisi = null; girisEkrani(yanit.hata); throw new Error(""); }
+  }
+  if (yanit.hata) throw new Error(yanit.hata);
+  return yanit;
+}
+async function yukle(dosya) {
+  if (dosya.size > 25 * 1024 * 1024) throw new Error("Dosya 25 MB'tan büyük olamaz.");
+  if (DEMO) return { yol: window.DEMO_DOSYA(dosya) };
+  const { yol, adres } = await api("yukleme_adresi", { ad: dosya.name || "ses.webm" });
+  const r = await fetch(adres, { method: "PUT", headers: { "Content-Type": dosya.type || "application/octet-stream", "x-upsert": "false" }, body: dosya });
+  if (!r.ok) throw new Error("Dosya yüklenemedi. Tekrar deneyin.");
+  return { yol };
+}
+const adresOnbellek = new Map();
+async function dosyaAdresi(yol) {
+  if (!yol) return null;
+  if (DEMO) return yol;
+  const o = adresOnbellek.get(yol);
+  if (o && o.son > Date.now()) return o.adres;
+  const { adres } = await api("dosya_adresi", { yol });
+  adresOnbellek.set(yol, { adres, son: Date.now() + 50 * 60000 });
+  return adres;
+}
+async function dosyaAc(yol) {
+  const pencere = window.open("", "_blank");
+  try { const a = await dosyaAdresi(yol); if (pencere) pencere.location = a; else location.href = a; }
+  catch (e) { pencere?.close(); hata(e); }
+}
+
+// ---------- Küçük arayüz yardımcıları ----------
+function toast(m, hataMi = false) {
+  if (!m) return;
+  $(".toast")?.remove();
+  const t = document.createElement("div");
+  t.className = "toast" + (hataMi ? " hata" : "");
+  t.textContent = m;
+  document.body.append(t);
+  setTimeout(() => t.remove(), hataMi ? 4500 : 2500);
+}
+const hata = (e) => toast(e?.message || String(e), true);
+
+function pencere(icerik, kapaninca) {
+  const p = document.createElement("div");
+  p.className = "perde";
+  p.innerHTML = `<div class="pencere" role="dialog"><div class="tutamak"></div>${icerik}</div>`;
+  const kapat = () => { p.remove(); kapaninca?.(); };
+  p.addEventListener("click", (e) => { if (e.target === p || e.target.closest("[data-kapat]")) kapat(); });
+  document.body.append(p);
+  p.kapat = kapat;
+  return p;
+}
+function onayla(soru, evet = "Evet", tehlike = true) {
+  return new Promise((coz) => {
+    const p = pencere(`<h2>${h(soru)}</h2><div class="dugmeler"><button class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme ${tehlike ? "tehlike" : ""}" id="evet">${h(evet)}</button></div>`, () => coz(false));
+    $("#evet", p).onclick = () => { p.remove(); coz(true); };
+  });
+}
+function formVeri(form) {
+  const v = {};
+  for (const [k, d] of new FormData(form).entries()) v[k] = typeof d === "string" ? d.trim() : d;
+  return v;
+}
+async function mesgul(dugme, is) {
+  const eski = dugme.innerHTML;
+  dugme.disabled = true; dugme.textContent = "Bekleyin…";
+  try { return await is(); } finally { dugme.disabled = false; dugme.innerHTML = eski; }
+}
+const kisiSecenekleri = (secili, filtre = () => true) =>
+  S.kisiler.filter(filtre).map((k) => `<option value="${k.id}" ${k.id === secili ? "selected" : ""}>${h(k.ad)}${k.id === S.kisi.id ? " (ben)" : ""} · ${h(ROL_AD[k.rol])}</option>`).join("");
+const bos = (ik, yazi) => `<div class="bos"><span class="ik">${ik}</span>${h(yazi)}</div>`;
+
+// ---------- Sayfa iskeleti ----------
+function sayfa(baslik, govde, { geri = true, sag = "" } = {}) {
+  $("#uygulama").innerHTML = `
+    ${DEMO ? `<div class="demo-serit">DENEME SÜRÜMÜ · veriler yalnızca bu tarayıcıda tutulur</div>` : ""}
+    <header class="ust">
+      ${geri ? `<button class="geri" aria-label="Geri" onclick="git('')">‹</button>` : ""}
+      <h1>${baslik}</h1>${sag}
+    </header>
+    <main id="icerik">${govde}</main>`;
+  window.scrollTo(0, 0);
+}
+let sohbetZamanlayici = null;
+function git(hedef) {
+  if (location.hash.slice(1) === hedef) yonlendir(); else location.hash = hedef;
+}
+window.git = git;
+function yonlendir() {
+  clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
+  $$(".perde").forEach((p) => p.remove());
+  if (!S.kisi) return;
+  const [ekran, alt] = location.hash.slice(1).split("-");
+  const EKRANLAR = { takvim: takvimEkrani, gorevler: gorevlerEkrani, duyurular: duyurularEkrani, sohbet: sohbetEkrani, masraf: masrafEkrani, ekip: ekipEkrani, ayarlar: ayarlarEkrani, buro: buroEkrani };
+  (EKRANLAR[ekran] ?? anaEkran)(alt);
+}
+window.addEventListener("hashchange", yonlendir);
+
+// ---------- Giriş ----------
+function girisEkrani(mesaj) {
+  $("#uygulama").innerHTML = `
+    <div class="giris">
+      <img class="logo" src="logo-koyu-zemin.png" alt="${BURO}">
+      <div class="alt-baslik">BÜRO ASİSTANI</div>
+      <form class="kutu-giris" id="giris-form">
+        <p>Kurucu Avukatın size verdiği kişisel giriş kodunu yazın. Bu telefonda bir kez girmeniz yeterlidir.</p>
+        <label class="alan"><span>Giriş kodu</span>
+          <input name="kod" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ca-xxxx-xxxx-xxxx" required></label>
+        <button class="dugme tam">Giriş</button>
+        ${DEMO ? `<div class="bilgi" style="margin:14px 0 0">Deneme sürümü: bir görev seçerek girin.<div class="dugmeler">${Object.entries(ROL_AD).map(([r, a]) => `<button type="button" class="dugme ikincil" data-demo="${r}">${a}</button>`).join("")}</div></div>` : ""}
+      </form>
+    </div>`;
+  if (mesaj) toast(mesaj, true);
+  const f = $("#giris-form");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    await mesgul($("button", f), async () => {
+      try {
+        const r = await api("giris", { kod: f.kod.value, aciklama: navigator.userAgent.slice(0, 120) });
+        depo.yaz("ca_anahtar", r.anahtar);
+        await baslat();
+      } catch (e) { hata(e); }
+    });
+  };
+  $$("[data-demo]").forEach((b) => b.onclick = async () => { f.kod.value = "demo-" + b.dataset.demo; f.requestSubmit(); });
+}
+
+async function baslat() {
+  if (!depo.al("ca_anahtar")) return girisEkrani();
+  try {
+    const r = await api("ben");
+    Object.assign(S, { kisi: r.kisi, kisiler: r.kisiler, sayilar: r.sayilar, vapid: r.vapid });
+  } catch (e) { if (S.kisi === null && !depo.al("ca_anahtar")) return; return hataEkrani(e); }
+  yonlendir();
+  bildirimYenile();
+}
+function hataEkrani(e) {
+  sayfa(BURO, `${bos("📡", e.message)}<button class="dugme tam" onclick="baslat()">Tekrar dene</button>`, { geri: false });
+}
+window.baslat = baslat;
+
+// ---------- Ana ekran ----------
+async function anaEkran() {
+  try { const r = await api("ben"); Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); } catch {}
+  const s = S.sayilar || {}, k = S.kisi;
+  const saat = new Date().getHours();
+  const selam = saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar";
+  const kutu = (hedef, ik, ad, alt, rozet = 0, altinMi = false) =>
+    `<button class="kutu" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${ik}</span><b>${ad}</b><small>${alt}</small></button>`;
+  sayfa(`<img class="ust-logo" src="logo-koyu-zemin.png" alt="${BURO}">`, `
+    <div class="selam"><b>${selam}, ${h(k.ad.split(" ")[0] === "Av." ? k.ad.split(" ").slice(0, 2).join(" ") : k.ad.split(" ")[0])}</b><span>${h(k.unvan || ROL_AD[k.rol])} · ${gunAdi(bugun()) === "Bugün" ? GUNLER[new Date().getDay()] + ", " + new Date().getDate() + " " + AYLAR[new Date().getMonth()] : ""}</span></div>
+    <div id="bugun-ozet"></div>
+    <div class="kutular">
+      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "⚖️", "Duruşma Takvimi", s.bugun ? `Bugün ${s.bugun} kayıt` : "Duruşma, keşif, kesin süre", s.bugun, true) : ""}
+      ${kutu("gorevler", "📌", "Görevlerim", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `${s.gorev} açık iş` : "Açık işiniz yok", s.gorev)}
+      ${kutu("duyurular", "📢", "Duyurular", "Büro duyuruları", s.duyuru)}
+      ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0)}
+      ${kutu("masraf", "🧾", "Masraf & Avans", benMi(...MASRAF_HEPSI) ? "Müvekkil bakiyeleri" : "Yaptığınız masraflar")}
+      ${benMi("kurucu") ? kutu("ekip", "👥", "Ekip ve Kodlar", "Kişiler, giriş kodları") : ""}
+      ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, telefon, faks, e-posta")}
+      ${kutu("ayarlar", "⚙️", "Ayarlar", "Bildirimler, çıkış")}
+    </div>`, { geri: false });
+  if (benMi(...TAKVIM_ROL)) {
+    try {
+      const { kayitlar } = await api("takvim_liste", { bas: bugun(), bit: bugun() });
+      const acik = kayitlar.filter((x) => x.durum === "bekliyor");
+      if (acik.length && $("#bugun-ozet"))
+        $("#bugun-ozet").innerHTML = `<div class="bugun-kart" onclick="git('takvim')"><h3>Bugün</h3>${acik.map((x) =>
+          `<div class="satir"><b>${h(x.saat || "Son gün")}</b> · ${h(TUR_AD[x.tur])} · ${h([x.mahkeme, x.esas_no].filter(Boolean).join(" "))}${x.muvekkil ? " · " + h(x.muvekkil) : ""}${x.sorumlu_id ? ` <span class="etiket kisi-etk">${h(kisiAd(x.sorumlu_id))}</span>` : ""}</div>`).join("")}</div>`;
+    } catch {}
+  }
+}
+
+// ---------- Takvim ----------
+let takvimSekme = "yaklasan", takvimKayitlar = [];
+async function takvimEkrani() {
+  if (!benMi(...TAKVIM_ROL)) return git("");
+  const sekmeler = [["yaklasan", "Yaklaşan"], ["benim", "Benim"], ["gecmis", "Geçmiş"], ["ara", "🔍 Ara"]];
+  sayfa("Duruşma Takvimi", `
+    <div class="sekmeler">${sekmeler.map(([k, a]) => `<button class="sekme ${k === takvimSekme ? "secili" : ""}" data-s="${k}">${a}</button>`).join("")}</div>
+    ${takvimSekme === "ara" ? `<input class="ara" id="ara" type="search" placeholder="Müvekkil, esas no ya da mahkeme ara" autofocus>` : ""}
+    <div id="liste">${bos("⏳", "Yükleniyor…")}</div>
+    <button class="dugme yuzen" onclick="takvimForm()">+ Yeni kayıt</button>`);
+  $$("[data-s]").forEach((b) => b.onclick = () => { takvimSekme = b.dataset.s; takvimEkrani(); });
+  try {
+    if (takvimSekme === "ara") {
+      $("#liste").innerHTML = bos("🔍", "En az iki harf yazın.");
+      let z;
+      $("#ara").oninput = (e) => { clearTimeout(z); z = setTimeout(async () => {
+        try { takvimKayitlar = (await api("takvim_ara", { metin: e.target.value })).kayitlar; takvimCiz(true); } catch (er) { hata(er); }
+      }, 350); };
+      return;
+    }
+    const b = bugun();
+    const ver = takvimSekme === "gecmis" ? { bas: gunEkle(b, -90), bit: gunEkle(b, -1) } : { bas: b, bit: gunEkle(b, 180), benim: takvimSekme === "benim" };
+    let { kayitlar } = await api("takvim_liste", ver);
+    // Yaklaşan: sonucu girilmemiş eski duruşmalar da başta görünsün
+    if (takvimSekme !== "gecmis") {
+      const eski = (await api("takvim_liste", { bas: gunEkle(b, -30), bit: gunEkle(b, -1), benim: takvimSekme === "benim" })).kayitlar.filter((x) => x.durum === "bekliyor");
+      kayitlar = [...eski, ...kayitlar];
+    }
+    takvimKayitlar = takvimSekme === "gecmis" ? kayitlar.reverse() : kayitlar;
+    takvimCiz();
+  } catch (e) { hata(e); }
+}
+function takvimKart(x) {
+  const gecmisAcik = x.durum === "bekliyor" && x.tarih < bugun();
+  const durum = gecmisAcik ? `<span class="etiket e-gecikti">Sonuç girilmedi</span>`
+    : x.durum === "tamamlandi" ? `<span class="etiket e-tamam">Tamamlandı</span>`
+    : x.durum === "ertelendi" ? `<span class="etiket e-soluk">Ertelendi</span>`
+    : x.durum === "iptal" ? `<span class="etiket e-soluk">İptal</span>` : "";
+  return `<button class="kart ${["ertelendi", "iptal"].includes(x.durum) ? "soluk" : ""}" data-id="${x.id}">
+    <div class="ust-satir">${x.saat ? `<span class="saat">${h(x.saat)}</span>` : ""}<span class="etiket t-${x.tur}">${TUR_AD[x.tur]}</span>${durum}${x.sorumlu_id ? `<span class="etiket kisi-etk">${h(kisiAd(x.sorumlu_id))}</span>` : ""}</div>
+    <div class="baslik">${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · ") || x.konu)}</div>
+    <div class="alt">${h([x.muvekkil, x.mahkeme || x.esas_no ? x.konu : ""].filter(Boolean).join(" · "))}</div>
+  </button>`;
+}
+function takvimCiz(araMi = false) {
+  const l = $("#liste");
+  if (!l) return;
+  if (!takvimKayitlar.length) { l.innerHTML = bos("📅", araMi ? "Kayıt bulunamadı." : "Bu aralıkta kayıt yok."); return; }
+  let son = "", html = "";
+  for (const x of takvimKayitlar) {
+    if (x.tarih !== son) {
+      son = x.tarih;
+      const not = tatilNotu(x.tarih);
+      html += `<div class="gun-baslik ${x.tarih === bugun() ? "bugun" : ""}">${gunAdi(x.tarih)} <span style="font-weight:500">${trTarih(x.tarih)}</span>${not ? `<span class="not">· ${h(not)}</span>` : ""}</div>`;
+    }
+    html += takvimKart(x);
+  }
+  l.innerHTML = html;
+  $$("[data-id]", l).forEach((b) => b.onclick = () => takvimDetay(takvimKayitlar.find((x) => x.id === +b.dataset.id)));
+}
+function takvimDetay(x) {
+  const satir = (a, d) => d ? `<dt>${a}</dt><dd>${h(d)}</dd>` : "";
+  const sonraki = x.sonraki_id ? takvimKayitlar.find((y) => y.id === x.sonraki_id) : null;
+  const p = pencere(`<div class="detay">
+    <h2><span class="etiket t-${x.tur}">${TUR_AD[x.tur]}</span> ${gunAdi(x.tarih)} ${x.saat ? h(x.saat) : ""}</h2>
+    <dl>${satir("Tarih", trTarih(x.tarih) + (tatilNotu(x.tarih) ? " (" + tatilNotu(x.tarih) + ")" : ""))}${satir("Saat", x.saat)}${satir("Mahkeme", x.mahkeme)}${satir("Esas no", x.esas_no)}
+      ${satir("Müvekkil", x.muvekkil)}${satir("Konu", x.konu)}${satir("Sorumlu", x.sorumlu_id ? kisiAd(x.sorumlu_id) : "")}${satir("Not", x.notlar)}
+      ${satir("Durum", { bekliyor: "Bekliyor", tamamlandi: "Tamamlandı", ertelendi: "Ertelendi", iptal: "İptal" }[x.durum])}${satir("Sonuç", x.sonuc)}
+      ${sonraki ? satir("Yeni tarih", trTarih(sonraki.tarih) + " " + (sonraki.saat || "")) : ""}${satir("Giren", x.ekleyen_id ? kisiAd(x.ekleyen_id) : "")}</dl>
+    <div class="dugmeler">
+      <button class="dugme yesil" id="sonuc">${x.durum === "bekliyor" ? "Sonuç gir" : "Sonucu değiştir"}</button>
+      <button class="dugme ikincil" id="duzenle">Düzenle</button>
+      ${benMi("kurucu") || x.ekleyen_id === S.kisi.id ? `<button class="dugme tehlike" id="sil">Sil</button>` : ""}
+    </div></div>`);
+  $("#sonuc", p).onclick = () => { p.remove(); takvimSonuc(x); };
+  $("#duzenle", p).onclick = () => { p.remove(); takvimForm(x); };
+  $("#sil", p) && ($("#sil", p).onclick = async () => {
+    p.remove();
+    if (!(await onayla("Bu kayıt silinsin mi?", "Sil"))) return;
+    try { await api("takvim_sil", { id: x.id }); toast("Silindi."); takvimEkrani(); } catch (e) { hata(e); }
+  });
+}
+function takvimSonuc(x) {
+  const p = pencere(`<form id="f"><h2>Sonuç · ${h(x.esas_no || x.muvekkil || TUR_AD[x.tur])}</h2>
+    <div class="alan"><span>Ne oldu?</span><div class="secenekler">
+      ${[["tamamlandi", "✅ Tamamlandı"], ["ertelendi", "↪ Ertelendi"], ["iptal", "✖ İptal / düştü"]].map(([k, a]) =>
+        `<label><input type="radio" name="durum" value="${k}" ${x.durum === k || (x.durum === "bekliyor" && k === "tamamlandi") ? "checked" : ""}><span>${a}</span></label>`).join("")}</div></div>
+    <label class="alan"><span>Ara karar / yapılan iş</span><textarea name="sonuc" placeholder="Örn. Bilirkişi raporuna itiraz için 2 hafta süre verildi.">${h(x.sonuc)}</textarea></label>
+    <div id="yeni" ${x.durum === "ertelendi" ? "" : "hidden"}>
+      ${x.sonraki_id ? `<div class="bilgi">Yeni duruşma kaydı zaten açıldı.</div>` : `<div class="iki">
+        <label class="alan"><span>Yeni tarih</span><input type="date" name="yeni_tarih" min="${bugun()}"></label>
+        <label class="alan"><span>Saat</span><input type="time" name="yeni_saat" value="${h(x.saat || "")}"></label></div>
+      <div class="bilgi">Yeni tarihe aynı bilgilerle bir kayıt açılır, sorumlusuna bildirim gider.</div>`}
+    </div>
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme">Kaydet</button></div></form>`);
+  const f = $("#f", p);
+  f.onchange = () => { $("#yeni", p).hidden = f.durum.value !== "ertelendi"; };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    await mesgul($("button:not([data-kapat])", f), async () => {
+      try { await api("takvim_sonuc", { id: x.id, ...formVeri(f) }); p.remove(); toast("Kaydedildi."); takvimEkrani(); } catch (er) { hata(er); }
+    });
+  };
+}
+function takvimForm(x = {}) {
+  const yeni = !x.id;
+  const mahkemeler = [...new Set(takvimKayitlar.map((y) => y.mahkeme).filter(Boolean))];
+  const p = pencere(`<form id="f"><h2>${yeni ? "Yeni kayıt" : "Kaydı düzenle"}</h2>
+    <div class="alan"><span>Tür</span><div class="secenekler">${Object.entries(TUR_AD).map(([k, a]) =>
+      `<label><input type="radio" name="tur" value="${k}" ${(x.tur || "durusma") === k ? "checked" : ""}><span>${a}</span></label>`).join("")}</div></div>
+    <div class="iki">
+      <label class="alan"><span>Tarih</span><input type="date" name="tarih" value="${h(x.tarih || "")}" required></label>
+      <label class="alan"><span>Saat</span><input type="time" name="saat" value="${h(x.saat || "")}"></label>
+    </div>
+    <div class="uyari" id="tatil" hidden></div>
+    <label class="alan"><span>Mahkeme / daire</span><input name="mahkeme" list="mahkemeler" value="${h(x.mahkeme || "")}" placeholder="Örn. Ankara 5. Asliye Hukuk"><datalist id="mahkemeler">${mahkemeler.map((m) => `<option value="${h(m)}">`).join("")}</datalist></label>
+    <div class="iki">
+      <label class="alan"><span>Esas no</span><input name="esas_no" value="${h(x.esas_no || "")}" placeholder="2026/123 E."></label>
+      <label class="alan"><span>Müvekkil</span><input name="muvekkil" value="${h(x.muvekkil || "")}"></label>
+    </div>
+    <label class="alan"><span>Konu</span><input name="konu" value="${h(x.konu || "")}" placeholder="Örn. Tanık dinlenecek / cevap dilekçesi son gün"></label>
+    <label class="alan"><span>Sorumlu</span><select name="sorumlu_id"><option value="">— Seçilmedi —</option>${kisiSecenekleri(x.sorumlu_id ?? (yeni ? S.kisi.id : null), (k) => TAKVIM_ROL.includes(k.rol))}</select></label>
+    <label class="alan"><span>Not</span><textarea name="notlar">${h(x.notlar || "")}</textarea></label>
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme">Kaydet</button></div></form>`);
+  const f = $("#f", p);
+  const tatilKontrol = () => { const n = tatilNotu(f.tarih.value); $("#tatil", p).hidden = !n; $("#tatil", p).textContent = n ? `⚠️ Seçilen gün ${n}.` + (f.tur.value === "kesin_sure" ? " Süre hesabını kontrol edin." : "") : ""; };
+  f.tarih.oninput = tatilKontrol; f.onchange = tatilKontrol; tatilKontrol();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    await mesgul($("button:not([data-kapat])", f), async () => {
+      try { await api("takvim_kaydet", { id: x.id, ...formVeri(f) }); p.remove(); toast("Kaydedildi."); takvimEkrani(); } catch (er) { hata(er); }
+    });
+  };
+}
+window.takvimForm = takvimForm;
+
+// ---------- Görevler ----------
+async function gorevlerEkrani(alt) {
+  const sekme = alt || "bana";
+  const sekmeler = [["bana", "Bana verilen"], ["verdigim", "Verdiğim"], ...(benMi("kurucu") ? [["hepsi", "Tüm büro"]] : []), ["yapilan", "Yapılanlar"]];
+  sayfa("Görevler", `
+    <div class="sekmeler">${sekmeler.map(([k, a]) => `<button class="sekme ${k === sekme ? "secili" : ""}" onclick="git('gorevler${k === "bana" ? "" : "-" + k}')">${a}</button>`).join("")}</div>
+    <div id="liste">${bos("⏳", "Yükleniyor…")}</div>
+    <button class="dugme yuzen" onclick="gorevForm()">${benMi(...GOREV_VEREN) ? "+ İş ver" : "+ Not al"}</button>`);
+  try {
+    const { gorevler } = await api("gorev_liste", sekme === "yapilan" ? { kapsam: "bana", yapilanlar: true } : { kapsam: sekme });
+    if (!gorevler.length) { $("#liste").innerHTML = bos(sekme === "yapilan" ? "🗂️" : "🎉", sekme === "bana" ? "Açık işiniz yok." : "Kayıt yok."); return; }
+    const b = bugun();
+    $("#liste").innerHTML = gorevler.map((t) => {
+      const gecti = t.durum === "acik" && t.son_tarih && t.son_tarih < b;
+      const kim = sekme === "bana" || sekme === "yapilan" ? (t.veren_id && t.veren_id !== S.kisi.id ? "Veren: " + kisiAd(t.veren_id) : "Kendi notunuz")
+        : sekme === "verdigim" ? "Kime: " + kisiAd(t.atanan_id) : `${kisiAd(t.veren_id)} → ${kisiAd(t.atanan_id)}`;
+      const sure = t.son_tarih ? ` · Son gün: ${gunAdi(t.son_tarih)}` : "";
+      return `<div class="kart gorev" data-id="${t.id}">
+        <button class="isaret ${t.durum === "yapildi" ? "dolu" : ""}" data-isaret="${t.id}" aria-label="Yapıldı">${t.durum === "yapildi" ? "✓" : ""}</button>
+        <div class="govde"><div class="ust-satir">${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span>` : ""}${gecti ? `<span class="etiket e-gecikti">Gecikti</span>` : ""}<span class="baslik">${h(t.baslik)}</span></div>
+        <div class="alt">${h(kim + sure)}${t.durum === "yapildi" && t.yapildi_at ? " · Yapıldı " + h(zamanYaz(t.yapildi_at)) : ""}</div></div></div>`;
+    }).join("");
+    $$("[data-id]").forEach((k) => k.onclick = (e) => {
+      const t = gorevler.find((x) => x.id === +k.dataset.id);
+      if (e.target.closest("[data-isaret]")) return gorevIsaretle(t, sekme);
+      gorevDetay(t, sekme);
+    });
+  } catch (e) { hata(e); }
+}
+async function gorevIsaretle(t, sekme) {
+  if (t.durum === "yapildi") {
+    try { await api("gorev_yapildi", { id: t.id, geri: true }); toast("Geri alındı."); gorevlerEkrani(sekme); } catch (e) { hata(e); }
+    return;
+  }
+  const p = pencere(`<form id="f"><h2>✅ ${h(t.baslik)}</h2>
+    <label class="alan"><span>Kısa not (isteğe bağlı)</span><textarea name="not" placeholder="Örn. Dilekçe UYAP'tan gönderildi."></textarea></label>
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme yesil">Yapıldı</button></div></form>`);
+  $("#f", p).onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api("gorev_yapildi", { id: t.id, not: e.target.not.value }); p.remove(); toast("Yapıldı olarak işaretlendi."); gorevlerEkrani(sekme); } catch (er) { hata(er); }
+  };
+}
+function gorevDetay(t, sekme) {
+  const satir = (a, d) => d ? `<dt>${a}</dt><dd>${h(d)}</dd>` : "";
+  const p = pencere(`<div class="detay"><h2>${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span> ` : ""}${h(t.baslik)}</h2>
+    <dl>${satir("Açıklama", t.aciklama)}${satir("Veren", kisiAd(t.veren_id))}${satir("Kime", kisiAd(t.atanan_id))}${satir("Son gün", t.son_tarih ? trTarih(t.son_tarih) : "")}
+    ${satir("Verildi", zamanYaz(t.created_at))}${t.durum === "yapildi" ? satir("Yapıldı", zamanYaz(t.yapildi_at)) + satir("Not", t.yapildi_not) : ""}</dl>
+    <div class="dugmeler">
+      ${t.durum === "acik" ? `<button class="dugme yesil" id="yap">Yapıldı</button>` : `<button class="dugme ikincil" id="yap">Geri al</button>`}
+      ${t.veren_id === S.kisi.id || benMi("kurucu") ? `<button class="dugme tehlike" id="sil">Sil</button>` : ""}
+    </div></div>`);
+  $("#yap", p).onclick = () => { p.remove(); gorevIsaretle(t, sekme); };
+  $("#sil", p) && ($("#sil", p).onclick = async () => {
+    p.remove();
+    if (!(await onayla("Bu iş silinsin mi?", "Sil"))) return;
+    try { await api("gorev_sil", { id: t.id }); toast("Silindi."); gorevlerEkrani(sekme); } catch (e) { hata(e); }
+  });
+}
+function gorevForm() {
+  const veren = benMi(...GOREV_VEREN), b = bugun();
+  const p = pencere(`<form id="f"><h2>${veren ? "İş ver" : "Kendime not"}</h2>
+    ${veren ? `<label class="alan"><span>Kime</span><select name="atanan_id" required><option value="">— Seçin —</option>${kisiSecenekleri(null)}</select></label>` : `<input type="hidden" name="atanan_id" value="${S.kisi.id}">`}
+    <label class="alan"><span>İş</span><input name="baslik" required placeholder="Örn. 2026/45 E. dosyasından tensip zaptını al"></label>
+    <label class="alan"><span>Açıklama</span><textarea name="aciklama"></textarea></label>
+    <label class="alan"><span>Son gün</span><input type="date" name="son_tarih" min="${b}"></label>
+    <div class="secenekler" style="margin:-6px 0 14px">${[["Bugün", b], ["Yarın", gunEkle(b, 1)], ["3 gün", gunEkle(b, 3)], ["1 hafta", gunEkle(b, 7)]].map(([a, g]) =>
+      `<label><input type="radio" name="hizli" value="${g}"><span>${a}</span></label>`).join("")}</div>
+    <div class="secenekler" style="margin-bottom:14px"><label><input type="checkbox" name="oncelik" value="acil"><span>🔴 Acil</span></label></div>
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme">${veren ? "Gönder" : "Kaydet"}</button></div></form>`);
+  const f = $("#f", p);
+  $$("[name=hizli]", f).forEach((r) => r.onchange = () => { f.son_tarih.value = r.value; });
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const v = formVeri(f); delete v.hizli;
+    await mesgul($("button:not([data-kapat])", f), async () => {
+      try { await api("gorev_ekle", v); p.remove(); toast(+v.atanan_id === S.kisi.id ? "Kaydedildi." : "İş gönderildi, bildirim gitti."); gorevlerEkrani(+v.atanan_id === S.kisi.id ? "" : "verdigim"); } catch (er) { hata(er); }
+    });
+  };
+}
+window.gorevForm = gorevForm;
+
+// ---------- Duyurular ----------
+async function duyurularEkrani() {
+  sayfa("Duyurular", `<div id="liste">${bos("⏳", "Yükleniyor…")}</div>
+    ${benMi(...DUYURU_YAZAN) ? `<button class="dugme yuzen" onclick="duyuruForm()">+ Duyuru</button>` : ""}`);
+  try {
+    const { duyurular } = await api("duyuru_liste");
+    if (!duyurular.length) { $("#liste").innerHTML = bos("📢", "Henüz duyuru yok."); return; }
+    $("#liste").innerHTML = duyurular.map((d) => `<div class="kart" data-id="${d.id}" style="cursor:default">
+      <div class="ust-satir">${d.gordum ? "" : `<span class="etiket e-acil">Yeni</span>`}<span class="baslik">${h(d.baslik)}</span></div>
+      <div class="alt">${h(kisiAd(d.yazan_id))} · ${h(zamanYaz(d.created_at))}</div>
+      ${d.metin ? `<p style="white-space:pre-wrap;margin:8px 0 0">${h(d.metin)}</p>` : ""}
+      ${d.yol ? `<p style="margin:8px 0 0"><a href="#" data-dosya="${h(d.yol)}">📎 ${h(d.dosya_adi || "Ek dosya")}</a></p>` : ""}
+      ${d.yazan_id === S.kisi.id || benMi("kurucu") ? `<div class="dugmeler"><button class="dugme ikincil" data-gorenler="${d.id}">👁 Kimler gördü</button><button class="dugme tehlike" data-sil="${d.id}">Sil</button></div>` : ""}
+    </div>`).join("");
+    for (const d of duyurular.filter((d) => !d.gordum)) api("duyuru_gor", { id: d.id }).catch(() => {});
+    $$("[data-dosya]").forEach((a) => a.onclick = (e) => { e.preventDefault(); dosyaAc(a.dataset.dosya); });
+    $$("[data-gorenler]").forEach((b) => b.onclick = async () => {
+      try {
+        const { gorenler } = await api("duyuru_gorenler", { id: +b.dataset.gorenler });
+        const goren = new Set(gorenler.map((g) => g.kisi_id));
+        pencere(`<h2>Kimler gördü</h2>${S.kisiler.map((k) => `<div class="kart" style="cursor:default">${goren.has(k.id) ? "✅" : "⏳"} ${h(k.ad)} <span class="alt">· ${goren.has(k.id) ? h(zamanYaz(gorenler.find((g) => g.kisi_id === k.id).at)) : "henüz görmedi"}</span></div>`).join("")}
+          <button class="dugme tam ikincil" data-kapat>Kapat</button>`);
+      } catch (e) { hata(e); }
+    });
+    $$("[data-sil]").forEach((b) => b.onclick = async () => {
+      if (!(await onayla("Duyuru silinsin mi?", "Sil"))) return;
+      try { await api("duyuru_sil", { id: +b.dataset.sil }); duyurularEkrani(); } catch (e) { hata(e); }
+    });
+  } catch (e) { hata(e); }
+}
+function duyuruForm() {
+  const p = pencere(`<form id="f"><h2>Yeni duyuru</h2>
+    <label class="alan"><span>Başlık</span><input name="baslik" required placeholder="Örn. Cuma günü büro toplantısı"></label>
+    <label class="alan"><span>Metin</span><textarea name="metin"></textarea></label>
+    <label class="alan"><span>Ek dosya (isteğe bağlı)</span><input type="file" name="dosya"></label>
+    <div class="bilgi">Duyuru bütün ekibe bildirim olarak gider.</div>
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme">Yayımla</button></div></form>`);
+  const f = $("#f", p);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    await mesgul($("button:not([data-kapat])", f), async () => {
+      try {
+        const dosya = f.dosya.files[0];
+        const ek = dosya ? { ...(await yukle(dosya)), dosya_adi: dosya.name } : {};
+        await api("duyuru_ekle", { baslik: f.baslik.value, metin: f.metin.value, ...ek });
+        p.remove(); toast("Duyuru yayımlandı."); duyurularEkrani();
+      } catch (er) { hata(er); }
+    });
+  };
+}
+window.duyuruForm = duyuruForm;
+
+// ---------- Ekip sohbeti ----------
+let sohbetMesajlar = [];
+async function sohbetEkrani() {
+  sayfa("Ekip Sohbeti", `<div class="sohbet" id="sohbet">${bos("⏳", "Yükleniyor…")}</div>
+    <div class="yazma"><div class="ic">
+      <button class="yuvarlak" id="ek" aria-label="Dosya ekle">📎</button>
+      <input type="file" id="dosya" hidden>
+      <textarea id="mesaj" rows="1" placeholder="Mesaj yazın"></textarea>
+      <button class="yuvarlak" id="mikrofon" aria-label="Sesli mesaj">🎤</button>
+      <button class="yuvarlak gonder" id="gonder" aria-label="Gönder" hidden>➤</button>
+    </div></div>`);
+  const m = $("#mesaj");
+  m.oninput = () => { m.style.height = "auto"; m.style.height = Math.min(m.scrollHeight, 120) + "px"; const dolu = !!m.value.trim(); $("#gonder").hidden = !dolu; $("#mikrofon").hidden = dolu; };
+  $("#gonder").onclick = async () => {
+    const metin = m.value.trim();
+    if (!metin) return;
+    m.value = ""; m.oninput();
+    try { await api("sohbet_gonder", { metin }); await sohbetYenile(); } catch (e) { m.value = metin; m.oninput(); hata(e); }
+  };
+  m.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); $("#gonder").click(); } };
+  $("#ek").onclick = () => $("#dosya").click();
+  $("#dosya").onchange = async (e) => {
+    const d = e.target.files[0]; e.target.value = "";
+    if (!d) return;
+    toast("Yükleniyor…");
+    try {
+      const { yol } = await yukle(d);
+      await api("sohbet_gonder", { tur: d.type.startsWith("image/") ? "resim" : "dosya", yol, dosya_adi: d.name });
+      await sohbetYenile();
+    } catch (er) { hata(er); }
+  };
+  $("#mikrofon").onclick = sesKaydi;
+  sohbetMesajlar = [];
+  await sohbetYenile(true);
+  sohbetZamanlayici = setInterval(() => { if (!document.hidden) sohbetYenile(); }, 8000);
+}
+async function sohbetYenile(ilk = false) {
+  try {
+    const sonId = sohbetMesajlar.at(-1)?.id ?? 0;
+    const { mesajlar } = await api("sohbet_liste", ilk ? {} : { sonra_id: sonId });
+    if (!ilk && !mesajlar.length) return;
+    sohbetMesajlar = ilk ? mesajlar : [...sohbetMesajlar, ...mesajlar];
+    await sohbetCiz();
+    window.scrollTo(0, document.body.scrollHeight);
+    const son = sohbetMesajlar.at(-1)?.id;
+    if (son) api("sohbet_okundu", { son_id: son }).catch(() => {});
+  } catch (e) { if (ilk) hata(e); }
+}
+async function sohbetCiz() {
+  const k = $("#sohbet");
+  if (!k) return;
+  if (!sohbetMesajlar.length) { k.innerHTML = bos("💬", "İlk mesajı siz yazın."); return; }
+  let gun = "", html = "";
+  for (const x of sohbetMesajlar) {
+    const g = yerelGun(new Date(x.created_at));
+    if (g !== gun) { gun = g; html += `<div class="sohbet-gun">${gunAdi(g)}</div>`; }
+    const benim = x.kisi_id === S.kisi.id;
+    const silindi = x.tur === "metin" && !x.metin;
+    let ic = "";
+    if (silindi) ic = "Bu mesaj silindi";
+    else if (x.tur === "resim") ic = `<img data-resim="${h(x.yol)}" alt="Fotoğraf">`;
+    else if (x.tur === "ses") ic = `<audio controls preload="none" data-ses="${h(x.yol)}"></audio>`;
+    else if (x.tur === "dosya") ic = `<a href="#" class="dosya-link" data-dosya="${h(x.yol)}">📎 ${h(x.dosya_adi || "Dosya")}</a>`;
+    else ic = h(x.metin).replace(/\n/g, "<br>");
+    html += `<div class="balon ${benim ? "benim" : ""} ${silindi ? "silindi" : ""}" data-mid="${x.id}">
+      ${benim ? "" : `<div class="kim">${h(kisiAd(x.kisi_id))}</div>`}${ic}<div class="zaman">${new Date(x.created_at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</div></div>`;
+  }
+  k.innerHTML = html;
+  for (const img of $$("[data-resim]", k)) dosyaAdresi(img.dataset.resim).then((a) => { img.src = a; img.onclick = () => window.open(a, "_blank"); }).catch(() => {});
+  for (const a of $$("[data-ses]", k)) dosyaAdresi(a.dataset.ses).then((u) => { a.src = u; }).catch(() => {});
+  $$("[data-dosya]", k).forEach((a) => a.onclick = (e) => { e.preventDefault(); dosyaAc(a.dataset.dosya); });
+  // Kendi mesajını basılı tutunca silme
+  $$(".balon.benim:not(.silindi)", k).forEach((b) => {
+    let z;
+    b.onpointerdown = () => { z = setTimeout(async () => {
+      if (!(await onayla("Bu mesaj silinsin mi?", "Sil"))) return;
+      try { await api("sohbet_sil", { id: +b.dataset.mid }); await sohbetYenile(true); } catch (e) { hata(e); }
+    }, 650); };
+    b.onpointerup = b.onpointerleave = () => clearTimeout(z);
+  });
+}
+let kaydedici = null;
+async function sesKaydi() {
+  const d = $("#mikrofon");
+  if (kaydedici) { kaydedici.stop(); return; }
+  try {
+    const akis = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const tur = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || "";
+    const parcalar = [];
+    kaydedici = new MediaRecorder(akis, tur ? { mimeType: tur } : undefined);
+    kaydedici.ondataavailable = (e) => e.data.size && parcalar.push(e.data);
+    kaydedici.onstop = async () => {
+      akis.getTracks().forEach((t) => t.stop());
+      kaydedici = null; d.classList.remove("kayit"); d.textContent = "🎤";
+      const blob = new Blob(parcalar, { type: tur || "audio/webm" });
+      if (blob.size < 1500) return toast("Kayıt çok kısa.");
+      const uz = (tur.split("/")[1] || "webm").split(";")[0];
+      const dosya = new File([blob], `sesli-mesaj.${uz === "mp4" ? "m4a" : uz}`, { type: blob.type });
+      toast("Gönderiliyor…");
+      try { const { yol } = await yukle(dosya); await api("sohbet_gonder", { tur: "ses", yol, dosya_adi: dosya.name }); await sohbetYenile(); } catch (e) { hata(e); }
+    };
+    kaydedici.start();
+    d.classList.add("kayit"); d.textContent = "■";
+    toast("Kaydediliyor… bitirmek için tekrar dokunun.");
+  } catch { toast("Mikrofona izin verilmedi.", true); }
+}
+
+// ---------- Masraf ve avans ----------
+let masrafSekme = "kayitlar", masrafAra = "";
+async function masrafEkrani(alt) {
+  if (alt) masrafSekme = alt;
+  const hepsi = benMi(...MASRAF_HEPSI);
+  const sekmeler = [["kayitlar", hepsi ? "Bütün kayıtlar" : "Kayıtlarım"], ...(hepsi ? [["ozet", "Müvekkil bakiyeleri"]] : []), ...(benMi(...MASRAF_ISLEYEN) ? [["islenmemis", "İşlenmemiş"]] : [])];
+  if (!sekmeler.some(([k]) => k === masrafSekme)) masrafSekme = "kayitlar";
+  sayfa("Masraf & Avans", `
+    <div class="sekmeler">${sekmeler.map(([k, a]) => `<button class="sekme ${k === masrafSekme ? "secili" : ""}" data-s="${k}">${a}</button>`).join("")}</div>
+    <input class="ara" id="ara" type="search" placeholder="Müvekkil ara" value="${h(masrafAra)}">
+    <div id="liste">${bos("⏳", "Yükleniyor…")}</div>
+    ${hepsi ? `<button class="dugme ikincil tam" id="excel" style="margin-top:8px">⬇ Excel'e aktar (CSV)</button>` : ""}
+    <div class="yuzen" style="display:flex;gap:8px;background:none;box-shadow:none;padding:0">
+      ${benMi(...AVANS_GIREN) ? `<button class="dugme" style="background:var(--yesil);border-radius:28px;box-shadow:0 6px 18px rgba(16,24,40,.25)" onclick="masrafForm('avans')">+ Avans</button>` : ""}
+      <button class="dugme" style="background:var(--altin);border-radius:28px;box-shadow:0 6px 18px rgba(16,24,40,.25)" onclick="masrafForm('masraf')">+ Masraf</button>
+    </div>`);
+  $$("[data-s]").forEach((b) => b.onclick = () => { masrafSekme = b.dataset.s; masrafEkrani(); });
+  let z;
+  $("#ara").oninput = (e) => { clearTimeout(z); z = setTimeout(() => { masrafAra = e.target.value.trim(); masrafYukle(); }, 350); };
+  masrafYukle();
+}
+let masrafKayitlar = [];
+async function masrafYukle() {
+  try {
+    const { kayitlar } = await api("masraf_liste", { muvekkil: masrafAra, islenmemis: masrafSekme === "islenmemis" });
+    masrafKayitlar = kayitlar;
+    const l = $("#liste");
+    if (!l) return;
+    if ($("#excel")) $("#excel").onclick = () => csvIndir(kayitlar);
+    if (!kayitlar.length) { l.innerHTML = bos("🧾", masrafSekme === "islenmemis" ? "İşlenmemiş kayıt yok." : "Kayıt yok."); return; }
+    if (masrafSekme === "ozet") {
+      const m = new Map();
+      for (const x of kayitlar) {
+        const o = m.get(x.muvekkil) ?? { avans: 0, masraf: 0 };
+        o[x.tur] += Number(x.tutar); m.set(x.muvekkil, o);
+      }
+      const satirlar = [...m.entries()].map(([ad, o]) => ({ ad, ...o, bakiye: o.avans - o.masraf })).sort((a, b) => a.bakiye - b.bakiye);
+      l.innerHTML = `<table class="ozet-tablo"><thead><tr><th>Müvekkil</th><th>Avans</th><th>Masraf</th><th>Bakiye</th></tr></thead><tbody>
+        ${satirlar.map((s) => `<tr data-muv="${h(s.ad)}" style="cursor:pointer"><td>${h(s.ad)}</td><td>${paraKisa(s.avans)}</td><td>${paraKisa(s.masraf)}</td><td class="${s.bakiye < 0 ? "eksi" : "arti"}">${paraKisa(s.bakiye)}</td></tr>`).join("")}
+        </tbody></table><div class="bilgi">Eksi bakiye: müvekkilden avans istenmesi gereken tutar. Satıra dokununca o müvekkilin kayıtları açılır.</div>`;
+      $$("[data-muv]", l).forEach((t) => t.onclick = () => { masrafAra = t.dataset.muv; masrafSekme = "kayitlar"; masrafEkrani(); });
+      return;
+    }
+    l.innerHTML = kayitlar.map((x) => `<button class="kart" data-id="${x.id}">
+      <div class="ust-satir"><span class="etiket ${x.tur === "avans" ? "e-tamam" : "t-diger"}">${x.tur === "avans" ? "Avans alındı" : "Masraf"}</span>
+        ${x.islendi ? `<span class="etiket e-tamam">✓ İşlendi</span>` : ""}<span style="flex:1"></span><span class="tutar ${x.tur === "avans" ? "avans" : ""}">${x.tur === "avans" ? "+" : "−"}${para(x.tutar)}</span></div>
+      <div class="baslik">${h(x.muvekkil)}${x.esas_no ? ` · ${h(x.esas_no)}` : ""}</div>
+      <div class="alt">${h(trTarih(x.tarih))}${x.aciklama ? " · " + h(x.aciklama) : ""} · ${h(kisiAd(x.giren_id))}${x.yol ? " · 📎" : ""}</div></button>`).join("");
+    $$("[data-id]", l).forEach((b) => b.onclick = () => masrafDetay(kayitlar.find((x) => x.id === +b.dataset.id)));
+  } catch (e) { hata(e); }
+}
+function masrafDetay(x) {
+  const satir = (a, d) => d ? `<dt>${a}</dt><dd>${h(d)}</dd>` : "";
+  const silebilir = benMi("kurucu") || (x.giren_id === S.kisi.id && !x.islendi);
+  const p = pencere(`<div class="detay"><h2>${x.tur === "avans" ? "Avans" : "Masraf"} · ${para(x.tutar)}</h2>
+    <dl>${satir("Tarih", trTarih(x.tarih))}${satir("Müvekkil", x.muvekkil)}${satir("Esas no", x.esas_no)}${satir("Açıklama", x.aciklama)}${satir("Giren", kisiAd(x.giren_id))}
+    ${satir("Muhasebe", x.islendi ? "İşlendi · " + zamanYaz(x.islendi_at) : "Henüz işlenmedi")}</dl>
+    <div class="dugmeler">
+      ${x.yol ? `<button class="dugme ikincil" id="makbuz">📎 Makbuzu aç</button>` : ""}
+      ${benMi(...MASRAF_ISLEYEN) ? `<button class="dugme ${x.islendi ? "ikincil" : "yesil"}" id="isle">${x.islendi ? "İşlenmedi yap" : "✓ Muhasebeye işlendi"}</button>` : ""}
+      ${silebilir ? `<button class="dugme tehlike" id="sil">Sil</button>` : ""}
+    </div></div>`);
+  $("#makbuz", p) && ($("#makbuz", p).onclick = () => dosyaAc(x.yol));
+  $("#isle", p) && ($("#isle", p).onclick = async () => { try { await api("masraf_isle", { id: x.id, islendi: !x.islendi }); p.remove(); masrafYukle(); } catch (e) { hata(e); } });
+  $("#sil", p) && ($("#sil", p).onclick = async () => {
+    p.remove();
+    if (!(await onayla("Bu kayıt silinsin mi?", "Sil"))) return;
+    try { await api("masraf_sil", { id: x.id }); toast("Silindi."); masrafYukle(); } catch (e) { hata(e); }
+  });
+}
+function masrafForm(tur) {
+  const muvekkiller = [...new Set(masrafKayitlar.map((x) => x.muvekkil))];
+  const p = pencere(`<form id="f"><h2>${tur === "avans" ? "Müvekkilden avans alındı" : "Masraf girişi"}</h2>
+    <input type="hidden" name="tur" value="${tur}">
+    <div class="iki">
+      <label class="alan"><span>Tutar (₺)</span><input name="tutar" inputmode="decimal" required placeholder="0,00"></label>
+      <label class="alan"><span>Tarih</span><input type="date" name="tarih" value="${bugun()}" required></label>
+    </div>
+    <label class="alan"><span>Müvekkil</span><input name="muvekkil" list="muvekkiller" required value="${h(masrafAra)}"><datalist id="muvekkiller">${muvekkiller.map((m) => `<option value="${h(m)}">`).join("")}</datalist></label>
+    <label class="alan"><span>Esas / dosya no</span><input name="esas_no"></label>
+    <label class="alan"><span>Açıklama</span><input name="aciklama" placeholder="${tur === "avans" ? "Örn. Havale ile" : "Örn. Bilirkişi ücreti, harç, posta"}"></label>
+    ${tur === "masraf" ? `<label class="alan"><span>Makbuz fotoğrafı</span><input type="file" name="dosya" accept="image/*,application/pdf" capture="environment"></label>` : ""}
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme">Kaydet</button></div></form>`);
+  const f = $("#f", p);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    await mesgul($("button:not([data-kapat])", f), async () => {
+      try {
+        const v = formVeri(f); delete v.dosya;
+        const d = f.dosya?.files[0];
+        if (d) Object.assign(v, await yukle(d));
+        await api("masraf_ekle", v);
+        p.remove(); toast("Kaydedildi."); masrafYukle();
+      } catch (er) { hata(er); }
+    });
+  };
+}
+window.masrafForm = masrafForm;
+function csvIndir(kayitlar) {
+  const al = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+  const satirlar = [["Tarih", "Tür", "Müvekkil", "Esas no", "Açıklama", "Tutar", "Giren", "Muhasebe"].map(al).join(";"),
+    ...kayitlar.map((x) => [trTarih(x.tarih), x.tur === "avans" ? "Avans" : "Masraf", x.muvekkil, x.esas_no, x.aciklama,
+      Number(x.tutar).toFixed(2).replace(".", ","), kisiAd(x.giren_id), x.islendi ? "İşlendi" : ""].map(al).join(";"))];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + satirlar.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  a.download = `masraf-avans-${bugun()}.csv`;
+  a.click();
+}
+
+// ---------- Ekip (Kurucu Avukat) ----------
+async function ekipEkrani() {
+  if (!benMi("kurucu")) return git("");
+  sayfa("Ekip ve Kodlar", `<div class="bilgi">Her kişinin kendi giriş kodu vardır. Kodu kişiye WhatsApp ile gönderin; o da uygulamayı açıp kodu yazar. Kodu yenilerseniz kişinin telefonlarındaki oturum kapanır.</div>
+    <div id="liste">${bos("⏳", "Yükleniyor…")}</div><button class="dugme yuzen" onclick="kisiForm()">+ Kişi ekle</button>`);
+  try {
+    const { kisiler, cihazlar } = await api("ekip_liste");
+    $("#liste").innerHTML = kisiler.map((k) => {
+      const c = cihazlar.filter((x) => x.kisi_id === k.id);
+      return `<div class="kart ${k.aktif ? "" : "soluk"}" style="cursor:default">
+        <div class="ust-satir"><span class="baslik">${h(k.ad)}</span><span class="etiket kisi-etk">${h(ROL_AD[k.rol])}</span>${k.aktif ? "" : `<span class="etiket e-soluk">Çıkarıldı</span>`}</div>
+        <div class="alt">${h(k.unvan || "")}${k.telefon ? " · " + h(k.telefon) : ""}</div>
+        ${k.aktif ? `<p style="margin:8px 0 4px">Kod: <span class="kod">${h(k.kod)}</span></p>
+        <div class="alt">${c.length ? c.map((x) => `📱 ${h(cihazAdi(x.aciklama))} · son ${h(zamanYaz(x.son_gorulme))} <a href="#" data-cikar="${h(x.cihaz)}">çıkar</a>`).join("<br>") : "Henüz giriş yapmadı"}</div>` : ""}
+        <div class="dugmeler">
+          ${k.aktif ? `<button class="dugme ikincil" data-paylas="${k.id}">📤 Kodu gönder</button><button class="dugme ikincil" data-duzenle="${k.id}">Düzenle</button>
+          ${k.id !== S.kisi.id ? `<button class="dugme ikincil" data-yenile="${k.id}">Kodu yenile</button><button class="dugme tehlike" data-aktif="${k.id}" data-deger="0">Çıkar</button>` : ""}`
+          : `<button class="dugme ikincil" data-aktif="${k.id}" data-deger="1">Geri al</button>`}
+        </div></div>`;
+    }).join("");
+    const bul = (id) => kisiler.find((k) => k.id === +id);
+    $$("[data-paylas]").forEach((b) => b.onclick = () => kodPaylas(bul(b.dataset.paylas)));
+    $$("[data-duzenle]").forEach((b) => b.onclick = () => kisiForm(bul(b.dataset.duzenle)));
+    $$("[data-yenile]").forEach((b) => b.onclick = async () => {
+      if (!(await onayla(`${bul(b.dataset.yenile).ad} için yeni kod üretilsin mi? Eski kod ve açık oturumlar kapanır.`, "Yenile"))) return;
+      try { await api("kisi_kod_yenile", { id: +b.dataset.yenile }); toast("Yeni kod üretildi."); ekipEkrani(); } catch (e) { hata(e); }
+    });
+    $$("[data-aktif]").forEach((b) => b.onclick = async () => {
+      const cikar = b.dataset.deger === "0";
+      if (cikar && !(await onayla(`${bul(b.dataset.aktif).ad} büro uygulamasından çıkarılsın mı? Telefonlarındaki oturum hemen kapanır.`, "Çıkar"))) return;
+      try { await api("kisi_aktif", { id: +b.dataset.aktif, aktif: !cikar }); ekipEkrani(); } catch (e) { hata(e); }
+    });
+    $$("[data-cikar]").forEach((a) => a.onclick = async (e) => {
+      e.preventDefault();
+      if (!(await onayla("Bu telefonun oturumu kapatılsın mı?", "Kapat"))) return;
+      try { await api("cihaz_cikar", { hedef: a.dataset.cikar }); ekipEkrani(); } catch (er) { hata(er); }
+    });
+  } catch (e) { hata(e); }
+}
+const cihazAdi = (ua = "") => /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android telefon" : /Windows/.test(ua) ? "Windows bilgisayar" : /Mac/.test(ua) ? "Mac" : "Cihaz";
+function kodPaylas(k) {
+  const adres = location.href.split("#")[0].split("?")[0];
+  const metin = `Merhaba ${k.ad.split(" ")[0]},\n${BURO} büro uygulamasına giriş bilgileriniz:\n\nAdres: ${adres}\nKişisel kodunuz: ${k.kod}\n\nAdresi telefonunuzda açın, "Ana ekrana ekle" deyin ve kodu yazın. Kod size özeldir, kimseyle paylaşmayın.`;
+  const p = pencere(`<h2>Kodu gönder · ${h(k.ad)}</h2><div class="bilgi" style="white-space:pre-wrap">${h(metin)}</div>
+    <div class="dugmeler"><button class="dugme ikincil" id="kopyala">Kopyala</button><a class="dugme yesil" target="_blank" rel="noopener" href="https://wa.me/${(k.telefon || "").replace(/\D/g, "").replace(/^0/, "90")}?text=${encodeURIComponent(metin)}">WhatsApp</a></div>`);
+  $("#kopyala", p).onclick = async () => { try { await navigator.clipboard.writeText(metin); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); } };
+}
+function kisiForm(k = {}) {
+  const p = pencere(`<form id="f"><h2>${k.id ? "Kişiyi düzenle" : "Yeni kişi"}</h2>
+    <label class="alan"><span>Ad soyad</span><input name="ad" required value="${h(k.ad || "")}" placeholder="Av. Ayşe YILMAZ"></label>
+    <label class="alan"><span>Görevi</span><select name="rol" required>${Object.entries(ROL_AD).map(([r, a]) => `<option value="${r}" ${(k.rol || "avukat") === r ? "selected" : ""}>${a}</option>`).join("")}</select></label>
+    <label class="alan"><span>Unvan (ekranda görünür)</span><input name="unvan" value="${h(k.unvan || "")}" placeholder="Örn. Kıdemli Avukat"></label>
+    <label class="alan"><span>Cep telefonu (kodu WhatsApp ile göndermek için)</span><input name="telefon" type="tel" value="${h(k.telefon || "")}" placeholder="05xx xxx xx xx"></label>
+    <div class="bilgi"><b>Görevlere göre yetkiler</b><br>Kurucu Avukat: her şey, ekip ve kodlar · Avukat: takvim, iş verme, duyuru, bütün masraflar · Stajyer: takvim, kendi işleri, kendi masrafları · Sekreter: takvim, iş verme, duyuru, avans girişi · Muhasebe: bütün masraf ve avanslar, muhasebeye işleme (takvimi görmez)</div>
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme">Kaydet</button></div></form>`);
+  const f = $("#f", p);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    await mesgul($("button:not([data-kapat])", f), async () => {
+      try {
+        const r = await api("kisi_kaydet", { id: k.id, ...formVeri(f) });
+        p.remove(); await ekipEkrani();
+        if (!k.id) { toast("Kişi eklendi."); kodPaylas({ ...formVeri(f), ad: f.ad.value, telefon: f.telefon.value, kod: r.kod }); }
+        if (k.id === S.kisi.id) baslat();
+      } catch (er) { hata(er); }
+    });
+  };
+}
+window.kisiForm = kisiForm;
+
+// ---------- Büro bilgileri (müvekkile, adliyeye, tebligata verilecek bilgiler) ----------
+function buroEkrani() {
+  const b = BURO_BILGI;
+  const kopyala = (metin) => `<button class="dugme ikincil" data-kopya="${h(metin)}">Kopyala</button>`;
+  sayfa("Büro Bilgileri", `
+    <div class="kart" style="cursor:default;text-align:center;padding:20px 14px"><img src="logo.png" alt="${BURO}" style="width:220px;max-width:80%"><div class="alt" style="margin-top:6px">${h(b.baro)}na kayıtlı</div></div>
+    <div class="gun-baslik">Adres</div>
+    <div class="kart" style="cursor:default">${h(b.adres)}
+      <div class="dugmeler"><a class="dugme" href="${b.harita}" target="_blank" rel="noopener">📍 Haritada aç</a>${kopyala(b.adres)}</div></div>
+    <div class="gun-baslik">Telefon ve faks</div>
+    <div class="kart" style="cursor:default">
+      ${b.telefonlar.map((t) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0"><span>📞 ${h(t)}</span><a class="dugme ikincil" style="padding:7px 14px" href="tel:${t.replace(/\s/g, "")}">Ara</a></div>`).join("")}
+      <div style="padding:6px 0">📠 Faks: ${h(b.faks)}</div></div>
+    <div class="gun-baslik">E-posta</div>
+    <div class="kart" style="cursor:default">${b.epostalar.map((e) => `<div style="padding:4px 0">✉️ <a href="mailto:${h(e)}">${h(e)}</a></div>`).join("")}</div>
+    <div class="gun-baslik">Faaliyet alanları</div>
+    <div class="kart" style="cursor:default"><div class="secenekler">${b.alanlar.map((a) => `<span class="etiket kisi-etk" style="font-size:14px;padding:5px 12px">${h(a)}</span>`).join("")}</div></div>
+    <div class="dugmeler"><button class="dugme ikincil tam" data-kopya="${h(`${BURO}\n${b.adres}\nTel: ${b.telefonlar.join(" / ")}\nFaks: ${b.faks}\nE-posta: ${b.epostalar[0]}`)}">📋 Bütün iletişim bilgilerini kopyala</button>
+      <a class="dugme ikincil tam" href="${b.site}" target="_blank" rel="noopener">🌐 ${h(b.site.replace("https://", ""))}</a></div>`);
+  $$("[data-kopya]").forEach((d) => d.onclick = async () => {
+    try { await navigator.clipboard.writeText(d.dataset.kopya); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); }
+  });
+}
+
+// ---------- Ayarlar ----------
+function ayarlarEkrani() {
+  const izin = "Notification" in window ? Notification.permission : "yok";
+  const tema = depo.al("ca_tema") || "oto";
+  sayfa("Ayarlar", `
+    <div class="kart" style="cursor:default"><div class="baslik">${h(S.kisi.ad)}</div><div class="alt">${h(S.kisi.unvan || ROL_AD[S.kisi.rol])} · ${h(ROL_AD[S.kisi.rol])}</div></div>
+    <div class="gun-baslik">Bildirimler</div>
+    <div class="kart" style="cursor:default">
+      ${izin === "granted" ? "✅ Bildirimler açık. Duruşma hatırlatmaları, yeni işler, duyurular ve sohbet mesajları bu telefona gelir."
+        : izin === "denied" ? "⛔ Bildirimler bu telefonda engellenmiş. Telefonun Ayarlar › Bildirimler bölümünden bu uygulamaya izin verin."
+        : izin === "yok" ? "Bu tarayıcı bildirim desteklemiyor. iPhone'da önce Paylaş › Ana Ekrana Ekle ile uygulamayı kurun, sonra oradan açın."
+        : "Bildirimler kapalı. Duruşma hatırlatmalarını kaçırmamak için açın."}
+      <div class="dugmeler">${izin !== "granted" && izin !== "yok" ? `<button class="dugme" id="bildirim-ac">🔔 Bildirimleri aç</button>` : ""}
+      ${izin === "granted" ? `<button class="dugme ikincil" id="deneme">Deneme bildirimi gönder</button>` : ""}</div>
+    </div>
+    <div class="gun-baslik">Görünüm</div>
+    <div class="secenekler">${[["oto", "Telefona göre"], ["light", "Açık"], ["dark", "Koyu"]].map(([k, a]) => `<label><input type="radio" name="tema" value="${k}" ${tema === k ? "checked" : ""}><span>${a}</span></label>`).join("")}</div>
+    <div class="gun-baslik">Telefona kurma</div>
+    <div class="kart" style="cursor:default;font-size:15px">
+      <b>iPhone:</b> Safari'de bu sayfayı açın › alttaki Paylaş (□↑) › <i>Ana Ekrana Ekle</i>.<br>
+      <b>Android:</b> Chrome'da sağ üst ⋮ › <i>Ana ekrana ekle</i> ya da <i>Uygulamayı yükle</i>.<br>
+      <b>Bilgisayar:</b> Chrome/Edge adres çubuğundaki ⊕ simgesi › <i>Yükle</i>.
+    </div>
+    <div class="dugmeler"><button class="dugme tehlike tam" id="cikis">Bu telefonda oturumu kapat</button></div>
+    <p class="alt" style="text-align:center;color:var(--soluk);font-size:13px;margin-top:24px">${BURO} Hukuk Bürosu Asistanı · sürüm ${window.SURUM || "1"}</p>`);
+  $("#bildirim-ac") && ($("#bildirim-ac").onclick = async () => { await bildirimAc(); ayarlarEkrani(); });
+  $("#deneme") && ($("#deneme").onclick = async () => { try { const r = await api("deneme_bildirim"); toast(r.gonderilen ? "Bildirim gönderildi." : "Bildirim gönderilemedi; bildirimleri kapatıp yeniden açın.", !r.gonderilen); } catch (e) { hata(e); } });
+  $$("[name=tema]").forEach((r) => r.onchange = () => { depo.yaz("ca_tema", r.value === "oto" ? null : r.value); temaUygula(); });
+  $("#cikis").onclick = async () => {
+    if (!(await onayla("Bu telefonda oturum kapatılsın mı? Tekrar girmek için kodunuz gerekir.", "Oturumu kapat"))) return;
+    try { await api("cikis"); } catch {}
+    depo.yaz("ca_anahtar", null); S.kisi = null; location.hash = ""; girisEkrani();
+  };
+}
+function temaUygula() {
+  const t = depo.al("ca_tema");
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+}
+
+// ---------- Bildirim aboneliği ----------
+const anahtarCevir = (b64) => { const p = "=".repeat((4 - (b64.length % 4)) % 4); const r = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+async function aboneOl() {
+  if (DEMO || !S.vapid || !("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+  const kayit = await navigator.serviceWorker.ready;
+  let a = await kayit.pushManager.getSubscription();
+  if (!a) a = await kayit.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: anahtarCevir(S.vapid) });
+  await api("abone_ol", { abonelik: a.toJSON() });
+  return true;
+}
+async function bildirimAc() {
+  if (!("Notification" in window)) return toast("Bu tarayıcı bildirim desteklemiyor.", true);
+  const izin = await Notification.requestPermission();
+  if (izin !== "granted") return toast("Bildirim izni verilmedi.", true);
+  try { await aboneOl(); toast("Bildirimler açıldı."); } catch (e) { hata(e); }
+}
+function bildirimYenile() {
+  if ("Notification" in window && Notification.permission === "granted") aboneOl().catch(() => {});
+}
+
+// ---------- Açılış ----------
+temaUygula();
+if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !DEMO) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data?.tip !== "bildirim") return;
+    const ekran = location.hash.slice(1).split("-")[0];
+    if (e.data.sayfa === "sohbet" && ekran === "sohbet") sohbetYenile();
+    else if (!ekran || ekran === "ana") anaEkran();
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) navigator.serviceWorker.controller?.postMessage({ tip: "temizle" }); });
+}
+if (DEMO) {
+  const s = document.createElement("script");
+  s.src = "demo.js";
+  s.onload = demoBaslat;
+  document.head.append(s);
+} else baslat();
+
+// Ekran görüntüsü / tanıtım için: ?demo&rol=kurucu doğrudan girer
+async function demoBaslat() {
+  const rol = ARAMA.get("rol");
+  if (rol && ROL_AD[rol]) {
+    const r = await window.DEMO_API({ eylem: "giris", kod: "demo-" + rol });
+    depo.yaz("ca_anahtar", r.anahtar);
+  }
+  baslat();
+}
