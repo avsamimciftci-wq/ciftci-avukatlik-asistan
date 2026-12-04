@@ -1137,20 +1137,19 @@ window.kisiForm = kisiForm;
 function buroEkrani() {
   const b = BURO_BILGI;
   const kopyala = (metin) => `<button class="dugme ikincil" data-kopya="${h(metin)}">Kopyala</button>`;
-  sayfa("Büro Bilgileri", `
-    <div class="kart" style="cursor:default;text-align:center;padding:20px 14px"><img src="logo.png" alt="${BURO}" style="width:220px;max-width:80%"><div class="alt" style="margin-top:6px">${h(b.baro)}na kayıtlı</div></div>
+  sayfa("Büro Bilgileri", `<div class="buro">
     <div class="gun-baslik">Adres</div>
     <div class="kart" style="cursor:default">${h(b.adres)}
-      <div class="dugmeler"><a class="dugme" href="${b.harita}" target="_blank" rel="noopener">📍 Haritada aç</a>${kopyala(b.adres)}</div></div>
+      <div class="kucuk-tuslar"><a href="${b.harita}" target="_blank" rel="noopener">📍 Haritada aç</a>${kopyala(b.adres).replace('class="dugme ikincil"', "")}</div></div>
     <div class="gun-baslik">Büro telefonları</div>
     <div class="kart" style="cursor:default">
-      ${b.telefonlar.map((t) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0"><span>📞 ${h(t)}</span><a class="dugme ikincil" style="padding:7px 14px" href="tel:${t.replace(/\s/g, "")}">Ara</a></div>`).join("")}</div>
+      ${b.telefonlar.map((t) => `<div class="satir-tel"><span>📞 ${h(t)}</span><a href="tel:${t.replace(/\s/g, "")}">Ara</a></div>`).join("")}</div>
     <div class="gun-baslik">E-posta</div>
-    <div class="kart" style="cursor:default">${b.epostalar.map((e) => `<div style="padding:4px 0">✉️ <a href="mailto:${h(e)}">${h(e)}</a></div>`).join("")}</div>
+    <div class="kart" style="cursor:default">${b.epostalar.map((e) => `<div class="satir-tel"><a href="mailto:${h(e)}" class="eposta">✉️ ${h(e)}</a></div>`).join("")}</div>
     <div class="gun-baslik">Personel</div>
     <div id="rehber">${bos("⏳", "Yükleniyor…")}</div>
-    <div class="dugmeler"><button class="dugme ikincil tam" data-kopya="${h(`${BURO}\n${b.adres}\nTel: ${b.telefonlar.join(" / ")}\nE-posta: ${b.epostalar[0]}`)}">📋 Büro iletişim bilgilerini kopyala</button>
-      <a class="dugme ikincil tam" href="${b.site}" target="_blank" rel="noopener">🌐 ${h(b.site.replace("https://", ""))}</a></div>`);
+    <div class="kucuk-tuslar" style="justify-content:center;margin:12px 0"><button data-kopya="${h(`${BURO}\n${b.adres}\nTel: ${b.telefonlar.join(" / ")}\nE-posta: ${b.epostalar[0]}`)}">📋 İletişim bilgilerini kopyala</button>
+      <a href="${b.site}" target="_blank" rel="noopener">🌐 ${h(b.site.replace("https://www.", ""))}</a></div></div>`);
   $$("[data-kopya]").forEach((d) => d.onclick = async () => {
     try { await navigator.clipboard.writeText(d.dataset.kopya); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); }
   });
@@ -1165,6 +1164,13 @@ function telUluslararasi(t) {
   if (d.startsWith("0")) d = "90" + d.slice(1);
   else if (d.length === 10) d = "90" + d;
   return d.length >= 11 ? d : "";
+}
+// Ekranda tek biçim: 05334706447 / +905445242310 → 0533 470 64 47
+function telGoster(t) {
+  const n = telUluslararasi(t);
+  if (!n.startsWith("90") || n.length !== 12) return String(t || "");
+  const y = "0" + n.slice(2);
+  return `${y.slice(0, 4)} ${y.slice(4, 7)} ${y.slice(7, 9)} ${y.slice(9)}`;
 }
 const basHarfler = (ad) => ad.replace(/^(Stj\.?\s*)?(Av\.?\s*)/i, "").split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toLocaleUpperCase("tr");
 const avatar = (k, boy = 64) => k.foto_adres
@@ -1181,8 +1187,8 @@ async function rehberCiz() {
         ? `<a class="iletisim-tus ${cls}" href="${href}" ${cls === "wa" ? 'target="_blank" rel="noopener"' : ""} aria-label="${ad} · ${h(x.ad)}">${ik}<span>${ad}</span></a>`
         : `<span class="iletisim-tus pasif" title="Telefon numarası girilmemiş">${ik}<span>${ad}</span></span>`;
       return `<div class="kart kisi-kart" style="cursor:default">
-        ${avatar(x)}
-        <div class="kisi-bilgi"><div class="baslik">${h(x.ad)}</div><div class="alt">${h(x.unvan || ROL_AD[x.rol])}${x.telefon ? " · " + h(x.telefon) : ""}</div>
+        ${avatar(x, 46)}
+        <div class="kisi-bilgi"><div class="baslik">${h(x.ad)}</div><div class="alt">${h(x.unvan || ROL_AD[x.rol])}${x.telefon ? " · " + h(telGoster(x.telefon)) : ""}</div>
           <div class="iletisim">
             ${tus("wa", `https://wa.me/${n}`, '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.2z"/></svg>', "WhatsApp")}
             ${tus("tel", `tel:+${n}`, '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>', "Ara")}
