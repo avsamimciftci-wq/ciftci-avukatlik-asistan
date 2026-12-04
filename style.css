@@ -101,6 +101,22 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px 96px; }
   :root:not([data-theme="light"]) .kutu { background: linear-gradient(165deg, color-mix(in srgb, var(--r) 22%, var(--kart)) 0%, var(--kart) 70%); }
 }
 :root[data-theme="dark"] .kutu { background: linear-gradient(165deg, color-mix(in srgb, var(--r) 22%, var(--kart)) 0%, var(--kart) 70%); }
+/* Büro Bilgileri: sıkı düzen (daha küçük yazı, düğme ve fotoğraf) */
+.buro { font-size: 15px; }
+.buro .gun-baslik { margin: 14px 2px 6px; font-size: 12.5px; }
+.buro .kart { padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; }
+.buro .satir-tel { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+.buro .satir-tel a:not(.eposta) { font-size: 13.5px; font-weight: 600; color: var(--ana); background: var(--ana-acik); border-radius: 14px; padding: 4px 12px; text-decoration: none; }
+.buro .eposta { font-size: 14.5px; text-decoration: none; }
+.kucuk-tuslar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.kucuk-tuslar a, .kucuk-tuslar button { font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ana); background: var(--ana-acik); border: 0; border-radius: 14px;
+  padding: 6px 12px; text-decoration: none; cursor: pointer; }
+.buro .kisi-kart { gap: 10px; align-items: center; }
+.buro .kisi-kart .baslik { font-size: 15px; }
+.buro .kisi-kart .alt { font-size: 13px; }
+.buro .iletisim { margin-top: 6px; gap: 5px; max-width: 260px; }
+.buro .iletisim-tus { flex-direction: row; gap: 4px; padding: 5px 4px; border-radius: 9px; font-size: 12px; }
+.buro .iletisim-tus svg { width: 14px; height: 14px; }
 /* Personel rehberi */
 .kart.kisi-kart { display: flex; gap: 14px; align-items: flex-start; }
 .kisi-bilgi { flex: 1; min-width: 0; }
