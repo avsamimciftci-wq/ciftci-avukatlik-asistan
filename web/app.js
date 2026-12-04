@@ -299,9 +299,10 @@ async function takvimEkrani() {
     const b = bugun();
     const ver = takvimSekme === "gecmis" ? { bas: gunEkle(b, -90), bit: gunEkle(b, -1) } : { bas: b, bit: gunEkle(b, 180), benim: takvimSekme === "benim" };
     let { kayitlar } = await api("takvim_liste", ver);
-    // Yaklaşan: sonucu girilmemiş eski duruşmalar da başta görünsün
+    // Yaklaşan: uygulamaya elle girilip sonucu girilmemiş eski kayıtlar başta görünsün.
+    // İcra Profesörü kayıtlarının sonucu orada tutulur; geçmiştekiler yalnızca "Geçmiş" sekmesinde durur.
     if (takvimSekme !== "gecmis") {
-      const eski = (await api("takvim_liste", { bas: gunEkle(b, -30), bit: gunEkle(b, -1), benim: takvimSekme === "benim" })).kayitlar.filter((x) => x.durum === "bekliyor");
+      const eski = (await api("takvim_liste", { bas: gunEkle(b, -30), bit: gunEkle(b, -1), benim: takvimSekme === "benim" })).kayitlar.filter((x) => x.durum === "bekliyor" && x.kaynak !== "icraprof");
       kayitlar = [...eski, ...kayitlar];
     }
     takvimKayitlar = takvimSekme === "gecmis" ? kayitlar.reverse() : kayitlar;
@@ -309,7 +310,7 @@ async function takvimEkrani() {
   } catch (e) { hata(e); }
 }
 function takvimKart(x) {
-  const gecmisAcik = x.durum === "bekliyor" && x.tarih < bugun();
+  const gecmisAcik = x.durum === "bekliyor" && x.tarih < bugun() && x.kaynak !== "icraprof";
   const durum = gecmisAcik ? `<span class="etiket e-gecikti">Sonuç girilmedi</span>`
     : x.durum === "tamamlandi" ? `<span class="etiket e-tamam">Tamamlandı</span>`
     : x.durum === "ertelendi" ? `<span class="etiket e-soluk">Ertelendi</span>`
