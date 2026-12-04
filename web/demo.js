@@ -87,7 +87,7 @@
         return { kisi: ben, vapid: "", kisiler: kisiler.filter((k) => k.aktif).map(({ id, ad, unvan, rol }) => ({ id, ad, unvan, rol })),
           sayilar: { gorev: acik.length, geciken: acik.filter((t) => t.son_tarih && t.son_tarih < bugun).length,
             bugun: takvim.filter((t) => t.tarih === bugun && t.durum === "bekliyor").length,
-            duyuru: duyurular.filter((d) => !gorulme.has(d.id + ":" + ben.id)).length, sohbet: (okuma.get(ben.id) ?? 0) < sohbet.at(-1).id ? 1 : 0 } };
+            duyuru: duyurular.filter((d) => !gorulme.has(d.id + ":" + ben.id)).length, sohbet: (okuma.get(ben.id) ?? 0) < sohbet.at(-1).id ? 1 : 0, sohbet_son: sohbet.at(-1).id } };
       }
       case "cikis": case "abone_ol": case "deneme_bildirim": return { tamam: true, gonderilen: 0 };
       case "takvim_liste": return { kayitlar: takvim.filter((t) => t.tarih >= v.bas && t.tarih <= v.bit && (!v.benim || t.sorumlu_id === ben.id || (!t.sorumlu_id && t.kaynak === "icraprof"))).sort((a, b) => (a.tarih + (a.saat || "")).localeCompare(b.tarih + (b.saat || ""))) };

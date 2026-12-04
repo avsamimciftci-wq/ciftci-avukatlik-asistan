@@ -604,6 +604,7 @@ async function sayilar(ben: Kisi) {
       bugun: (d.data ?? []).length,
       duyuru: (duy ?? []).filter((x: any) => !gordum.has(x.id)).length,
       sohbet: sonMesaj > okunan ? 1 : 0,
+      sohbet_son: sonMesaj, // uygulama yeni mesaj geldiğini anlayıp ses çalsın diye
     },
   };
 }
