@@ -8,8 +8,10 @@
     2. Rastgele bir AKTARIM_ANAHTARI üretir (varsa korur), ayar.json'a yazar.
     3. Görev Zamanlayıcı'ya "IcraProf Yedek ve Takvim" görevini ekler: her gün 02:00 ve 06:30'da
        (SYSTEM hesabıyla, oturum açık olmasa da) önce eski yedekleri siler, sonra takvimi aktarır.
+    4. AKTARIM_ANAHTARI sırrını Supabase'e tanımlar (ilk kurulumda ya da -SirriYenile ile) ve ilk aktarımı yapar.
   Yeniden çalıştırılabilir.
 #>
+param([switch]$SirriYenile)
 $ErrorActionPreference = 'Stop'
 $ben = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $ben.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -54,6 +56,14 @@ Register-ScheduledTask -TaskName 'IcraProf Yedek ve Takvim' -Action $islemler -T
 Write-Host ""
 Write-Host "Kurulum tamam. Görev: 'IcraProf Yedek ve Takvim' (her gün 02:00 ve 06:30)." -ForegroundColor Green
 Write-Host "Günlükler: $hedef\yedek_temizlik.txt ve $hedef\gunluk.txt"
-Write-Host ""
-Write-Host "Supabase sunucu sırrını (bir kez) ayarlayın:" -ForegroundColor Yellow
-Write-Host "  npx supabase secrets set AKTARIM_ANAHTARI=$anahtar --project-ref zikrefifmuryndeooodd"
+
+# Sunucu sırrı: bu kullanıcının Supabase girişiyle (npx supabase login yapılmış olmalı). Anahtar ekrana yazılmaz.
+if (-not $eski -or -not $eski.aktarim_anahtari -or $SirriYenile) {
+  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+  Write-Host ""; Write-Host "Supabase'e AKTARIM_ANAHTARI tanımlanıyor..." -ForegroundColor Yellow
+  & npx.cmd --yes supabase secrets set "AKTARIM_ANAHTARI=$anahtar" --project-ref zikrefifmuryndeooodd --yes | Out-Host
+  if ($LASTEXITCODE -ne 0) { Write-Host "Sır tanımlanamadı. Betiği -SirriYenile ile yeniden çalıştırın." -ForegroundColor Red }
+}
+
+Write-Host ""; Write-Host "İlk aktarım yapılıyor (yaklaşık 1 dakika)..." -ForegroundColor Yellow
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$hedef\icraprof_aktar.ps1" | Out-Host
