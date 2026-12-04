@@ -1,0 +1,6 @@
+.gizli.env
+*.env
+supabase/.temp/
+supabase/.branches/
+ekran_goruntuleri/
+*.csv

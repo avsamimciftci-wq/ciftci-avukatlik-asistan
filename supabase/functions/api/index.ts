@@ -1,0 +1,574 @@
+// ÇİFTÇİ AVUKATLIK ASİSTANI: tek API ucu.
+// Her kişi Kurucu Avukatın verdiği kişisel kodla bir kez girer; telefon o andan sonra
+// sunucunun ürettiği gizli anahtarla çalışır. Tarayıcıya hiçbir tablo açık değildir.
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import webpush from "npm:web-push@3.6.7";
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC") ?? "";
+const VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE") ?? "";
+const SITE = Deno.env.get("SITE_ADRESI") ?? "https://example.com/";
+const BUCKET = "belgeler";
+
+if (VAPID_PUBLIC && VAPID_PRIVATE) webpush.setVapidDetails(SITE, VAPID_PUBLIC, VAPID_PRIVATE);
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const yanit = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+class Hata extends Error {
+  constructor(msg: string, public status = 400) { super(msg); }
+}
+
+// ---------- Roller ve yetkiler ----------
+type Rol = "kurucu" | "avukat" | "stajyer" | "sekreter" | "muhasebe";
+const ROLLER: Rol[] = ["kurucu", "avukat", "stajyer", "sekreter", "muhasebe"];
+const TAKVIM: Rol[] = ["kurucu", "avukat", "stajyer", "sekreter"];          // duruşma takvimini görür ve girer
+const GOREV_VEREN: Rol[] = ["kurucu", "avukat", "sekreter"];                // başkasına iş verebilir
+const DUYURU_YAZAN: Rol[] = ["kurucu", "avukat", "sekreter"];
+const MASRAF_HEPSI: Rol[] = ["kurucu", "avukat", "muhasebe"];               // bütün masraf/avans kayıtlarını görür
+const MASRAF_ISLEYEN: Rol[] = ["kurucu", "muhasebe"];                       // "muhasebeye işlendi" işaretler
+
+type Kisi = { id: number; ad: string; unvan: string; rol: Rol; telefon: string | null };
+
+// ---------- Yardımcılar ----------
+const temiz = (x: unknown, n = 500) => String(x ?? "").replace(/\u0000/g, "").trim().slice(0, n);
+const gunMu = (x: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(x ?? "")) ? String(x) : null;
+const saatMi = (x: unknown) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x ?? "")) ? String(x) : null;
+const idMi = (x: unknown) => { const n = Number(x); if (!Number.isInteger(n) || n <= 0) throw new Hata("Geçersiz kayıt."); return n; };
+const yetki = (k: Kisi, roller: Rol[]) => { if (!roller.includes(k.rol)) throw new Hata("Bu işlem için yetkiniz yok.", 403); };
+// Türkiye saatiyle bugün (+gün)
+const trGun = (ek = 0) => new Date(Date.now() + 3 * 3600e3 + ek * 864e5).toISOString().slice(0, 10);
+const trTarih = (g: string) => { const [y, a, d] = g.split("-"); return `${d}.${a}.${y}`; };
+const TUR_AD: Record<string, string> = { durusma: "Duruşma", kesif: "Keşif", kesin_sure: "Kesin süre", toplanti: "Toplantı", diger: "Diğer" };
+// Yalnızca sunucunun verdiği yükleme yolları kabul edilir
+const yolMu = (x: unknown) => { const y = temiz(x, 200); return /^u\/\d{4}-\d{2}\/[a-z0-9-]{8,60}\.[a-z0-9]{1,8}$/.test(y) ? y : null; };
+const dosyaAdi = (x: unknown) => temiz(x, 120).replace(/[\\/]/g, " ") || null;
+
+function esitMi(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+const kodTemiz = (x: unknown) => temiz(x, 60).toLowerCase().replace(/\s+/g, "");
+// Tahmin edilemez kod: karışmayan 31 harf/rakamdan 12 karakter, 4'erli gruplar
+function gucluKod(onek = "ca") {
+  const A = "abcdefghjkmnpqrstuvwxyz23456789", r = crypto.getRandomValues(new Uint32Array(12));
+  const k = Array.from(r, (x) => A[x % A.length]).join("");
+  return `${onek}-${k.slice(0, 4)}-${k.slice(4, 8)}-${k.slice(8)}`;
+}
+function rastgele(n = 32) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ---------- Hatalı deneme sınırı ----------
+const DENEME = { c: { sinir: 5, dk: 30 }, ip: { sinir: 10, dk: 30 }, genel: { sinir: 100, dk: 60 } } as const;
+const denemeAnahtarlari = (cihaz: string, ip: string) => [["c", "c:" + cihaz], ["ip", "ip:" + ip], ["genel", "genel"]] as const;
+async function denemeKontrol(cihaz: string, ip: string) {
+  const { data } = await db.from("giris_denemeleri").select("kilit_bitis").in("anahtar", denemeAnahtarlari(cihaz, ip).map((x) => x[1]));
+  const kilit = (data ?? []).map((x: any) => x.kilit_bitis ? Date.parse(x.kilit_bitis) : 0).reduce((a, b) => Math.max(a, b), 0);
+  if (kilit > Date.now()) throw new Hata(`Çok fazla hatalı deneme yapıldı. ${Math.ceil((kilit - Date.now()) / 60000)} dakika sonra tekrar deneyin.`, 429);
+}
+async function denemeHata(cihaz: string, ip: string) {
+  const simdi = Date.now();
+  for (const [tur, anahtar] of denemeAnahtarlari(cihaz, ip)) {
+    const { data: x } = await db.from("giris_denemeleri").select("hata, guncel").eq("anahtar", anahtar).maybeSingle();
+    const onceki = x && simdi - Date.parse(x.guncel) < 3600_000 ? x.hata : 0;
+    const hata = onceki + 1, kilitle = hata >= DENEME[tur].sinir;
+    await db.from("giris_denemeleri").upsert({ anahtar, hata: kilitle ? 0 : hata, guncel: new Date(simdi).toISOString(),
+      kilit_bitis: kilitle ? new Date(simdi + DENEME[tur].dk * 60000).toISOString() : null });
+  }
+}
+
+// ---------- Bildirim ----------
+type Hedef = "hepsi" | Rol[] | number[]; // number[] = kişi id'leri
+async function bildir(hedef: Hedef, baslik: string, govde: string, ek: { sayfa?: string; haric?: number } = {}) {
+  if (!VAPID_PUBLIC || !VAPID_PRIVATE) return 0;
+  let q = db.from("abonelikler").select("endpoint, abonelik, kisi_id, kisiler!inner(rol, aktif)").eq("kisiler.aktif", true);
+  if (Array.isArray(hedef) && hedef.length && typeof hedef[0] === "number") q = q.in("kisi_id", hedef as number[]);
+  else if (Array.isArray(hedef)) { if (!hedef.length) return 0; q = q.in("kisiler.rol", hedef as string[]); }
+  if (ek.haric) q = q.neq("kisi_id", ek.haric);
+  const { data } = await q;
+  const mesaj = JSON.stringify({ baslik, govde, sayfa: ek.sayfa });
+  let basarili = 0;
+  await Promise.all((data ?? []).map(async (a: any) => {
+    try { await webpush.sendNotification(a.abonelik, mesaj, { TTL: 86400, urgency: "high" }); basarili++; }
+    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await db.from("abonelikler").delete().eq("endpoint", a.endpoint); }
+  }));
+  return basarili;
+}
+
+// ---------- Oturum ----------
+async function oturum(cihaz: unknown, anahtar: unknown): Promise<Kisi> {
+  const c = temiz(cihaz, 80), a = temiz(anahtar, 100);
+  if (!c || !a) throw new Hata("Oturum yok.", 401);
+  const { data } = await db.from("cihazlar").select("anahtar, kisiler!inner(id, ad, unvan, rol, telefon, aktif)").eq("cihaz", c).maybeSingle();
+  const k = (data as any)?.kisiler;
+  if (!data || !esitMi(a, (data as any).anahtar) || !k?.aktif) throw new Hata("Oturumunuz kapandı. Lütfen kodunuzla yeniden girin.", 401);
+  db.from("cihazlar").update({ son_gorulme: new Date().toISOString() }).eq("cihaz", c).then(() => {});
+  return { id: k.id, ad: k.ad, unvan: k.unvan, rol: k.rol, telefon: k.telefon };
+}
+
+async function giris(g: any, ip: string) {
+  const cihaz = temiz(g.cihaz, 80), kod = kodTemiz(g.kod);
+  if (cihaz.length < 16) throw new Hata("Geçersiz cihaz.");
+  if (!kod) throw new Hata("Kodunuzu yazın.");
+  await denemeKontrol(cihaz, ip);
+  let { data: kisi } = await db.from("kisiler").select("id, ad, unvan, rol, kod, telefon, aktif").eq("kod", kod).maybeSingle();
+  if (kisi && !kisi.aktif) kisi = null;
+  // İlk kurulum: hiç Kurucu Avukat yoksa sunucu sırrındaki KURUCU_KODU ile ilk hesap açılır
+  if (!kisi) {
+    const ilk = kodTemiz(Deno.env.get("KURUCU_KODU"));
+    const { count } = await db.from("kisiler").select("id", { count: "exact", head: true }).eq("rol", "kurucu");
+    if (ilk && !count && esitMi(kod, ilk)) {
+      const { data: yeni, error } = await db.from("kisiler").insert({ ad: "Kurucu Avukat", unvan: "Kurucu Avukat", rol: "kurucu", kod: gucluKod() })
+        .select("id, ad, unvan, rol, kod, telefon, aktif").single();
+      if (error) throw error;
+      kisi = yeni;
+    }
+  }
+  if (!kisi) { await denemeHata(cihaz, ip); throw new Hata("Kod hatalı. Kodunuzu Kurucu Avukattan alabilirsiniz.", 401); }
+  await db.from("giris_denemeleri").delete().eq("anahtar", "c:" + cihaz);
+  const anahtar = rastgele();
+  await db.from("cihazlar").upsert({ cihaz, anahtar, kisi_id: kisi.id, aciklama: temiz(g.aciklama, 120) || null, son_gorulme: new Date().toISOString() });
+  return { anahtar, kisi: { id: kisi.id, ad: kisi.ad, unvan: kisi.unvan, rol: kisi.rol } };
+}
+
+// ---------- Dosya ----------
+async function yuklemeAdresi(g: any) {
+  const uzanti = (temiz(g.ad, 120).split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) || "bin";
+  const yol = `u/${trGun().slice(0, 7)}/${crypto.randomUUID()}.${uzanti}`;
+  const { data, error } = await db.storage.from(BUCKET).createSignedUploadUrl(yol);
+  if (error) throw error;
+  return { yol, adres: data.signedUrl };
+}
+async function dosyaAdresi(yol: string | null) {
+  if (!yol) return null;
+  const { data } = await db.storage.from(BUCKET).createSignedUrl(yol, 3600);
+  return data?.signedUrl ?? null;
+}
+async function dosyaSil(...yollar: (string | null | undefined)[]) {
+  const y = yollar.filter(Boolean) as string[];
+  if (y.length) await db.storage.from(BUCKET).remove(y);
+}
+
+// ---------- Kişi listesi (seçim kutuları için) ----------
+async function kisiAdlari() {
+  const { data } = await db.from("kisiler").select("id, ad, unvan, rol").eq("aktif", true).order("id");
+  return data ?? [];
+}
+
+// ---------- Takvim ----------
+function takvimVeri(g: any) {
+  const tur = String(g.tur);
+  if (!TUR_AD[tur]) throw new Hata("Kayıt türünü seçin.");
+  const tarih = gunMu(g.tarih);
+  if (!tarih) throw new Hata("Tarihi seçin.");
+  const saat = g.saat ? saatMi(g.saat) : null;
+  if (g.saat && !saat) throw new Hata("Saati 10:30 biçiminde yazın.");
+  if (tur === "durusma" && !saat) throw new Hata("Duruşma saatini yazın.");
+  const v = {
+    tur, tarih, saat, mahkeme: temiz(g.mahkeme, 160), esas_no: temiz(g.esas_no, 60), muvekkil: temiz(g.muvekkil, 160),
+    konu: temiz(g.konu, 300), notlar: temiz(g.notlar, 2000), sorumlu_id: g.sorumlu_id ? idMi(g.sorumlu_id) : null,
+  };
+  if (!v.konu && !v.esas_no && !v.muvekkil) throw new Hata("Müvekkil, esas no ya da konu yazın.");
+  return v;
+}
+function takvimSatir(t: any) {
+  return `${TUR_AD[t.tur]}${t.saat ? " " + t.saat : ""} · ${[t.mahkeme, t.esas_no].filter(Boolean).join(" ")}${t.muvekkil ? " · " + t.muvekkil : ""}`;
+}
+
+// ---------- Ana işlem ----------
+async function isle(g: any, ip: string): Promise<unknown> {
+  const eylem = String(g.eylem ?? "");
+
+  // Oturumsuz işlemler
+  if (eylem === "giris") return giris(g, ip);
+  if (eylem === "sabah_ozet" || eylem === "aksam_hatirlat") {
+    const cron = Deno.env.get("CRON_ANAHTARI");
+    if (!cron || !esitMi(temiz(g.cron, 200), cron)) throw new Hata("Yetkisiz.", 401);
+    return eylem === "sabah_ozet" ? sabahOzet() : aksamHatirlat();
+  }
+
+  const ben = await oturum(g.cihaz, g.anahtar);
+
+  switch (eylem) {
+    case "ben": {
+      const [kisiler, ozet] = await Promise.all([kisiAdlari(), sayilar(ben)]);
+      return { kisi: ben, vapid: VAPID_PUBLIC, kisiler, ...ozet };
+    }
+    case "cikis":
+      await db.from("cihazlar").delete().eq("cihaz", temiz(g.cihaz, 80));
+      return { tamam: true };
+    case "abone_ol": {
+      const a = g.abonelik;
+      if (!a?.endpoint || !/^https:\/\//.test(a.endpoint)) throw new Hata("Geçersiz abonelik.");
+      await db.from("abonelikler").delete().eq("cihaz", temiz(g.cihaz, 80)).neq("endpoint", a.endpoint);
+      await db.from("abonelikler").upsert({ endpoint: a.endpoint, cihaz: temiz(g.cihaz, 80), kisi_id: ben.id, abonelik: a });
+      return { tamam: true };
+    }
+    case "deneme_bildirim":
+      return { gonderilen: await bildir([ben.id], "Deneme bildirimi", "Bildirimler bu telefonda çalışıyor.") };
+    case "yukleme_adresi": return yuklemeAdresi(g);
+    case "dosya_adresi": {
+      const yol = yolMu(g.yol);
+      if (!yol) throw new Hata("Dosya bulunamadı.");
+      return { adres: await dosyaAdresi(yol) };
+    }
+
+    // ----- Takvim -----
+    case "takvim_liste": {
+      yetki(ben, TAKVIM);
+      const bas = gunMu(g.bas) ?? trGun(-7), bit = gunMu(g.bit) ?? trGun(60);
+      let q = db.from("takvim").select("*").gte("tarih", bas).lte("tarih", bit).order("tarih").order("saat", { nullsFirst: true });
+      if (g.benim) q = q.eq("sorumlu_id", ben.id);
+      const { data } = await q;
+      return { kayitlar: data ?? [] };
+    }
+    case "takvim_ara": {
+      yetki(ben, TAKVIM);
+      const s = temiz(g.metin, 60).replace(/[%,()]/g, " ");
+      if (s.length < 2) return { kayitlar: [] };
+      const { data } = await db.from("takvim").select("*")
+        .or(`muvekkil.ilike.%${s}%,esas_no.ilike.%${s}%,mahkeme.ilike.%${s}%,konu.ilike.%${s}%`)
+        .order("tarih", { ascending: false }).limit(50);
+      return { kayitlar: data ?? [] };
+    }
+    case "takvim_kaydet": {
+      yetki(ben, TAKVIM);
+      const v = takvimVeri(g);
+      if (g.id) {
+        const id = idMi(g.id);
+        const { data: eski } = await db.from("takvim").select("sorumlu_id").eq("id", id).maybeSingle();
+        if (!eski) throw new Hata("Kayıt bulunamadı.", 404);
+        await db.from("takvim").update(v).eq("id", id);
+        if (v.sorumlu_id && v.sorumlu_id !== eski.sorumlu_id && v.sorumlu_id !== ben.id)
+          await bildir([v.sorumlu_id], `📅 Size verildi: ${trTarih(v.tarih)}`, takvimSatir(v), { sayfa: "takvim" });
+        return { id };
+      }
+      const { data, error } = await db.from("takvim").insert({ ...v, ekleyen_id: ben.id }).select("id").single();
+      if (error) throw error;
+      if (v.sorumlu_id && v.sorumlu_id !== ben.id)
+        await bildir([v.sorumlu_id], `📅 Yeni ${TUR_AD[v.tur].toLowerCase()}: ${trTarih(v.tarih)}`, takvimSatir(v), { sayfa: "takvim" });
+      return { id: data.id };
+    }
+    case "takvim_sonuc": {
+      // Duruşma sonrası: tamamlandı / ertelendi (yeni tarih açılır) / iptal
+      yetki(ben, TAKVIM);
+      const id = idMi(g.id), durum = String(g.durum);
+      if (!["tamamlandi", "ertelendi", "iptal", "bekliyor"].includes(durum)) throw new Hata("Durumu seçin.");
+      const { data: t } = await db.from("takvim").select("*").eq("id", id).maybeSingle();
+      if (!t) throw new Hata("Kayıt bulunamadı.", 404);
+      let sonraki_id = t.sonraki_id;
+      if (durum === "ertelendi" && !sonraki_id) {
+        const yeniTarih = gunMu(g.yeni_tarih);
+        if (!yeniTarih) throw new Hata("Ertelenen duruşmanın yeni tarihini seçin.");
+        const yeniSaat = saatMi(g.yeni_saat) ?? t.saat;
+        const { data: y, error } = await db.from("takvim").insert({
+          tur: t.tur, tarih: yeniTarih, saat: yeniSaat, mahkeme: t.mahkeme, esas_no: t.esas_no, muvekkil: t.muvekkil,
+          konu: t.konu, sorumlu_id: t.sorumlu_id, notlar: temiz(g.sonuc, 2000) ? `Önceki celse (${trTarih(t.tarih)}): ${temiz(g.sonuc, 2000)}` : "",
+          ekleyen_id: ben.id,
+        }).select("id").single();
+        if (error) throw error;
+        sonraki_id = y.id;
+      }
+      await db.from("takvim").update({ durum, sonuc: temiz(g.sonuc, 2000), sonraki_id }).eq("id", id);
+      return { tamam: true, sonraki_id };
+    }
+    case "takvim_sil": {
+      yetki(ben, TAKVIM);
+      const id = idMi(g.id);
+      const { data: t } = await db.from("takvim").select("ekleyen_id").eq("id", id).maybeSingle();
+      if (!t) throw new Hata("Kayıt bulunamadı.", 404);
+      if (ben.rol !== "kurucu" && t.ekleyen_id !== ben.id) throw new Hata("Yalnızca kaydı giren ya da Kurucu Avukat silebilir.", 403);
+      await db.from("takvim").update({ sonraki_id: null }).eq("sonraki_id", id);
+      await db.from("takvim").delete().eq("id", id);
+      return { tamam: true };
+    }
+
+    // ----- Görevler -----
+    case "gorev_liste": {
+      const kapsam = String(g.kapsam ?? "bana");
+      let q = db.from("gorevler").select("*");
+      if (kapsam === "verdigim") q = q.eq("veren_id", ben.id);
+      else if (kapsam === "hepsi") yetki(ben, ["kurucu"]);
+      else q = q.eq("atanan_id", ben.id);
+      if (g.yapilanlar) q = q.eq("durum", "yapildi").order("yapildi_at", { ascending: false }).limit(50);
+      else q = q.eq("durum", "acik").order("son_tarih", { nullsFirst: false }).order("id");
+      const { data } = await q;
+      return { gorevler: data ?? [] };
+    }
+    case "gorev_ekle": {
+      const atanan = idMi(g.atanan_id);
+      if (atanan !== ben.id) yetki(ben, GOREV_VEREN); // herkes kendine not alabilir
+      const baslik = temiz(g.baslik, 200);
+      if (!baslik) throw new Hata("İşi kısaca yazın.");
+      const v = { baslik, aciklama: temiz(g.aciklama, 2000), veren_id: ben.id, atanan_id: atanan,
+        son_tarih: gunMu(g.son_tarih), oncelik: g.oncelik === "acil" ? "acil" : "normal" };
+      const { data, error } = await db.from("gorevler").insert(v).select("id").single();
+      if (error) throw error;
+      if (atanan !== ben.id)
+        await bildir([atanan], `${v.oncelik === "acil" ? "🔴 ACİL iş" : "📌 Yeni iş"} · ${ben.ad}`,
+          baslik + (v.son_tarih ? ` (son gün ${trTarih(v.son_tarih)})` : ""), { sayfa: "gorevler" });
+      return { id: data.id };
+    }
+    case "gorev_yapildi": {
+      const id = idMi(g.id);
+      const { data: t } = await db.from("gorevler").select("*").eq("id", id).maybeSingle();
+      if (!t) throw new Hata("İş bulunamadı.", 404);
+      if (t.atanan_id !== ben.id && t.veren_id !== ben.id && ben.rol !== "kurucu") throw new Hata("Bu iş size ait değil.", 403);
+      const geri = !!g.geri;
+      await db.from("gorevler").update(geri ? { durum: "acik", yapildi_at: null } :
+        { durum: "yapildi", yapildi_not: temiz(g.not, 1000), yapildi_at: new Date().toISOString() }).eq("id", id);
+      if (!geri && t.veren_id && t.veren_id !== ben.id)
+        await bildir([t.veren_id], `✅ Yapıldı · ${ben.ad}`, t.baslik + (temiz(g.not, 200) ? ` — ${temiz(g.not, 200)}` : ""), { sayfa: "gorevler-verdigim" });
+      return { tamam: true };
+    }
+    case "gorev_sil": {
+      const id = idMi(g.id);
+      const { data: t } = await db.from("gorevler").select("veren_id").eq("id", id).maybeSingle();
+      if (!t) throw new Hata("İş bulunamadı.", 404);
+      if (t.veren_id !== ben.id && ben.rol !== "kurucu") throw new Hata("İşi yalnızca veren silebilir.", 403);
+      await db.from("gorevler").delete().eq("id", id);
+      return { tamam: true };
+    }
+
+    // ----- Duyurular -----
+    case "duyuru_liste": {
+      const { data } = await db.from("duyurular").select("*").order("created_at", { ascending: false }).limit(50);
+      const { data: gor } = await db.from("duyuru_gorulme").select("duyuru_id").eq("kisi_id", ben.id);
+      const gordum = new Set((gor ?? []).map((x: any) => x.duyuru_id));
+      return { duyurular: (data ?? []).map((d: any) => ({ ...d, gordum: gordum.has(d.id) })) };
+    }
+    case "duyuru_ekle": {
+      yetki(ben, DUYURU_YAZAN);
+      const baslik = temiz(g.baslik, 160), metin = temiz(g.metin, 5000);
+      if (!baslik) throw new Hata("Duyurunun başlığını yazın.");
+      const yol = g.yol ? yolMu(g.yol) : null;
+      const { data, error } = await db.from("duyurular").insert({ baslik, metin, yol, dosya_adi: yol ? dosyaAdi(g.dosya_adi) : null, yazan_id: ben.id }).select("id").single();
+      if (error) throw error;
+      await db.from("duyuru_gorulme").insert({ duyuru_id: data.id, kisi_id: ben.id });
+      await bildir("hepsi", `📢 Duyuru · ${baslik}`, metin.slice(0, 140), { sayfa: "duyurular", haric: ben.id });
+      return { id: data.id };
+    }
+    case "duyuru_gor": {
+      await db.from("duyuru_gorulme").upsert({ duyuru_id: idMi(g.id), kisi_id: ben.id }, { ignoreDuplicates: true });
+      return { tamam: true };
+    }
+    case "duyuru_gorenler": {
+      const { data } = await db.from("duyuru_gorulme").select("kisi_id, at").eq("duyuru_id", idMi(g.id));
+      return { gorenler: data ?? [] };
+    }
+    case "duyuru_sil": {
+      const id = idMi(g.id);
+      const { data: d } = await db.from("duyurular").select("yazan_id, yol").eq("id", id).maybeSingle();
+      if (!d) throw new Hata("Duyuru bulunamadı.", 404);
+      if (d.yazan_id !== ben.id && ben.rol !== "kurucu") throw new Hata("Duyuruyu yalnızca yazan silebilir.", 403);
+      await db.from("duyurular").delete().eq("id", id);
+      await dosyaSil(d.yol);
+      return { tamam: true };
+    }
+
+    // ----- Ekip sohbeti -----
+    case "sohbet_liste": {
+      let q = db.from("sohbet").select("*").order("id", { ascending: false }).limit(60);
+      if (g.once_id) q = q.lt("id", idMi(g.once_id));
+      if (g.sonra_id) q = q.gt("id", Number(g.sonra_id) || 0);
+      const { data } = await q;
+      const { data: ok } = await db.from("sohbet_okuma").select("kisi_id, son_id");
+      return { mesajlar: (data ?? []).reverse(), okuma: ok ?? [] };
+    }
+    case "sohbet_gonder": {
+      const tur = ["metin", "resim", "dosya", "ses"].includes(g.tur) ? g.tur : "metin";
+      const metin = temiz(g.metin, 4000);
+      const yol = tur === "metin" ? null : yolMu(g.yol);
+      if (tur === "metin" && !metin) throw new Hata("Mesaj boş.");
+      if (tur !== "metin" && !yol) throw new Hata("Dosya yüklenemedi.");
+      const { data, error } = await db.from("sohbet").insert({ kisi_id: ben.id, metin, tur, yol, dosya_adi: yol ? dosyaAdi(g.dosya_adi) : null }).select("id").single();
+      if (error) throw error;
+      await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: data.id });
+      const ozet = tur === "metin" ? metin.slice(0, 140) : { resim: "📷 Fotoğraf", dosya: "📎 " + (dosyaAdi(g.dosya_adi) ?? "Dosya"), ses: "🎤 Sesli mesaj" }[tur as "resim"];
+      await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet", haric: ben.id });
+      return { id: data.id };
+    }
+    case "sohbet_okundu": {
+      const son = Number(g.son_id) || 0;
+      const { data: x } = await db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle();
+      if (!x || son > x.son_id) await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: son });
+      return { tamam: true };
+    }
+    case "sohbet_sil": {
+      const id = idMi(g.id);
+      const { data: m } = await db.from("sohbet").select("kisi_id, yol").eq("id", id).maybeSingle();
+      if (!m) throw new Hata("Mesaj bulunamadı.", 404);
+      if (m.kisi_id !== ben.id && ben.rol !== "kurucu") throw new Hata("Yalnızca kendi mesajınızı silebilirsiniz.", 403);
+      await db.from("sohbet").update({ metin: "", tur: "metin", yol: null, dosya_adi: null }).eq("id", id);
+      await dosyaSil(m.yol);
+      return { tamam: true };
+    }
+
+    // ----- Masraf ve avans -----
+    case "masraf_liste": {
+      let q = db.from("masraflar").select("*").order("tarih", { ascending: false }).order("id", { ascending: false }).limit(500);
+      if (!MASRAF_HEPSI.includes(ben.rol)) q = q.eq("giren_id", ben.id);
+      const m = temiz(g.muvekkil, 160);
+      if (m) q = q.ilike("muvekkil", `%${m.replace(/[%,()]/g, " ")}%`);
+      if (g.islenmemis) q = q.eq("islendi", false);
+      const { data } = await q;
+      return { kayitlar: data ?? [], hepsi: MASRAF_HEPSI.includes(ben.rol) };
+    }
+    case "masraf_ekle": {
+      const tur = g.tur === "avans" ? "avans" : "masraf";
+      if (tur === "avans") yetki(ben, ["kurucu", "avukat", "sekreter", "muhasebe"]);
+      const tutar = Math.round(Number(String(g.tutar).replace(",", ".")) * 100) / 100;
+      if (!(tutar > 0 && tutar < 1e9)) throw new Hata("Tutarı yazın.");
+      const muvekkil = temiz(g.muvekkil, 160);
+      if (!muvekkil) throw new Hata("Müvekkili yazın.");
+      const v = { tur, tarih: gunMu(g.tarih) ?? trGun(), muvekkil, esas_no: temiz(g.esas_no, 60), aciklama: temiz(g.aciklama, 500),
+        tutar, yol: g.yol ? yolMu(g.yol) : null, giren_id: ben.id };
+      const { data, error } = await db.from("masraflar").insert(v).select("id").single();
+      if (error) throw error;
+      return { id: data.id };
+    }
+    case "masraf_isle": {
+      yetki(ben, MASRAF_ISLEYEN);
+      const islendi = !!g.islendi;
+      await db.from("masraflar").update({ islendi, islendi_at: islendi ? new Date().toISOString() : null }).eq("id", idMi(g.id));
+      return { tamam: true };
+    }
+    case "masraf_sil": {
+      const id = idMi(g.id);
+      const { data: m } = await db.from("masraflar").select("giren_id, islendi, yol").eq("id", id).maybeSingle();
+      if (!m) throw new Hata("Kayıt bulunamadı.", 404);
+      if (ben.rol !== "kurucu" && (m.giren_id !== ben.id || m.islendi)) throw new Hata("Muhasebeye işlenmiş kaydı yalnızca Kurucu Avukat silebilir.", 403);
+      await db.from("masraflar").delete().eq("id", id);
+      await dosyaSil(m.yol);
+      return { tamam: true };
+    }
+
+    // ----- Ekip (Kurucu Avukat) -----
+    case "ekip_liste": {
+      yetki(ben, ["kurucu"]);
+      const { data: k } = await db.from("kisiler").select("id, ad, unvan, rol, kod, telefon, aktif").order("aktif", { ascending: false }).order("id");
+      const { data: c } = await db.from("cihazlar").select("cihaz, kisi_id, aciklama, son_gorulme");
+      return { kisiler: k ?? [], cihazlar: c ?? [] };
+    }
+    case "kisi_kaydet": {
+      yetki(ben, ["kurucu"]);
+      const ad = temiz(g.ad, 100), rol = String(g.rol) as Rol;
+      if (!ad) throw new Hata("Adı yazın.");
+      if (!ROLLER.includes(rol)) throw new Hata("Görevini seçin.");
+      const v = { ad, unvan: temiz(g.unvan, 80), rol, telefon: temiz(g.telefon, 30) || null };
+      if (g.id) {
+        const id = idMi(g.id);
+        if (id === ben.id && rol !== "kurucu") throw new Hata("Kendi Kurucu Avukat yetkinizi kaldıramazsınız.");
+        await db.from("kisiler").update(v).eq("id", id);
+        return { id };
+      }
+      const { data, error } = await db.from("kisiler").insert({ ...v, kod: gucluKod() }).select("id, kod").single();
+      if (error) throw error;
+      return data;
+    }
+    case "kisi_kod_yenile": {
+      // Yeni kod verilir ve kişinin bütün telefonlarındaki oturum kapanır
+      yetki(ben, ["kurucu"]);
+      const id = idMi(g.id), kod = gucluKod();
+      await db.from("kisiler").update({ kod }).eq("id", id);
+      if (id !== ben.id) await db.from("cihazlar").delete().eq("kisi_id", id);
+      return { kod };
+    }
+    case "kisi_aktif": {
+      yetki(ben, ["kurucu"]);
+      const id = idMi(g.id), aktif = !!g.aktif;
+      if (id === ben.id) throw new Hata("Kendinizi çıkaramazsınız.");
+      await db.from("kisiler").update({ aktif }).eq("id", id);
+      if (!aktif) await db.from("cihazlar").delete().eq("kisi_id", id);
+      return { tamam: true };
+    }
+    case "cihaz_cikar": {
+      yetki(ben, ["kurucu"]);
+      await db.from("cihazlar").delete().eq("cihaz", temiz(g.hedef, 80));
+      return { tamam: true };
+    }
+  }
+  throw new Hata("Bilinmeyen işlem.", 404);
+}
+
+// Ana ekrandaki sayılar
+async function sayilar(ben: Kisi) {
+  const bugun = trGun();
+  const [g, d, s, o] = await Promise.all([
+    db.from("gorevler").select("id, son_tarih").eq("atanan_id", ben.id).eq("durum", "acik"),
+    TAKVIM.includes(ben.rol) ? db.from("takvim").select("id").eq("tarih", bugun).eq("durum", "bekliyor") : Promise.resolve({ data: [] }),
+    db.from("sohbet").select("id").order("id", { ascending: false }).limit(1),
+    db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle(),
+  ]);
+  const { data: duy } = await db.from("duyurular").select("id").gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString());
+  const { data: gor } = await db.from("duyuru_gorulme").select("duyuru_id").eq("kisi_id", ben.id);
+  const gordum = new Set((gor ?? []).map((x: any) => x.duyuru_id));
+  const sonMesaj = (s.data as any)?.[0]?.id ?? 0, okunan = (o.data as any)?.son_id ?? 0;
+  return {
+    sayilar: {
+      gorev: (g.data ?? []).length,
+      geciken: (g.data ?? []).filter((x: any) => x.son_tarih && x.son_tarih < bugun).length,
+      bugun: (d.data ?? []).length,
+      duyuru: (duy ?? []).filter((x: any) => !gordum.has(x.id)).length,
+      sohbet: sonMesaj > okunan ? 1 : 0,
+    },
+  };
+}
+
+// ---------- Zamanlanmış bildirimler ----------
+// Sabah 07:30: herkese bugünkü duruşmaları, 3 gün içindeki kesin süreleri ve geciken işleri
+async function sabahOzet() {
+  const bugun = trGun(), uc = trGun(3);
+  const { data: t } = await db.from("takvim").select("*").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", uc).order("tarih").order("saat");
+  const { data: gec } = await db.from("gorevler").select("atanan_id, baslik, son_tarih").eq("durum", "acik").lte("son_tarih", bugun);
+  const kisiler = await kisiAdlari();
+  let gonderilen = 0;
+  for (const k of kisiler as any[]) {
+    const satir: string[] = [];
+    const takvimGoren = TAKVIM.includes(k.rol);
+    const benimkiler = (t ?? []).filter((x: any) => k.rol === "kurucu" || x.sorumlu_id === k.id);
+    if (takvimGoren) {
+      for (const x of benimkiler.filter((x: any) => x.tarih === bugun)) satir.push("Bugün " + takvimSatir(x));
+      for (const x of benimkiler.filter((x: any) => x.tur === "kesin_sure" && x.tarih > bugun)) satir.push(`⚠️ Kesin süre ${trTarih(x.tarih)}: ${x.konu || x.esas_no}`);
+    }
+    const gecikenler = (gec ?? []).filter((x: any) => x.atanan_id === k.id);
+    if (gecikenler.length) satir.push(`${gecikenler.length} işinizin son günü geldi/geçti`);
+    if (satir.length) gonderilen += await bildir([k.id], "☀️ Günaydın · Bugünün özeti", satir.slice(0, 6).join("\n"), { sayfa: "ana" });
+  }
+  return { gonderilen };
+}
+// Akşam 18:00: yarınki duruşma ve keşifler sorumlusuna ve Kurucu Avukata
+async function aksamHatirlat() {
+  const yarin = trGun(1);
+  const { data: t } = await db.from("takvim").select("*").eq("tarih", yarin).eq("durum", "bekliyor").in("tur", ["durusma", "kesif", "kesin_sure", "toplanti"]).order("saat");
+  if (!t?.length) return { gonderilen: 0 };
+  const kisiler = await kisiAdlari();
+  let gonderilen = 0;
+  for (const k of kisiler as any[]) {
+    const liste = t.filter((x: any) => k.rol === "kurucu" || x.sorumlu_id === k.id);
+    if (liste.length) gonderilen += await bildir([k.id], `📅 Yarın ${liste.length} kayıt var`, liste.map(takvimSatir).slice(0, 6).join("\n"), { sayfa: "takvim" });
+  }
+  return { gonderilen };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return yanit({ hata: "Yalnızca POST." }, 405);
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "?";
+  try {
+    const g = await req.json().catch(() => ({}));
+    return yanit(await isle(g, ip));
+  } catch (e) {
+    if (e instanceof Hata) return yanit({ hata: e.message }, e.status);
+    console.error(e);
+    return yanit({ hata: "Sunucuda bir hata oldu. Biraz sonra tekrar deneyin." }, 500);
+  }
+});

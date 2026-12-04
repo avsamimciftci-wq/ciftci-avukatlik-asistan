@@ -1,0 +1,5 @@
+project_id = "ciftci-avukatlik-asistan"
+
+[functions.api]
+# Giriş kendi anahtar sistemimizle yapılır; Supabase oturumu aranmaz.
+verify_jwt = false
