@@ -247,34 +247,70 @@ const sorumluEtk = (x) => sorumluAd(x) ? `<span class="etiket kisi-etk">${h(soru
 
 // ---------- Ana ekran ----------
 async function anaEkran() {
-  try { const r = await api("ben"); Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); } catch {}
+  // Sayılar ve bugünün takvimi birlikte alınır; Bugün kartı varsa ayrıca "Duruşma Takvimi" kutusu gösterilmez
+  const [r, bugunkuler] = await Promise.all([
+    api("ben").catch(() => null),
+    benMi(...TAKVIM_ROL) ? api("takvim_liste", { bas: bugun(), bit: bugun() }).then((x) => x.kayitlar.filter((y) => y.durum === "bekliyor")).catch(() => []) : [],
+  ]);
+  if (r) { Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); sohbetSesKontrol(r.sayilar); }
+  if (location.hash.slice(1).split("-")[0] !== "" && location.hash !== "#ana") return; // bu arada başka ekrana geçildi
   const s = S.sayilar || {}, k = S.kisi;
   const saat = new Date().getHours();
   const selam = saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar";
-  const kutu = (hedef, ik, ad, alt, rozet = 0, altinMi = false) =>
-    `<button class="kutu" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${ik}</span><b>${ad}</b><small>${alt}</small></button>`;
+  const kutu = (hedef, ik, ad, alt, rozet = 0, altinMi = false, sinif = "") =>
+    `<button class="kutu ${sinif}" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${ik}</span><b>${ad}</b><small>${alt}</small></button>`;
+  const bugunKarti = bugunkuler.length ? `<div class="bugun-kart" onclick="git('takvim')">
+    <h3><span>Bugün · ${bugunkuler.length} kayıt</span><span class="tum-takvim">Tüm takvim ›</span></h3>${bugunkuler.map((x) =>
+      `<div class="satir"><b>${h(x.saat || "Son gün")}</b> · ${h(TUR_AD[x.tur])} · ${h([x.mahkeme, x.esas_no].filter(Boolean).join(" "))}${x.muvekkil ? " · " + h(x.muvekkil) : ""}${sorumluEtk(x) ? " " + sorumluEtk(x) : ""}</div>`).join("")}</div>` : "";
   sayfa(`<img class="ust-logo" src="logo-koyu-zemin.png" alt="${BURO}">`, `
     <div class="selam"><b>${selam}, ${h(k.ad.split(" ")[0] === "Av." ? k.ad.split(" ").slice(0, 2).join(" ") : k.ad.split(" ")[0])}</b><span>${h(k.unvan || ROL_AD[k.rol])} · ${gunAdi(bugun()) === "Bugün" ? GUNLER[new Date().getDay()] + ", " + new Date().getDate() + " " + AYLAR[new Date().getMonth()] : ""}</span></div>
-    <div id="bugun-ozet"></div>
+    ${bugunKarti}
     <div class="kutular">
-      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "⚖️", "Duruşma Takvimi", s.bugun ? `Bugün ${s.bugun} kayıt` : "Duruşma, keşif, kesin süre", s.bugun, true) : ""}
+      ${benMi(...TAKVIM_ROL) && !bugunkuler.length ? kutu("takvim", "⚖️", "Duruşma Takvimi", s.bugun ? `Bugün ${s.bugun} kayıt` : "Duruşma, keşif, kesin süre", s.bugun, true) : ""}
       ${kutu("gorevler", "📌", "Görevler", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `Büroda ${s.gorev} açık iş` : "Açık iş yok", s.gorev)}
       ${kutu("duyurular", "📢", "Duyurular", "Büro duyuruları", s.duyuru)}
-      ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0)}
+      ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
       ${kutu("masraf", "🧾", "Masraf & Avans", benMi(...MASRAF_HEPSI) ? "Müvekkil bakiyeleri" : "Yaptığınız masraflar")}
       ${benMi("kurucu") ? kutu("ekip", "👥", "Ekip ve Kodlar", "Kişiler, giriş kodları") : ""}
       ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, telefon, faks, e-posta")}
       ${kutu("ayarlar", "⚙️", "Ayarlar", "Bildirimler, çıkış")}
     </div>`, { geri: false });
-  if (benMi(...TAKVIM_ROL)) {
+  // Ana ekran açıkken 30 sn'de bir yeni mesaj / iş var mı bakılır (bildirim kapalı telefonlar için de)
+  clearInterval(sohbetZamanlayici);
+  sohbetZamanlayici = setInterval(async () => {
+    if (document.hidden) return;
     try {
-      const { kayitlar } = await api("takvim_liste", { bas: bugun(), bit: bugun() });
-      const acik = kayitlar.filter((x) => x.durum === "bekliyor");
-      if (acik.length && $("#bugun-ozet"))
-        $("#bugun-ozet").innerHTML = `<div class="bugun-kart" onclick="git('takvim')"><h3>Bugün</h3>${acik.map((x) =>
-          `<div class="satir"><b>${h(x.saat || "Son gün")}</b> · ${h(TUR_AD[x.tur])} · ${h([x.mahkeme, x.esas_no].filter(Boolean).join(" "))}${x.muvekkil ? " · " + h(x.muvekkil) : ""}${sorumluEtk(x) ? " " + sorumluEtk(x) : ""}</div>`).join("")}</div>`;
+      const y = await api("ben");
+      const o = S.sayilar || {};
+      if (y.sayilar.sohbet_son !== o.sohbet_son || y.sayilar.gorev !== o.gorev || y.sayilar.duyuru !== o.duyuru || y.sayilar.bugun !== o.bugun) anaEkran();
     } catch {}
-  }
+  }, 30000);
+}
+
+// ---------- Yeni sohbet mesajında ses ----------
+// Bildirimler açıksa sesi telefonun kendisi çalar; kapalıysa uygulama açıkken burada kısa bir uyarı sesi çalınır.
+let sesBaglam = null;
+const sesAc = () => { try { sesBaglam ??= new (window.AudioContext || window.webkitAudioContext)(); sesBaglam.resume(); } catch {} };
+document.addEventListener("pointerdown", sesAc, { passive: true });
+function uyariSesi() {
+  if (!sesBaglam) return;
+  const t0 = sesBaglam.currentTime;
+  [[880, 0], [1175, 0.18]].forEach(([hz, gecikme]) => {
+    const o = sesBaglam.createOscillator(), g = sesBaglam.createGain();
+    o.type = "sine"; o.frequency.value = hz;
+    g.gain.setValueAtTime(0.0001, t0 + gecikme);
+    g.gain.exponentialRampToValueAtTime(0.35, t0 + gecikme + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + gecikme + 0.16);
+    o.connect(g).connect(sesBaglam.destination);
+    o.start(t0 + gecikme); o.stop(t0 + gecikme + 0.18);
+  });
+  navigator.vibrate?.([200, 100, 200]);
+}
+function sohbetSesKontrol(sayilar) {
+  const once = S.sohbetSon;
+  S.sohbetSon = sayilar?.sohbet_son ?? 0;
+  const bildirimAcik = "Notification" in window && Notification.permission === "granted" && !DEMO;
+  if (once !== undefined && S.sohbetSon > once && sayilar.sohbet && !bildirimAcik) uyariSesi();
 }
 
 // ---------- Takvim ----------
