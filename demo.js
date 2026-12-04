@@ -83,10 +83,10 @@
     const bugun = g(0);
     switch (v.eylem) {
       case "ben": {
-        const acik = gorevler.filter((t) => t.atanan_id === ben.id && t.durum === "acik");
+        const acik = gorevler.filter((t) => t.durum === "acik");
         return { kisi: ben, vapid: "", kisiler: kisiler.filter((k) => k.aktif).map(({ id, ad, unvan, rol }) => ({ id, ad, unvan, rol })),
           sayilar: { gorev: acik.length, geciken: acik.filter((t) => t.son_tarih && t.son_tarih < bugun).length,
-            bugun: ben.rol === "muhasebe" ? 0 : takvim.filter((t) => t.tarih === bugun && t.durum === "bekliyor").length,
+            bugun: takvim.filter((t) => t.tarih === bugun && t.durum === "bekliyor").length,
             duyuru: duyurular.filter((d) => !gorulme.has(d.id + ":" + ben.id)).length, sohbet: (okuma.get(ben.id) ?? 0) < sohbet.at(-1).id ? 1 : 0 } };
       }
       case "cikis": case "abone_ol": case "deneme_bildirim": return { tamam: true, gonderilen: 0 };
