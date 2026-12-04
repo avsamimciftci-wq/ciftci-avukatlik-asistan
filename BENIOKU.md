@@ -18,7 +18,12 @@ Büro içi telefon uygulaması (10 kişi). Sporkent Asistan'ın altyapısıyla, 
 `web/` klasörünü bir yerel sunucuyla açın; `config.js` boşken uygulama deneme sürümüyle açılır (örnek veriler).
 Doğrudan bir görevle açmak için: `?demo&rol=kurucu` (avukat, stajyer, sekreter, muhasebe).
 
-## Canlıya alma (bir kez)
+## Canlı adresler
+- Uygulama: https://avsamimciftci-wq.github.io/ciftci-avukatlik-asistan/
+- Supabase: ciftci-avukatlik (zikrefifmuryndeooodd, Frankfurt)
+- Yayın: `git commit-tree HEAD:web -p origin/gh-pages` → `git push origin <sha>:refs/heads/gh-pages`; Supabase komutlarında `--remote` şart.
+
+## Canlıya alma (bir kez — yapıldı 2026-12-04)
 1. supabase.com'da yeni proje açın (bölge: Frankfurt). Proje adresini ve anon anahtarını `web/config.js`'e yazın.
 2. `npx supabase link --project-ref <PROJE>` → `npx supabase db push`.
 3. Sunucu sırları: `KURUCU_KODU` (ilk giriş için), `CRON_ANAHTARI`, `VAPID_PUBLIC`, `VAPID_PRIVATE`, `SITE_ADRESI`.
