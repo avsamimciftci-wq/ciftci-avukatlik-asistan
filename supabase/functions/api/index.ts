@@ -183,6 +183,87 @@ function takvimSatir(t: any) {
   return `${TUR_AD[t.tur]}${t.saat ? " " + t.saat : ""} · ${[t.mahkeme, t.esas_no].filter(Boolean).join(" ")}${t.muvekkil ? " · " + t.muvekkil : ""}`;
 }
 
+// ---------- İcra Profesörü aktarımı ----------
+// Program; bas–bit aralığındaki BÜTÜN kayıtları gönderir. Aralıkta olup listede olmayan aktarılmış kayıt,
+// İcra Profesörü'nde silinmiş sayılır ve (hâlâ bekliyorsa) iptal edilir. Büronun girdiği durum, sonuç ve
+// notlar korunur; yalnızca İcra Profesörü'nden gelen alanlar güncellenir.
+const KAYNAK = "icraprof";
+const SILINDI = "İcra Profesörü'nde silindi.";
+const adAnahtar = (x: unknown) => String(x ?? "").toLocaleLowerCase("tr-TR").replace(/\bav\.?\s*/g, "").replace(/[^a-zçğıöşü]/g, "");
+
+async function takvimAktar(g: any) {
+  const bas = gunMu(g.bas), bit = gunMu(g.bit);
+  if (!bas || !bit || bas > bit) throw new Hata("Geçersiz aralık.");
+  if (!Array.isArray(g.kayitlar) || g.kayitlar.length > 20000) throw new Hata("Geçersiz kayıt listesi.");
+
+  // Sorumlu avukat adı → kisiler.id
+  const { data: kisiler } = await db.from("kisiler").select("id, ad").eq("aktif", true);
+  const kisiMap = new Map<string, number>();
+  for (const k of kisiler ?? []) kisiMap.set(adAnahtar(k.ad), k.id);
+
+  // Gelenleri temizle (asgari alanlar; fazlası yok sayılır)
+  const gelen = new Map<string, any>();
+  let atlanan = 0;
+  for (const x of g.kayitlar) {
+    const kid = temiz(x?.kaynak_id, 40);
+    const tarih = gunMu(x?.tarih);
+    const tur = TUR_AD[String(x?.tur)] ? String(x.tur) : "diger";
+    if (!/^[a-z]:\d{1,12}$/.test(kid) || !tarih) { atlanan++; continue; }
+    const sorumluAd = adAnahtar(x?.sorumlu);
+    gelen.set(kid, {
+      tur, tarih, saat: x?.saat ? saatMi(String(x.saat).slice(0, 5)) : null,
+      mahkeme: temiz(x?.mahkeme, 160), esas_no: temiz(x?.esas_no, 60), muvekkil: temiz(x?.muvekkil, 160),
+      konu: temiz(x?.konu, 300), sorumlu_id: sorumluAd ? kisiMap.get(sorumluAd) ?? null : null,
+    });
+  }
+
+  // Mevcut aktarılmış kayıtlar: gelenlerin kimlikleriyle + aralıktakiler (silinenleri bulmak için)
+  const mevcut = new Map<string, any>();
+  const alan = "id, kaynak_id, tarih, durum, sonuc, sorumlu_id";
+  const ids = [...gelen.keys()];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await db.from("takvim").select(alan).eq("kaynak", KAYNAK).in("kaynak_id", ids.slice(i, i + 200));
+    if (error) throw error;
+    for (const r of data ?? []) mevcut.set(r.kaynak_id, r);
+  }
+  const aralikta: any[] = [];
+  for (let s = 0; ; s += 1000) {
+    const { data, error } = await db.from("takvim").select(alan).eq("kaynak", KAYNAK).gte("tarih", bas).lte("tarih", bit).order("id").range(s, s + 999);
+    if (error) throw error;
+    aralikta.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+
+  const simdi = new Date().toISOString();
+  let eklenen = 0, guncellenen = 0, iptal = 0;
+  const yeniler: any[] = [];
+  for (const [kid, v] of gelen) {
+    const e = mevcut.get(kid);
+    if (!e) { yeniler.push({ ...v, kaynak: KAYNAK, kaynak_id: kid, kaynak_guncel: simdi }); continue; }
+    const { sorumlu_id, ...ana } = v;
+    const d: any = { ...ana, kaynak_guncel: simdi };
+    if (!e.sorumlu_id && sorumlu_id) d.sorumlu_id = sorumlu_id;          // büronun verdiği sorumluyu değiştirme
+    if (e.durum === "iptal" && e.sonuc === SILINDI) { d.durum = "bekliyor"; d.sonuc = ""; } // geri geldi
+    const { error } = await db.from("takvim").update(d).eq("id", e.id);
+    if (error) throw error;
+    guncellenen++;
+  }
+  for (let i = 0; i < yeniler.length; i += 500) {
+    const { error } = await db.from("takvim").insert(yeniler.slice(i, i + 500));
+    if (error) throw error;
+    eklenen += Math.min(500, yeniler.length - i);
+  }
+  // Aralıkta olup artık gelmeyen, hâlâ bekleyen kayıtlar: İcra Profesörü'nde silinmiş
+  const silinen = aralikta.filter((r) => !gelen.has(r.kaynak_id) && r.durum === "bekliyor").map((r) => r.id);
+  for (let i = 0; i < silinen.length; i += 200) {
+    const parca = silinen.slice(i, i + 200);
+    const { data, error } = await db.from("takvim").update({ durum: "iptal", sonuc: SILINDI }).in("id", parca).eq("sonuc", "").select("id");
+    if (error) throw error;
+    iptal += (data ?? []).length;
+  }
+  return { eklenen, guncellenen, iptal, atlanan };
+}
+
 // ---------- Ana işlem ----------
 async function isle(g: any, ip: string): Promise<unknown> {
   const eylem = String(g.eylem ?? "");
@@ -193,6 +274,12 @@ async function isle(g: any, ip: string): Promise<unknown> {
     const cron = Deno.env.get("CRON_ANAHTARI");
     if (!cron || !esitMi(temiz(g.cron, 200), cron)) throw new Hata("Yetkisiz.", 401);
     return eylem === "sabah_ozet" ? sabahOzet() : aksamHatirlat();
+  }
+  if (eylem === "takvim_aktar") {
+    // İcra Profesörü sunucusundaki aktarım programı çağırır; ayrı sırla korunur
+    const sir = Deno.env.get("AKTARIM_ANAHTARI");
+    if (!sir || sir.length < 24 || !esitMi(temiz(g.aktarim, 200), sir)) throw new Hata("Yetkisiz.", 401);
+    return takvimAktar(g);
   }
 
   const ben = await oturum(g.cihaz, g.anahtar);

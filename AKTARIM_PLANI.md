@@ -29,6 +29,15 @@ Büro Asistanı'nın `takvim` tablosuna aktarmak. Hatırlatmaları uygulama zate
 5. Uygulamada İcra Profesörü'nden gelen kayıtlara küçük bir etiket ("İcra Prof.") göster; yayın için `web/sw.js` SURUM artır, `gh-pages`'e gönder.
 6. Gerçek veriyle dene, sonucu ekran görüntüsüyle Kurucu Avukata göster.
 
+## Durum (2026-12-04, sekreter makinesi ANAPC'de kuruldu)
+- Veritabanı: PostgreSQL 9.5 `dbicra`. Postgres şifresi Meşe'den alınamadığı için canlı DB değil, **günlük yedek** okunur
+  (`D:\MeseYedek\MeseIcra_Yedek_*.backup`, pg_restore akışı; diske veri yazılmaz). Duruşmalar `durusmalar` + `davalar`
+  (mahkemesi, dosyano) + `davalarmuvekkiller/muvekkiller` (ad soyad) + `davalarkullanicilar/kullanicilar` (sorumlu).
+- `aktarim/`: `icraprof_aktar.ps1` (aktarım, `-Kuru` ile göndermeden dener), `yedek_temizle.ps1` (yeni yedek sağlamsa
+  öncekileri siler), `2_kurulum.ps1` (yönetici olarak: ProgramData'ya kopyalar, ayar.json + görev "IcraProf Yedek ve Takvim",
+  02:00 ve 06:30).
+- Sunucu: `takvim_aktar` eylemi ve `kaynak/kaynak_id` göçü canlıda. `AKTARIM_ANAHTARI` sırrı kurulumdan sonra ayarlanır.
+
 ## Altyapı
 - Uygulama: https://avsamimciftci-wq.github.io/ciftci-avukatlik-asistan/
 - Supabase projesi: `ciftci-avukatlik` (Frankfurt). Supabase CLI komutlarında `--remote` gerekir; bu makinede `npx supabase login` ile bir kez giriş yapılmalı.

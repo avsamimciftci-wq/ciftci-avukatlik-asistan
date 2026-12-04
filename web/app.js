@@ -310,7 +310,7 @@ function takvimKart(x) {
     : x.durum === "ertelendi" ? `<span class="etiket e-soluk">Ertelendi</span>`
     : x.durum === "iptal" ? `<span class="etiket e-soluk">İptal</span>` : "";
   return `<button class="kart ${["ertelendi", "iptal"].includes(x.durum) ? "soluk" : ""}" data-id="${x.id}">
-    <div class="ust-satir">${x.saat ? `<span class="saat">${h(x.saat)}</span>` : ""}<span class="etiket t-${x.tur}">${TUR_AD[x.tur]}</span>${durum}${x.sorumlu_id ? `<span class="etiket kisi-etk">${h(kisiAd(x.sorumlu_id))}</span>` : ""}</div>
+    <div class="ust-satir">${x.saat ? `<span class="saat">${h(x.saat)}</span>` : ""}<span class="etiket t-${x.tur}">${TUR_AD[x.tur]}</span>${durum}${x.kaynak === "icraprof" ? `<span class="etiket e-icraprof">İcra Prof.</span>` : ""}${x.sorumlu_id ? `<span class="etiket kisi-etk">${h(kisiAd(x.sorumlu_id))}</span>` : ""}</div>
     <div class="baslik">${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · ") || x.konu)}</div>
     <div class="alt">${h([x.muvekkil, x.mahkeme || x.esas_no ? x.konu : ""].filter(Boolean).join(" · "))}</div>
   </button>`;
@@ -339,7 +339,7 @@ function takvimDetay(x) {
     <dl>${satir("Tarih", trTarih(x.tarih) + (tatilNotu(x.tarih) ? " (" + tatilNotu(x.tarih) + ")" : ""))}${satir("Saat", x.saat)}${satir("Mahkeme", x.mahkeme)}${satir("Esas no", x.esas_no)}
       ${satir("Müvekkil", x.muvekkil)}${satir("Konu", x.konu)}${satir("Sorumlu", x.sorumlu_id ? kisiAd(x.sorumlu_id) : "")}${satir("Not", x.notlar)}
       ${satir("Durum", { bekliyor: "Bekliyor", tamamlandi: "Tamamlandı", ertelendi: "Ertelendi", iptal: "İptal" }[x.durum])}${satir("Sonuç", x.sonuc)}
-      ${sonraki ? satir("Yeni tarih", trTarih(sonraki.tarih) + " " + (sonraki.saat || "")) : ""}${satir("Giren", x.ekleyen_id ? kisiAd(x.ekleyen_id) : "")}</dl>
+      ${sonraki ? satir("Yeni tarih", trTarih(sonraki.tarih) + " " + (sonraki.saat || "")) : ""}${satir("Giren", x.ekleyen_id ? kisiAd(x.ekleyen_id) : "")}${satir("Kaynak", x.kaynak === "icraprof" ? "İcra Profesörü (tarih, saat ve dosya bilgisi oradan güncellenir)" : "")}</dl>
     <div class="dugmeler">
       <button class="dugme yesil" id="sonuc">${x.durum === "bekliyor" ? "Sonuç gir" : "Sonucu değiştir"}</button>
       <button class="dugme ikincil" id="duzenle">Düzenle</button>
