@@ -102,7 +102,10 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px 96px; }
   background: var(--kart); border: 1px solid var(--cizgi); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
   box-shadow: var(--golge); cursor: pointer; display: block; width: 100%; text-align: left;
 }
-.kart.soluk { opacity: .62; }
+.kart.soluk { opacity: .5; }
+.kart.bugun-vurgu { background: var(--kirmizi-zemin); border: 2px solid var(--kirmizi); box-shadow: 0 2px 10px rgba(180, 35, 24, .18); }
+.kart.bugun-vurgu .saat, .kart.bugun-vurgu .baslik { color: var(--kirmizi); }
+.e-bugun { background: var(--kirmizi); color: #fff; letter-spacing: .5px; }
 .kart .ust-satir { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
 .kart .saat { font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
 .kart .baslik { font-weight: 600; }

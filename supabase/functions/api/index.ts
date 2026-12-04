@@ -27,7 +27,8 @@ class Hata extends Error {
 // ---------- Roller ve yetkiler ----------
 type Rol = "kurucu" | "avukat" | "stajyer" | "sekreter" | "muhasebe";
 const ROLLER: Rol[] = ["kurucu", "avukat", "stajyer", "sekreter", "muhasebe"];
-const TAKVIM: Rol[] = ["kurucu", "avukat", "stajyer", "sekreter"];          // duruşma takvimini görür ve girer
+// Kurucu Avukatın isteği (2026-12-04): duruşma, keşif, süre ve işlerde kişi ayrımı yok; büroda herkes hepsini görür ve hepsinin bildirimini alır.
+const TAKVIM: Rol[] = ["kurucu", "avukat", "stajyer", "sekreter", "muhasebe"]; // duruşma takvimini görür ve girer
 const GOREV_VEREN: Rol[] = ["kurucu", "avukat", "sekreter"];                // başkasına iş verebilir
 const DUYURU_YAZAN: Rol[] = ["kurucu", "avukat", "sekreter"];
 const MASRAF_HEPSI: Rol[] = ["kurucu", "avukat", "muhasebe"];               // bütün masraf/avans kayıtlarını görür
@@ -334,14 +335,12 @@ async function isle(g: any, ip: string): Promise<unknown> {
         const { data: eski } = await db.from("takvim").select("sorumlu_id").eq("id", id).maybeSingle();
         if (!eski) throw new Hata("Kayıt bulunamadı.", 404);
         await db.from("takvim").update(v).eq("id", id);
-        if (v.sorumlu_id && v.sorumlu_id !== eski.sorumlu_id && v.sorumlu_id !== ben.id)
-          await bildir([v.sorumlu_id], `📅 Size verildi: ${trTarih(v.tarih)}`, takvimSatir(v), { sayfa: "takvim" });
         return { id };
       }
       const { data, error } = await db.from("takvim").insert({ ...v, ekleyen_id: ben.id }).select("id").single();
       if (error) throw error;
-      if (v.sorumlu_id && v.sorumlu_id !== ben.id)
-        await bildir([v.sorumlu_id], `📅 Yeni ${TUR_AD[v.tur].toLowerCase()}: ${trTarih(v.tarih)}`, takvimSatir(v), { sayfa: "takvim" });
+      // Yeni kayıt bütün büroya bildirilir (girenin kendisi hariç)
+      await bildir("hepsi", `📅 Yeni ${TUR_AD[v.tur].toLowerCase()}: ${trTarih(v.tarih)}`, takvimSatir(v), { sayfa: "takvim", haric: ben.id });
       return { id: data.id };
     }
     case "takvim_sonuc": {
@@ -380,11 +379,10 @@ async function isle(g: any, ip: string): Promise<unknown> {
 
     // ----- Görevler -----
     case "gorev_liste": {
-      const kapsam = String(g.kapsam ?? "bana");
+      const kapsam = String(g.kapsam ?? "hepsi");
       let q = db.from("gorevler").select("*");
       if (kapsam === "verdigim") q = q.eq("veren_id", ben.id);
-      else if (kapsam === "hepsi") yetki(ben, ["kurucu"]);
-      else q = q.eq("atanan_id", ben.id);
+      else if (kapsam === "bana") q = q.eq("atanan_id", ben.id); // "hepsi": bütün büronun işleri, herkese açık
       if (g.yapilanlar) q = q.eq("durum", "yapildi").order("yapildi_at", { ascending: false }).limit(50);
       else q = q.eq("durum", "acik").order("son_tarih", { nullsFirst: false }).order("id");
       const { data } = await q;
@@ -399,9 +397,9 @@ async function isle(g: any, ip: string): Promise<unknown> {
         son_tarih: gunMu(g.son_tarih), oncelik: g.oncelik === "acil" ? "acil" : "normal" };
       const { data, error } = await db.from("gorevler").insert(v).select("id").single();
       if (error) throw error;
-      if (atanan !== ben.id)
-        await bildir([atanan], `${v.oncelik === "acil" ? "🔴 ACİL iş" : "📌 Yeni iş"} · ${ben.ad}`,
-          baslik + (v.son_tarih ? ` (son gün ${trTarih(v.son_tarih)})` : ""), { sayfa: "gorevler" });
+      const kime = (await kisiAdlari()).find((k: any) => k.id === atanan)?.ad ?? "";
+      await bildir("hepsi", `${v.oncelik === "acil" ? "🔴 ACİL iş" : "📌 Yeni iş"} · ${ben.ad}${atanan !== ben.id && kime ? " → " + kime : ""}`,
+        baslik + (v.son_tarih ? ` (son gün ${trTarih(v.son_tarih)})` : ""), { sayfa: "gorevler", haric: ben.id });
       return { id: data.id };
     }
     case "gorev_yapildi": {
@@ -412,8 +410,8 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const geri = !!g.geri;
       await db.from("gorevler").update(geri ? { durum: "acik", yapildi_at: null } :
         { durum: "yapildi", yapildi_not: temiz(g.not, 1000), yapildi_at: new Date().toISOString() }).eq("id", id);
-      if (!geri && t.veren_id && t.veren_id !== ben.id)
-        await bildir([t.veren_id], `✅ Yapıldı · ${ben.ad}`, t.baslik + (temiz(g.not, 200) ? ` — ${temiz(g.not, 200)}` : ""), { sayfa: "gorevler-verdigim" });
+      if (!geri)
+        await bildir("hepsi", `✅ Yapıldı · ${ben.ad}`, t.baslik + (temiz(g.not, 200) ? ` — ${temiz(g.not, 200)}` : ""), { sayfa: "gorevler", haric: ben.id });
       return { tamam: true };
     }
     case "gorev_sil": {
@@ -590,7 +588,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
 async function sayilar(ben: Kisi) {
   const bugun = trGun();
   const [g, d, s, o] = await Promise.all([
-    db.from("gorevler").select("id, son_tarih").eq("atanan_id", ben.id).eq("durum", "acik"),
+    db.from("gorevler").select("id, son_tarih").eq("durum", "acik"), // bütün büronun açık işleri
     TAKVIM.includes(ben.rol) ? db.from("takvim").select("id").eq("tarih", bugun).eq("durum", "bekliyor") : Promise.resolve({ data: [] }),
     db.from("sohbet").select("id").order("id", { ascending: false }).limit(1),
     db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle(),
@@ -611,10 +609,10 @@ async function sayilar(ben: Kisi) {
 }
 
 // ---------- Zamanlanmış bildirimler ----------
-// Kayıt bu kişiyi ilgilendiriyor mu: Kurucu hepsini; diğerleri kendine verileni; İcra Profesörü'nden
-// sorumlusuz gelen kayıtları ise takvimi gören herkes alır.
-const bana = (x: any, k: any) =>
-  k.rol === "kurucu" || x.sorumlu_id === k.id || (!x.sorumlu_id && x.kaynak === KAYNAK && TAKVIM.includes(k.rol));
+// Kişi ayrımı yok: her kayıt herkesi ilgilendirir (Kurucu Avukatın isteği, 2026-12-04)
+const bana = (_x: any, k: any) => TAKVIM.includes(k.rol);
+// Bildirim gövdesi uzarsa ilk satırlar + "… N kayıt daha"
+const satirlar = (l: string[], n = 8) => l.length > n ? [...l.slice(0, n), `… ${l.length - n} kayıt daha`].join("\n") : l.join("\n");
 // Sabah 07:30: herkese bugünkü duruşmaları, 3 gün içindeki kesin süreleri ve geciken işleri
 async function sabahOzet() {
   const bugun = trGun(), uc = trGun(3);
@@ -630,9 +628,8 @@ async function sabahOzet() {
       for (const x of benimkiler.filter((x: any) => x.tarih === bugun)) satir.push("Bugün " + takvimSatir(x));
       for (const x of benimkiler.filter((x: any) => x.tur === "kesin_sure" && x.tarih > bugun)) satir.push(`⚠️ Kesin süre ${trTarih(x.tarih)}: ${x.konu || x.esas_no}`);
     }
-    const gecikenler = (gec ?? []).filter((x: any) => x.atanan_id === k.id);
-    if (gecikenler.length) satir.push(`${gecikenler.length} işinizin son günü geldi/geçti`);
-    if (satir.length) gonderilen += await bildir([k.id], "☀️ Günaydın · Bugünün özeti", satir.slice(0, 6).join("\n"), { sayfa: "ana" });
+    if ((gec ?? []).length) satir.push(`📌 Büroda ${(gec ?? []).length} işin son günü geldi/geçti`);
+    if (satir.length) gonderilen += await bildir([k.id], "☀️ Günaydın · Bugünün özeti", satirlar(satir), { sayfa: "ana" });
   }
   return { gonderilen };
 }
@@ -645,7 +642,7 @@ async function aksamHatirlat() {
   let gonderilen = 0;
   for (const k of kisiler as any[]) {
     const liste = t.filter((x: any) => bana(x, k));
-    if (liste.length) gonderilen += await bildir([k.id], `📅 Yarın ${liste.length} kayıt var`, liste.map(takvimSatir).slice(0, 6).join("\n"), { sayfa: "takvim" });
+    if (liste.length) gonderilen += await bildir([k.id], `📅 Yarın ${liste.length} kayıt var`, satirlar(liste.map(takvimSatir)), { sayfa: "takvim" });
   }
   return { gonderilen };
 }

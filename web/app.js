@@ -20,7 +20,8 @@ const BURO_BILGI = {
 
 const ROL_AD = { kurucu: "Kurucu Avukat", avukat: "Avukat", stajyer: "Stajyer Avukat", sekreter: "Sekreter", muhasebe: "Muhasebe" };
 const TUR_AD = { durusma: "Duruşma", kesif: "Keşif", kesin_sure: "Kesin süre", toplanti: "Toplantı", diger: "Diğer" };
-const TAKVIM_ROL = ["kurucu", "avukat", "stajyer", "sekreter"];
+// Kişi ayrımı yok: takvimi ve işleri büroda herkes görür (Kurucu Avukatın isteği, 2026-12-04)
+const TAKVIM_ROL = ["kurucu", "avukat", "stajyer", "sekreter", "muhasebe"];
 const GOREV_VEREN = ["kurucu", "avukat", "sekreter"];
 const DUYURU_YAZAN = ["kurucu", "avukat", "sekreter"];
 const MASRAF_HEPSI = ["kurucu", "avukat", "muhasebe"];
@@ -257,7 +258,7 @@ async function anaEkran() {
     <div id="bugun-ozet"></div>
     <div class="kutular">
       ${benMi(...TAKVIM_ROL) ? kutu("takvim", "⚖️", "Duruşma Takvimi", s.bugun ? `Bugün ${s.bugun} kayıt` : "Duruşma, keşif, kesin süre", s.bugun, true) : ""}
-      ${kutu("gorevler", "📌", "Görevlerim", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `${s.gorev} açık iş` : "Açık işiniz yok", s.gorev)}
+      ${kutu("gorevler", "📌", "Görevler", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `Büroda ${s.gorev} açık iş` : "Açık iş yok", s.gorev)}
       ${kutu("duyurular", "📢", "Duyurular", "Büro duyuruları", s.duyuru)}
       ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0)}
       ${kutu("masraf", "🧾", "Masraf & Avans", benMi(...MASRAF_HEPSI) ? "Müvekkil bakiyeleri" : "Yaptığınız masraflar")}
@@ -280,7 +281,8 @@ async function anaEkran() {
 let takvimSekme = "yaklasan", takvimKayitlar = [];
 async function takvimEkrani() {
   if (!benMi(...TAKVIM_ROL)) return git("");
-  const sekmeler = [["yaklasan", "Yaklaşan"], ["benim", "Benim"], ["gecmis", "Geçmiş"], ["ara", "🔍 Ara"]];
+  const sekmeler = [["yaklasan", "Yaklaşan"], ["gecmis", "Geçmiş"], ["ara", "🔍 Ara"]];
+  if (!sekmeler.some(([k]) => k === takvimSekme)) takvimSekme = "yaklasan";
   sayfa("Duruşma Takvimi", `
     <div class="sekmeler">${sekmeler.map(([k, a]) => `<button class="sekme ${k === takvimSekme ? "secili" : ""}" data-s="${k}">${a}</button>`).join("")}</div>
     ${takvimSekme === "ara" ? `<input class="ara" id="ara" type="search" placeholder="Müvekkil, esas no ya da mahkeme ara" autofocus>` : ""}
@@ -315,8 +317,10 @@ function takvimKart(x) {
     : x.durum === "tamamlandi" ? `<span class="etiket e-tamam">Tamamlandı</span>`
     : x.durum === "ertelendi" ? `<span class="etiket e-soluk">Ertelendi</span>`
     : x.durum === "iptal" ? `<span class="etiket e-soluk">İptal</span>` : "";
-  return `<button class="kart ${["ertelendi", "iptal"].includes(x.durum) ? "soluk" : ""}" data-id="${x.id}">
-    <div class="ust-satir">${x.saat ? `<span class="saat">${h(x.saat)}</span>` : ""}<span class="etiket t-${x.tur}">${TUR_AD[x.tur]}</span>${durum}${x.kaynak === "icraprof" ? `<span class="etiket e-icraprof">İcra Prof.</span>` : ""}${sorumluEtk(x)}</div>
+  // Bugünün kaydı dikkat çeker; geçmiş ve ileri tarihliler, ertelenen ve iptal olanlar soluk görünür
+  const bugunMu = x.tarih === bugun() && !["ertelendi", "iptal"].includes(x.durum);
+  return `<button class="kart ${bugunMu ? "bugun-vurgu" : "soluk"}" data-id="${x.id}">
+    <div class="ust-satir">${bugunMu ? `<span class="etiket e-bugun">BUGÜN</span>` : ""}${x.saat ? `<span class="saat">${h(x.saat)}</span>` : ""}<span class="etiket t-${x.tur}">${TUR_AD[x.tur]}</span>${durum}${x.kaynak === "icraprof" ? `<span class="etiket e-icraprof">İcra Prof.</span>` : ""}${sorumluEtk(x)}</div>
     <div class="baslik">${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · ") || x.konu)}</div>
     <div class="alt">${h([x.muvekkil, x.mahkeme || x.esas_no ? x.konu : ""].filter(Boolean).join(" · "))}</div>
   </button>`;
@@ -415,19 +419,19 @@ window.takvimForm = takvimForm;
 
 // ---------- Görevler ----------
 async function gorevlerEkrani(alt) {
-  const sekme = alt || "bana";
-  const sekmeler = [["bana", "Bana verilen"], ["verdigim", "Verdiğim"], ...(benMi("kurucu") ? [["hepsi", "Tüm büro"]] : []), ["yapilan", "Yapılanlar"]];
+  const sekme = alt || "hepsi";
+  const sekmeler = [["hepsi", "Tüm büro"], ["bana", "Bana verilen"], ["verdigim", "Verdiğim"], ["yapilan", "Yapılanlar"]];
   sayfa("Görevler", `
-    <div class="sekmeler">${sekmeler.map(([k, a]) => `<button class="sekme ${k === sekme ? "secili" : ""}" onclick="git('gorevler${k === "bana" ? "" : "-" + k}')">${a}</button>`).join("")}</div>
+    <div class="sekmeler">${sekmeler.map(([k, a]) => `<button class="sekme ${k === sekme ? "secili" : ""}" onclick="git('gorevler${k === "hepsi" ? "" : "-" + k}')">${a}</button>`).join("")}</div>
     <div id="liste">${bos("⏳", "Yükleniyor…")}</div>
     <button class="dugme yuzen" onclick="gorevForm()">${benMi(...GOREV_VEREN) ? "+ İş ver" : "+ Not al"}</button>`);
   try {
-    const { gorevler } = await api("gorev_liste", sekme === "yapilan" ? { kapsam: "bana", yapilanlar: true } : { kapsam: sekme });
-    if (!gorevler.length) { $("#liste").innerHTML = bos(sekme === "yapilan" ? "🗂️" : "🎉", sekme === "bana" ? "Açık işiniz yok." : "Kayıt yok."); return; }
+    const { gorevler } = await api("gorev_liste", sekme === "yapilan" ? { kapsam: "hepsi", yapilanlar: true } : { kapsam: sekme });
+    if (!gorevler.length) { $("#liste").innerHTML = bos(sekme === "yapilan" ? "🗂️" : "🎉", sekme === "bana" ? "Açık işiniz yok." : sekme === "hepsi" ? "Büroda açık iş yok." : "Kayıt yok."); return; }
     const b = bugun();
     $("#liste").innerHTML = gorevler.map((t) => {
       const gecti = t.durum === "acik" && t.son_tarih && t.son_tarih < b;
-      const kim = sekme === "bana" || sekme === "yapilan" ? (t.veren_id && t.veren_id !== S.kisi.id ? "Veren: " + kisiAd(t.veren_id) : "Kendi notunuz")
+      const kim = sekme === "bana" ? (t.veren_id && t.veren_id !== S.kisi.id ? "Veren: " + kisiAd(t.veren_id) : "Kendi notunuz")
         : sekme === "verdigim" ? "Kime: " + kisiAd(t.atanan_id) : `${kisiAd(t.veren_id)} → ${kisiAd(t.atanan_id)}`;
       const sure = t.son_tarih ? ` · Son gün: ${gunAdi(t.son_tarih)}` : "";
       return `<div class="kart gorev" data-id="${t.id}">
