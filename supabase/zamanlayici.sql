@@ -12,8 +12,8 @@ select cron.schedule('sabah-ozet', '30 4 * * *', $$
     body := '{"eylem": "sabah_ozet", "cron": "<CRON_ANAHTARI>"}'::jsonb)
 $$);
 
--- Her gün 18:00 (TR): yarınki duruşma, keşif ve kesin süreler
-select cron.schedule('aksam-hatirlat', '0 15 * * *', $$
+-- Her gün 16:30 (TR): yarınki duruşma, keşif ve kesin süreler
+select cron.schedule('aksam-hatirlat', '30 13 * * *', $$
   select net.http_post(
     url := 'https://<PROJE>.supabase.co/functions/v1/api',
     headers := '{"Content-Type": "application/json"}'::jsonb,

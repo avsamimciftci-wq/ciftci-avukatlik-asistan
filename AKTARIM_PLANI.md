@@ -4,7 +4,7 @@ Bu not, işi **sekreterin bilgisayarında** (İcra Profesörü sunucusunun çal�
 
 ## Amaç
 İcra Profesörü'ne (Meşe Bilgisayar) girilen **duruşma, keşif, kesin süreli iş** ve benzeri tarihli kayıtları her gün kendiliğinden
-Büro Asistanı'nın `takvim` tablosuna aktarmak. Hatırlatmaları uygulama zaten yapıyor (07:30 özet, 18:00 yarının listesi, kesin süre 3 gün önce).
+Büro Asistanı'nın `takvim` tablosuna aktarmak. Hatırlatmaları uygulama zaten yapıyor (07:30 özet, 16:30 yarının listesi, kesin süre 3 gün önce).
 
 ## Bilinenler (2026-12-04)
 - İcra Profesörü istemci–sunucu çalışıyor: istemciler bu makinedeki **"IcraSunucu"** hizmetine `net.tcp` (WCF, port 4071) ile bağlanıyor.

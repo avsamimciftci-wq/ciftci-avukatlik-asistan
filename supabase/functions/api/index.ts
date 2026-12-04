@@ -634,7 +634,7 @@ async function sabahOzet() {
   }
   return { gonderilen };
 }
-// Akşam 18:00: yarınki duruşma ve keşifler sorumlusuna ve Kurucu Avukata
+// Akşam 16:30: yarınki duruşma, keşif ve kesin süreler herkese
 async function aksamHatirlat() {
   const yarin = trGun(1);
   const { data: t } = await db.from("takvim").select("*").eq("tarih", yarin).eq("durum", "bekliyor").in("tur", ["durusma", "kesif", "kesin_sure", "toplanti"]).order("saat");
