@@ -1,17 +1,17 @@
-"use strict";
+﻿"use strict";
 // Deneme sürümü: sunucu yerine tarayıcı içinde çalışan sahte API (örnek veriler, kaydedilmez).
 (() => {
   const g = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const zaman = (gun, saat) => new Date(`${g(gun)}T${saat}:00`).toISOString();
   const kisiler = [
     { id: 1, ad: "Av. Samim ÇİFTÇİ", unvan: "Kurucu Avukat", rol: "kurucu", kod: "ca-kur1-demo-0001", telefon: "", aktif: true },
-    { id: 2, ad: "Av. Elif KAYA", unvan: "Kıdemli Avukat", rol: "avukat", kod: "ca-avk2-demo-0002", telefon: "", aktif: true },
-    { id: 3, ad: "Av. Mert DEMİR", unvan: "Avukat", rol: "avukat", kod: "ca-avk3-demo-0003", telefon: "", aktif: true },
+    { id: 2, ad: "Av. Sevda ÇİFTÇİ", unvan: "Kurucu Ortak Avukat", rol: "avukat", kod: "ca-avk2-demo-0002", telefon: "", aktif: true },
+    { id: 3, ad: "Av. Mehmet Tahir ÇİFTÇİ", unvan: "Avukat", rol: "avukat", kod: "ca-avk3-demo-0003", telefon: "", aktif: true },
     { id: 4, ad: "Av. Zeynep ARSLAN", unvan: "Avukat", rol: "avukat", kod: "ca-avk4-demo-0004", telefon: "", aktif: true },
     { id: 5, ad: "Av. Burak ŞAHİN", unvan: "Avukat", rol: "avukat", kod: "ca-avk5-demo-0005", telefon: "", aktif: true },
     { id: 6, ad: "Stj. Av. Deniz YILDIZ", unvan: "Stajyer Avukat", rol: "stajyer", kod: "ca-stj6-demo-0006", telefon: "", aktif: true },
     { id: 7, ad: "Stj. Av. Can ÖZTÜRK", unvan: "Stajyer Avukat", rol: "stajyer", kod: "ca-stj7-demo-0007", telefon: "", aktif: true },
-    { id: 8, ad: "Ayşe KORKMAZ", unvan: "Büro Sekreteri", rol: "sekreter", kod: "ca-sek8-demo-0008", telefon: "", aktif: true },
+    { id: 8, ad: "Sezai AKKAYA", unvan: "Kâtip", rol: "sekreter", kod: "ca-sek8-demo-0008", telefon: "", aktif: true },
     { id: 9, ad: "Fatma ÇELİK", unvan: "Sekreter", rol: "sekreter", kod: "ca-sek9-demo-0009", telefon: "", aktif: true },
     { id: 10, ad: "Hasan AYDIN", unvan: "Mali Müşavir", rol: "muhasebe", kod: "ca-muh0-demo-0010", telefon: "", aktif: true },
   ];
@@ -38,7 +38,7 @@
     { id: 2, baslik: "Gölbaşı keşfi için keşif avansını yatır", aciklama: "Keşif ücreti + bilirkişi avansı.", veren_id: 1, atanan_id: 6, son_tarih: g(0), oncelik: "acil", durum: "acik", yapildi_not: "", yapildi_at: null, created_at: zaman(-1, "16:40") },
     { id: 3, baslik: "Kara Lojistik vekaletnamesinin aslını müvekkilden al", aciklama: "", veren_id: 3, atanan_id: 8, son_tarih: g(-1), oncelik: "normal", durum: "acik", yapildi_not: "", yapildi_at: null, created_at: zaman(-4, "11:00") },
     { id: 4, baslik: "Adliyeden 2025/812 E. tensip zaptı fotokopisi", aciklama: "", veren_id: 3, atanan_id: 7, son_tarih: g(1), oncelik: "normal", durum: "acik", yapildi_not: "", yapildi_at: null, created_at: zaman(-1, "09:20") },
-    { id: 5, baslik: "Ege Gıda istinaf cevabını UYAP'tan gönder", aciklama: "Taslak Elif Hanımda.", veren_id: 1, atanan_id: 5, son_tarih: g(0), oncelik: "acil", durum: "acik", yapildi_not: "", yapildi_at: null, created_at: zaman(-3, "14:05") },
+    { id: 5, baslik: "Ege Gıda istinaf cevabını UYAP'tan gönder", aciklama: "Taslak Sevda Hanımda.", veren_id: 1, atanan_id: 5, son_tarih: g(0), oncelik: "acil", durum: "acik", yapildi_not: "", yapildi_at: null, created_at: zaman(-3, "14:05") },
     { id: 6, baslik: "Aralık ayı vekalet ücreti faturalarını kes", aciklama: "", veren_id: 1, atanan_id: 10, son_tarih: g(4), oncelik: "normal", durum: "acik", yapildi_not: "", yapildi_at: null, created_at: zaman(-1, "12:00") },
     { id: 7, baslik: "Selin AKAR dosyası tanık listesini ver", aciklama: "", veren_id: 1, atanan_id: 4, son_tarih: g(-2), oncelik: "normal", durum: "yapildi", yapildi_not: "UYAP'tan sunuldu.", yapildi_at: zaman(-2, "15:30"), created_at: zaman(-5, "10:00") },
     { id: 8, baslik: "Yılmaz İnşaat toplantısı için sözleşme taslağını yazdır", aciklama: "", veren_id: 1, atanan_id: 9, son_tarih: g(2), oncelik: "normal", durum: "acik", yapildi_not: "", yapildi_at: null, created_at: zaman(0, "08:50") },
@@ -49,7 +49,7 @@
   ];
   const gorulme = new Set(["2:1", "2:2", "2:3", "2:8"]);
   const sohbet = [
-    { id: 1, kisi_id: 1, metin: "Günaydın, bugün iki duruşmamız var; Elif Hanım 9:30, ben 11:15'te Aile Mahkemesindeyim.", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "08:05") },
+    { id: 1, kisi_id: 1, metin: "Günaydın, bugün iki duruşmamız var; Sevda Hanım 9:30, ben 11:15'te Aile Mahkemesindeyim.", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "08:05") },
     { id: 2, kisi_id: 6, metin: "Gölbaşı keşif avansını öğleden önce yatırıyorum, makbuzu masraf olarak gireceğim.", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "08:12") },
     { id: 3, kisi_id: 2, metin: "Teşekkürler. Bilirkişi raporu itirazı taslağı hazır, öğlen kontrol ederim.", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "08:20") },
     { id: 4, kisi_id: 8, metin: "Yılmaz İnşaat'tan Kerem Bey aradı, toplantıyı perşembe 16:00 olarak teyit etti.", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "09:02") },

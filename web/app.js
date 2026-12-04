@@ -5,7 +5,18 @@ const AYAR = window.AYAR || {};
 const ARAMA = new URLSearchParams(location.search);
 // Supabase adresi girilmemişse ya da ?demo varsa deneme sürümü çalışır (veriler yalnızca bu tarayıcıda)
 const DEMO = ARAMA.has("demo") || !AYAR.supabaseUrl;
-const BURO = "Çiftçi Avukatlık";
+const BURO = "Çiftçi Avukatlık Bürosu";
+// Büro bilgileri: www.samimciftci.av.tr (İletişim, Faaliyet Alanları sayfaları, Aralık 2026)
+const BURO_BILGI = {
+  adres: "Atatürk Bulvarı, Sefaretler Apartmanı No: 199/1 (Bayındır Hastanesi Yanı) Kavaklıdere / ANKARA",
+  harita: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Çiftçi Avukatlık Bürosu, Atatürk Bulvarı 199, Kavaklıdere, Ankara"),
+  telefonlar: ["0312 466 93 96", "0312 229 82 37", "0312 229 82 39"],
+  faks: "0312 466 65 83",
+  epostalar: ["avsamimciftci@gmail.com", "sevdaalacam@hotmail.com"],
+  site: "https://www.samimciftci.av.tr",
+  baro: "Ankara Barosu",
+  alanlar: ["Gayrimenkul Hukuku", "Ticaret Hukuku", "İcra ve İflas Hukuku", "İş Hukuku"],
+};
 
 const ROL_AD = { kurucu: "Kurucu Avukat", avukat: "Avukat", stajyer: "Stajyer Avukat", sekreter: "Sekreter", muhasebe: "Muhasebe" };
 const TUR_AD = { durusma: "Duruşma", kesif: "Keşif", kesin_sure: "Kesin süre", toplanti: "Toplantı", diger: "Diğer" };
@@ -180,7 +191,7 @@ function yonlendir() {
   $$(".perde").forEach((p) => p.remove());
   if (!S.kisi) return;
   const [ekran, alt] = location.hash.slice(1).split("-");
-  const EKRANLAR = { takvim: takvimEkrani, gorevler: gorevlerEkrani, duyurular: duyurularEkrani, sohbet: sohbetEkrani, masraf: masrafEkrani, ekip: ekipEkrani, ayarlar: ayarlarEkrani };
+  const EKRANLAR = { takvim: takvimEkrani, gorevler: gorevlerEkrani, duyurular: duyurularEkrani, sohbet: sohbetEkrani, masraf: masrafEkrani, ekip: ekipEkrani, ayarlar: ayarlarEkrani, buro: buroEkrani };
   (EKRANLAR[ekran] ?? anaEkran)(alt);
 }
 window.addEventListener("hashchange", yonlendir);
@@ -189,9 +200,8 @@ window.addEventListener("hashchange", yonlendir);
 function girisEkrani(mesaj) {
   $("#uygulama").innerHTML = `
     <div class="giris">
-      <img class="logo" src="icons/ikon-192.png" alt="">
-      <h1>${BURO}</h1>
-      <div class="alt-baslik">HUKUK BÜROSU ASİSTANI</div>
+      <img class="logo" src="logo-koyu-zemin.png" alt="${BURO}">
+      <div class="alt-baslik">BÜRO ASİSTANI</div>
       <form class="kutu-giris" id="giris-form">
         <p>Kurucu Avukatın size verdiği kişisel giriş kodunu yazın. Bu telefonda bir kez girmeniz yeterlidir.</p>
         <label class="alan"><span>Giriş kodu</span>
@@ -237,7 +247,7 @@ async function anaEkran() {
   const selam = saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar";
   const kutu = (hedef, ik, ad, alt, rozet = 0, altinMi = false) =>
     `<button class="kutu" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${ik}</span><b>${ad}</b><small>${alt}</small></button>`;
-  sayfa(`<span class="marka">${BURO}<small>HUKUK BÜROSU ASİSTANI</small></span>`, `
+  sayfa(`<img class="ust-logo" src="logo-koyu-zemin.png" alt="${BURO}">`, `
     <div class="selam"><b>${selam}, ${h(k.ad.split(" ")[0] === "Av." ? k.ad.split(" ").slice(0, 2).join(" ") : k.ad.split(" ")[0])}</b><span>${h(k.unvan || ROL_AD[k.rol])} · ${gunAdi(bugun()) === "Bugün" ? GUNLER[new Date().getDay()] + ", " + new Date().getDate() + " " + AYLAR[new Date().getMonth()] : ""}</span></div>
     <div id="bugun-ozet"></div>
     <div class="kutular">
@@ -247,6 +257,7 @@ async function anaEkran() {
       ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0)}
       ${kutu("masraf", "🧾", "Masraf & Avans", benMi(...MASRAF_HEPSI) ? "Müvekkil bakiyeleri" : "Yaptığınız masraflar")}
       ${benMi("kurucu") ? kutu("ekip", "👥", "Ekip ve Kodlar", "Kişiler, giriş kodları") : ""}
+      ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, telefon, faks, e-posta")}
       ${kutu("ayarlar", "⚙️", "Ayarlar", "Bildirimler, çıkış")}
     </div>`, { geri: false });
   if (benMi(...TAKVIM_ROL)) {
@@ -814,6 +825,30 @@ function kisiForm(k = {}) {
   };
 }
 window.kisiForm = kisiForm;
+
+// ---------- Büro bilgileri (müvekkile, adliyeye, tebligata verilecek bilgiler) ----------
+function buroEkrani() {
+  const b = BURO_BILGI;
+  const kopyala = (metin) => `<button class="dugme ikincil" data-kopya="${h(metin)}">Kopyala</button>`;
+  sayfa("Büro Bilgileri", `
+    <div class="kart" style="cursor:default;text-align:center;padding:20px 14px"><img src="logo.png" alt="${BURO}" style="width:220px;max-width:80%"><div class="alt" style="margin-top:6px">${h(b.baro)}na kayıtlı</div></div>
+    <div class="gun-baslik">Adres</div>
+    <div class="kart" style="cursor:default">${h(b.adres)}
+      <div class="dugmeler"><a class="dugme" href="${b.harita}" target="_blank" rel="noopener">📍 Haritada aç</a>${kopyala(b.adres)}</div></div>
+    <div class="gun-baslik">Telefon ve faks</div>
+    <div class="kart" style="cursor:default">
+      ${b.telefonlar.map((t) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0"><span>📞 ${h(t)}</span><a class="dugme ikincil" style="padding:7px 14px" href="tel:${t.replace(/\s/g, "")}">Ara</a></div>`).join("")}
+      <div style="padding:6px 0">📠 Faks: ${h(b.faks)}</div></div>
+    <div class="gun-baslik">E-posta</div>
+    <div class="kart" style="cursor:default">${b.epostalar.map((e) => `<div style="padding:4px 0">✉️ <a href="mailto:${h(e)}">${h(e)}</a></div>`).join("")}</div>
+    <div class="gun-baslik">Faaliyet alanları</div>
+    <div class="kart" style="cursor:default"><div class="secenekler">${b.alanlar.map((a) => `<span class="etiket kisi-etk" style="font-size:14px;padding:5px 12px">${h(a)}</span>`).join("")}</div></div>
+    <div class="dugmeler"><button class="dugme ikincil tam" data-kopya="${h(`${BURO}\n${b.adres}\nTel: ${b.telefonlar.join(" / ")}\nFaks: ${b.faks}\nE-posta: ${b.epostalar[0]}`)}">📋 Bütün iletişim bilgilerini kopyala</button>
+      <a class="dugme ikincil tam" href="${b.site}" target="_blank" rel="noopener">🌐 ${h(b.site.replace("https://", ""))}</a></div>`);
+  $$("[data-kopya]").forEach((d) => d.onclick = async () => {
+    try { await navigator.clipboard.writeText(d.dataset.kopya); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); }
+  });
+}
 
 // ---------- Ayarlar ----------
 function ayarlarEkrani() {

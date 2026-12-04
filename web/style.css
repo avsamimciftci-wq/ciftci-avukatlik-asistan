@@ -1,13 +1,14 @@
 :root {
-  --ana: #1c2b45;
-  --ana-acik: #e9edf4;
-  --altin: #a8834a;
-  --altin-acik: #f6efe3;
-  --zemin: #f4f5f7;
+  /* Büro kimliği (samimciftci.av.tr logosu): antrasit + altın */
+  --ana: #2b2a29;
+  --ana-acik: #efece6;
+  --altin: #9c7a3c;
+  --altin-acik: #f6efe1;
+  --zemin: #f6f5f2;
   --kart: #ffffff;
-  --yazi: #1a2130;
-  --soluk: #5f6878;
-  --cizgi: #dde1e8;
+  --yazi: #222120;
+  --soluk: #6b6862;
+  --cizgi: #e2ded6;
   --kirmizi: #b42318;
   --kirmizi-zemin: #fde8e6;
   --turuncu: #b54708;
@@ -22,16 +23,16 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --ana: #9db4dc; --ana-acik: #1b2434; --altin: #d4b07a; --altin-acik: #2c2418;
-    --zemin: #0f131a; --kart: #171c25; --yazi: #e7eaf0; --soluk: #9aa3b2; --cizgi: #2a3140;
+    --ana: #dcc89f; --ana-acik: #2a2825; --altin: #d4b07a; --altin-acik: #2e271b;
+    --zemin: #141312; --kart: #1e1d1b; --yazi: #ece9e3; --soluk: #a6a199; --cizgi: #34322e;
     --kirmizi: #ff8a80; --kirmizi-zemin: #3b1714; --turuncu: #ffb870; --turuncu-zemin: #3a2610;
     --mavi: #9cbbe6; --mavi-zemin: #1b2635; --yesil: #7fd6a2; --yesil-zemin: #15301f;
     --mor: #c7a6f0; --mor-zemin: #2a1f3a; --golge: none;
   }
 }
 :root[data-theme="dark"] {
-  --ana: #9db4dc; --ana-acik: #1b2434; --altin: #d4b07a; --altin-acik: #2c2418;
-  --zemin: #0f131a; --kart: #171c25; --yazi: #e7eaf0; --soluk: #9aa3b2; --cizgi: #2a3140;
+  --ana: #dcc89f; --ana-acik: #2a2825; --altin: #d4b07a; --altin-acik: #2e271b;
+  --zemin: #141312; --kart: #1e1d1b; --yazi: #ece9e3; --soluk: #a6a199; --cizgi: #34322e;
   --kirmizi: #ff8a80; --kirmizi-zemin: #3b1714; --turuncu: #ffb870; --turuncu-zemin: #3a2610;
   --mavi: #9cbbe6; --mavi-zemin: #1b2635; --yesil: #7fd6a2; --yesil-zemin: #15301f;
   --mor: #c7a6f0; --mor-zemin: #2a1f3a; --golge: none;
@@ -52,9 +53,10 @@ a { color: var(--mavi); }
 /* Üst çubuk */
 .ust {
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
-  padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: #1c2b45; color: #fff;
-  box-shadow: 0 1px 0 rgba(0,0,0,.2);
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: #2b2a29; color: #fff;
+  box-shadow: 0 2px 0 #9c7a3c;
 }
+.ust-logo { height: 42px; display: block; }
 .ust h1 { flex: 1; margin: 0; font-size: 18px; font-weight: 650; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ust .marka { font-family: Georgia, "Times New Roman", serif; letter-spacing: .5px; }
 .ust .marka small { display: block; font: 12px system-ui, sans-serif; opacity: .75; letter-spacing: 1.5px; }
@@ -127,7 +129,8 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px 96px; }
 
 /* Düğmeler */
 .dugme { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 12px; padding: 12px 18px; font-size: 16px; font-weight: 600; background: var(--ana); color: var(--kart); cursor: pointer; }
-.dugme.ikincil { background: var(--ana-acik); color: var(--ana); }
+a.dugme { text-decoration: none; }
+.dugme.ikincil {background: var(--ana-acik); color: var(--ana); }
 .dugme.tehlike { background: var(--kirmizi-zemin); color: var(--kirmizi); }
 .dugme.yesil { background: var(--yesil); color: #fff; }
 .dugme.tam { width: 100%; }
@@ -198,10 +201,9 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px 96px; }
 .kod { font-family: ui-monospace, Consolas, monospace; background: var(--altin-acik); color: var(--altin); padding: 3px 8px; border-radius: 6px; font-size: 15px; letter-spacing: .5px; }
 
 /* Giriş */
-.giris { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 20px; background: linear-gradient(170deg, #1c2b45 0%, #263a5c 55%, #f4f5f7 55.1%); }
-.giris .logo { width: 92px; height: 92px; border-radius: 22px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
-.giris h1 { color: #fff; font-family: Georgia, "Times New Roman", serif; font-size: 26px; margin: 16px 0 2px; text-align: center; }
-.giris .alt-baslik { color: #d8c39f; letter-spacing: 3px; font-size: 13px; margin-bottom: 28px; }
+.giris { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 20px; background: linear-gradient(170deg, #2b2a29 0%, #3a3835 55%, var(--zemin) 55.1%); }
+.giris .logo { width: 250px; max-width: 80%; height: auto; }
+.giris .alt-baslik { color: #d7bd85; letter-spacing: 3px; font-size: 13px; margin: 14px 0 28px; }
 .giris .kutu-giris { width: 100%; max-width: 380px; background: var(--kart); border-radius: 18px; padding: 22px 18px; box-shadow: 0 10px 30px rgba(16,24,40,.18); }
 .giris .kutu-giris p { margin: 0 0 14px; color: var(--soluk); font-size: 15px; }
 

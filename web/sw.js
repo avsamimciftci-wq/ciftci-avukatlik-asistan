@@ -1,6 +1,6 @@
-// Bildirimleri gösterir ve uygulama kabuğunu önbellekte tutar.
-const SURUM = "ca-v1";
-const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "icons/ikon-192.png"];
+﻿// Bildirimleri gösterir ve uygulama kabuğunu önbellekte tutar.
+const SURUM = "ca-v2";
+const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "logo.png", "logo-koyu-zemin.png", "icons/ikon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(SURUM)
@@ -23,9 +23,9 @@ self.addEventListener("fetch", (e) => {
 
 self.addEventListener("push", (e) => {
   let v = {};
-  try { v = e.data.json(); } catch { v = { baslik: "Çiftçi Avukatlık", govde: e.data ? e.data.text() : "" }; }
+  try { v = e.data.json(); } catch { v = { baslik: "Çiftçi Avukatlık Bürosu", govde: e.data ? e.data.text() : "" }; }
   e.waitUntil((async () => {
-    await self.registration.showNotification(v.baslik || "Çiftçi Avukatlık", {
+    await self.registration.showNotification(v.baslik || "Çiftçi Avukatlık Bürosu", {
       body: v.govde || "",
       icon: "icons/ikon-192.png",
       badge: "icons/ikon-192.png",
