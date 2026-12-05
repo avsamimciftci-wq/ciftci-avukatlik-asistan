@@ -168,6 +168,11 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px 96px; }
 .kart.bugun-vurgu { background: var(--kirmizi-zemin); border: 2px solid var(--kirmizi); box-shadow: 0 2px 10px rgba(180, 35, 24, .18); }
 .kart.bugun-vurgu .saat, .kart.bugun-vurgu .baslik { color: var(--kirmizi); }
 .e-bugun { background: var(--kirmizi); color: #fff; letter-spacing: .5px; }
+/* Yakın Tarihli İşler: ana ekrandaki altın sayıya giren (7 gün içindeki) işler */
+.kart.yakin-vurgu { background: var(--altin-acik); border: 2px solid var(--altin); box-shadow: 0 2px 10px color-mix(in srgb, var(--altin) 25%, transparent); }
+.e-yakin { background: var(--altin); color: #fff; }
+.yakin-not { display: flex; align-items: center; gap: 8px; background: var(--altin-acik); color: var(--altin); border: 1px solid var(--altin); border-radius: 12px;
+  padding: 8px 12px; margin-bottom: 12px; font-size: 15px; font-weight: 600; }
 .kart .ust-satir { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
 .kart .saat { font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
 .kart .baslik { font-weight: 600; }
