@@ -120,6 +120,7 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px 96px; }
 /* Personel rehberi */
 .kart.kisi-kart { display: flex; gap: 14px; align-items: flex-start; }
 .kisi-bilgi { flex: 1; min-width: 0; }
+.kisi-eposta { display: inline-block; margin-top: 3px; font-size: 14.5px; text-decoration: none; overflow-wrap: anywhere; }
 .avatar { flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--altin-acik); box-shadow: 0 0 0 1px var(--cizgi); }
 .bos-avatar { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #fff;
   background: linear-gradient(145deg, #b8944f, #8a6a2e); letter-spacing: .5px; }
