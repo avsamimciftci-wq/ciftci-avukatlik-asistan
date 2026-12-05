@@ -49,6 +49,17 @@ Büro Asistanı'nın `takvim` tablosuna aktarmak. Hatırlatmaları uygulama zate
    tür `kesif` / `kesin_sure` / `diger`, tarih = son gün, konu = yapılacak iş; yalnızca takvim alanları gönderilir.
 3. `-Kuru` ile dene, tür dağılımını Kurucu Avukata göster, sonra gerçek aktarımı yap.
 
+### 2026-12-05 güncellemesi (OMEN'den, yedek yapısı `aktarim\yedek_sema.ps1` ile ANAPC'de çıkarıldı)
+- **Hata bulundu ve düzeltildi:** `icraprof_aktar.ps1`'de duruşma döngüsündeki `$d` değişkeni (PowerShell büyük/küçük harf
+  ayırmaz) yedek verisini tutan `$D`'nin üzerine yazıyordu; ajanda bu yüzden hiç okunmuyordu. 236 kaydın hepsinin
+  `durusma` olmasının nedeni buydu.
+- **Madde 2 yapıldı:** betik artık şunları da gönderir (kaynak_id öneki): `n` hatırlatmalı notlar, `g` yapılmamış görevler
+  (duyurular), `t` icra takibi düşme tarihi, `h` haciz düşme tarihi, `b` tebligat kesinleşme (tebliğ + kesinleşme günü,
+  itirazsızsa), `y` ödenmemiş taahhüt günleri. Arşivdeki icra dosyaları atlanır; ajandada zaten olan not/görev tekrar
+  gönderilmez; tutar, borçlu, T.C. no gönderilmez. `-Kuru` çıktısında "Kaynak dağılımı" da var.
+- Sahte yedekle sınandı; gerçek yedekle henüz denenmedi. ANAPC'de: `git pull` → `ProgramData`'ya kopyalamak için
+  `2_kurulum.ps1` (yönetici; anahtar varsa korunur) → `icraprof_aktar.ps1 -Kuru` → dağılımı Kurucu Avukata göster → gerçek aktarım.
+
 ## Altyapı
 - Uygulama: https://avsamimciftci-wq.github.io/ciftci-avukatlik-asistan/
 - Supabase projesi: `ciftci-avukatlik` (Frankfurt). Supabase CLI komutlarında `--remote` gerekir; bu makinede `npx supabase login` ile bir kez giriş yapılmalı.

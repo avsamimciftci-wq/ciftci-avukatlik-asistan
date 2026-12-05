@@ -9,13 +9,20 @@
     icraprof_aktar.ps1         → aktar
     icraprof_aktar.ps1 -Kuru   → göndermeden özet ve ilk birkaç kaydı göster
   Ayarlar: C:\ProgramData\IcraProfAktarim\ayar.json (2_kurulum.ps1 oluşturur; depoya girmez)
+  Kaynaklar (kaynak_id öneki):
+    d  duruşmalar                    a  ajanda (duruşmaya, nota, göreve bağlı olmayanlar)
+    n  hatırlatmalı notlar (icra/dava) g  görevler (duyurular, yapılmamış)
+    t  icra takibi düşme tarihi       h  haciz düşme tarihi
+    b  tebligat kesinleşme tarihi     y  taahhüt ödeme günü (ödenmemiş)
+  Arşivdeki icra dosyalarının kayıtları gönderilmez. Tutar, borçlu/karşı taraf, T.C. no, adres gönderilmez.
 #>
-param([switch]$Kuru, [string]$Klasor = "$env:ProgramData\IcraProfAktarim")
+param([switch]$Kuru, [string]$Klasor = "$env:ProgramData\IcraProfAktarim",
+      [string]$PgRestore = 'C:\Program Files\PostgreSQL\9.5\bin\pg_restore.exe')
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $gunluk = Join-Path $Klasor 'gunluk.txt'
-$pgr = 'C:\Program Files\PostgreSQL\9.5\bin\pg_restore.exe'
+$pgr = $PgRestore
 
 function Yaz([string]$m) {
   $s = "{0:yyyy-MM-dd HH:mm:ss}  {1}" -f (Get-Date), $m
@@ -36,12 +43,20 @@ function Kisalt([string]$s, [int]$n) { if (-not $s) { return '' }; $s = ($s -rep
 # Okunacak tablolar ve YALNIZCA tutulacak sütunlar
 $ISTENEN = [ordered]@{
   'public.durusmalar'          = 'iddurusmalar', 'iddavalar', 'tarih', 'saat', 'aciklama'
-  'public.ajanda'              = 'idajanda', 'tumgun', 'konu', 'yer', 'baslamatarihi', 'iddurusmalar', 'ekleyenkulid'
+  'public.ajanda'              = 'idajanda', 'tumgun', 'konu', 'yer', 'baslamatarihi', 'iddurusmalar', 'ekleyenkulid', 'idnotlar', 'idduyurular'
   'public.davalar'             = 'iddavalar', 'mahkemesi', 'dosyano'
   'public.davalarmuvekkiller'  = 'idmuvekkiller', 'iddavalar'
   'public.muvekkiller'         = 'idmuvekkiller', 'ad', 'soyad'
   'public.davalarkullanicilar' = 'idkullanicilar', 'iddavalar'
-  'public.kullanicilar'        = 'idkullanicilar', 'kuladsoyad'
+  'public.kullanicilar'        = 'idkullanicilar', 'kuladsoyad', 'kulusername'
+  'public.takipler'            = 'idtakipler', 'icradairesi', 'dosyano', 'dusmetarihi', 'arsiv', 'arsiv2'
+  'public.takiplermuvekkiller' = 'idmuvekkiller', 'idtakipler'
+  'public.takiplerkullanicilar'= 'idkullanicilar', 'idtakipler'
+  'public.notlar'              = 'idnotlar', 'idtakipler', 'iddavalar', 'icerik', 'hatirlat', 'hatirlattarih', 'kulusername'
+  'public.duyurular'           = 'idduyurular', 'idalankullanici', 'iddavalar', 'idtakipler', 'baslamatarihi', 'bitistarihi', 'duyuru', 'gorev', 'yapildi', 'reddedildi'
+  'public.hacizler'            = 'idhacizler', 'idtakipler', 'tur', 'dusmetarihi'
+  'public.tebligatlar'         = 'idtebligatlar', 'idtakipler', 'tebligattarih', 'itiraz', 'kesinlesmegun'
+  'public.taahutler'           = 'idtaahutler', 'idtakipler', 'tarih', 'hatirlat', 'odendi'
 }
 
 function Yedekten-Oku([string]$yedek) {
@@ -105,18 +120,51 @@ try {
   }
   $kul = @{}; foreach ($x in $D['public.kullanicilar']) { $kul[$x.idkullanicilar] = $x.kuladsoyad }
   $davaKul = @{}; foreach ($x in $D['public.davalarkullanicilar']) { if (-not $davaKul.ContainsKey($x.iddavalar)) { $davaKul[$x.iddavalar] = $kul[$x.idkullanicilar] } }
+  $kulAd = @{}; foreach ($x in $D['public.kullanicilar']) { if ($x.kulusername) { $kulAd[$x.kulusername] = $x.kuladsoyad } }
+  $takip = @{}; foreach ($x in $D['public.takipler']) { $takip[$x.idtakipler] = $x }
+  $takipMuv = @{}
+  foreach ($x in ($D['public.takiplermuvekkiller'] | Sort-Object { [int]$_.idmuvekkiller })) {
+    $ad = $muv[$x.idmuvekkiller]; if (-not $ad) { continue }
+    if ($takipMuv.ContainsKey($x.idtakipler)) { $takipMuv[$x.idtakipler] += ", $ad" } else { $takipMuv[$x.idtakipler] = $ad }
+  }
+  $takipKul = @{}; foreach ($x in $D['public.takiplerkullanicilar']) { if (-not $takipKul.ContainsKey($x.idtakipler)) { $takipKul[$x.idtakipler] = $kul[$x.idkullanicilar] } }
+  function Bos($v) { return (-not $v -or $v -eq '0') }
+  function Arsivde($idt) { $t = $takip[$idt]; return ($t -and ($t.arsiv -eq 't' -or $t.arsiv2 -eq 't')) }
+  # Bir icra takibine ya da davaya bağlı kaydın dosya bilgileri (yalnızca takvim alanları)
+  function Dosya($idt, $idd) {
+    if (-not (Bos $idt) -and $takip[$idt]) {
+      $t = $takip[$idt]
+      return @{ mahkeme = Kisalt $t.icradairesi 160; esas_no = Kisalt $t.dosyano 60; muvekkil = Kisalt $takipMuv[$idt] 160; sorumlu = Kisalt $takipKul[$idt] 100 }
+    }
+    if (-not (Bos $idd) -and $dava[$idd]) {
+      $dv = $dava[$idd]
+      return @{ mahkeme = Kisalt $dv.mahkemesi 160; esas_no = Kisalt $dv.dosyano 60; muvekkil = Kisalt $davaMuv[$idd] 160; sorumlu = Kisalt $davaKul[$idd] 100 }
+    }
+    return @{ mahkeme = ''; esas_no = ''; muvekkil = ''; sorumlu = '' }
+  }
+  function TurBul([string]$s, [string]$varsayilan) {
+    if ($s -match '(?i)keşif|kesif') { 'kesif' } elseif ($s -match '(?i)kesin s[üu]re|s[üu]re (bitimi|sonu)|son g[üu]n') { 'kesin_sure' } else { $varsayilan }
+  }
+  function Ekle([string]$kid, [string]$tur, [string]$tarih, $saat, $dosya, [string]$konu, [string]$sorumluYedek) {
+    $kayitlar.Add([ordered]@{
+      kaynak_id = $kid; tur = $tur; tarih = $tarih; saat = $saat
+      mahkeme = $dosya.mahkeme; esas_no = $dosya.esas_no; muvekkil = $dosya.muvekkil; konu = Kisalt $konu 300
+      sorumlu = $(if ($dosya.sorumlu) { $dosya.sorumlu } else { Kisalt $sorumluYedek 100 })
+    })
+  }
+  function Aralikta([string]$t) { return ($t -and $t.Length -ge 10 -and $t.Substring(0, 10) -ge $bas -and $t.Substring(0, 10) -le $bit) }
 
   $kayitlar = New-Object Collections.Generic.List[object]
   foreach ($x in $D['public.durusmalar']) {
     if (-not $x.tarih -or $x.tarih -lt $bas -or $x.tarih -gt $bit) { continue }
-    $d = $dava[$x.iddavalar]; $acik = Kisalt $x.aciklama 300
+    $dv = $dava[$x.iddavalar]; $acik = Kisalt $x.aciklama 300   # $d değil: PowerShell'de $d ile $D aynı değişkendir
     $kayitlar.Add([ordered]@{
       kaynak_id = "d:$($x.iddurusmalar)"
       tur       = $(if ($acik -match 'keşif|kesif') { 'kesif' } else { 'durusma' })
       tarih     = $x.tarih
       saat      = $(if ($x.saat) { $x.saat.Substring(0, 5) } else { $null })
-      mahkeme   = Kisalt $d.mahkemesi 160
-      esas_no   = Kisalt $d.dosyano 60
+      mahkeme   = Kisalt $dv.mahkemesi 160
+      esas_no   = Kisalt $dv.dosyano 60
       muvekkil  = Kisalt $davaMuv[$x.iddavalar] 160
       konu      = $acik
       sorumlu   = Kisalt $davaKul[$x.iddavalar] 100
@@ -136,11 +184,60 @@ try {
       mahkeme = Kisalt $x.yer 160; esas_no = ''; muvekkil = ''; konu = $konu; sorumlu = Kisalt $kul[$x.ekleyenkulid] 100
     })
   }
+  # Ajandada zaten bulunan not ve görevler ikinci kez gönderilmez
+  $ajNot = @{}; $ajGorev = @{}
+  foreach ($x in $D['public.ajanda']) {
+    if (-not (Bos $x.idnotlar)) { $ajNot[$x.idnotlar] = 1 }
+    if (-not (Bos $x.idduyurular)) { $ajGorev[$x.idduyurular] = 1 }
+  }
+
+  # n: Hatırlatma tarihi verilmiş notlar (icra ve dava dosyalarında "süre", "yapılacak iş" notları)
+  foreach ($x in $D['public.notlar']) {
+    if ($x.hatirlat -ne 't' -or -not (Aralikta $x.hatirlattarih) -or $ajNot[$x.idnotlar] -or (Arsivde $x.idtakipler)) { continue }
+    $konu = Kisalt $x.icerik 300
+    Ekle "n:$($x.idnotlar)" (TurBul $konu 'diger') $x.hatirlattarih.Substring(0, 10) $null (Dosya $x.idtakipler $x.iddavalar) $konu $kulAd[$x.kulusername]
+  }
+  # g: Görev olarak verilmiş, yapılmamış ve reddedilmemiş duyurular (son gün = bitiş, yoksa başlama tarihi)
+  foreach ($x in $D['public.duyurular']) {
+    if ($x.gorev -ne 't' -or $x.yapildi -eq 't' -or $x.reddedildi -eq 't' -or $ajGorev[$x.idduyurular] -or (Arsivde $x.idtakipler)) { continue }
+    $t = if ($x.bitistarihi) { $x.bitistarihi } else { $x.baslamatarihi }
+    if (-not (Aralikta $t)) { continue }
+    $konu = Kisalt $x.duyuru 300
+    $saat = if ($t.Length -ge 16 -and $t.Substring(11, 5) -ne '00:00') { $t.Substring(11, 5) } else { $null }
+    Ekle "g:$($x.idduyurular)" (TurBul $konu 'diger') $t.Substring(0, 10) $saat (Dosya $x.idtakipler $x.iddavalar) $konu $kul[$x.idalankullanici]
+  }
+  # t: Arşivde olmayan icra takiplerinin düşme tarihi
+  foreach ($x in $D['public.takipler']) {
+    if ((Arsivde $x.idtakipler) -or -not (Aralikta $x.dusmetarihi)) { continue }
+    Ekle "t:$($x.idtakipler)" 'kesin_sure' $x.dusmetarihi $null (Dosya $x.idtakipler $null) 'İcra takibinin düşme tarihi (işlem yapılmazsa dosya düşer)' ''
+  }
+  # h: Haciz düşme tarihi
+  foreach ($x in $D['public.hacizler']) {
+    if ((Arsivde $x.idtakipler) -or -not (Aralikta $x.dusmetarihi)) { continue }
+    $neyi = Kisalt $x.tur 40
+    Ekle "h:$($x.idhacizler)" 'kesin_sure' $x.dusmetarihi $null (Dosya $x.idtakipler $null) ("Haciz düşme tarihi" + $(if ($neyi) { " ($neyi)" } else { '' })) ''
+  }
+  # b: Tebligat kesinleşme tarihi = tebliğ tarihi + kesinleşme günü (itiraz edilmemişse)
+  foreach ($x in $D['public.tebligatlar']) {
+    if (-not $x.tebligattarih -or $x.itiraz -eq 't' -or (Bos $x.kesinlesmegun) -or (Arsivde $x.idtakipler)) { continue }
+    $kes = ([datetime]::ParseExact($x.tebligattarih.Substring(0, 10), 'yyyy-MM-dd', $null)).AddDays([int]$x.kesinlesmegun).ToString('yyyy-MM-dd')
+    if (-not (Aralikta $kes)) { continue }
+    Ekle "b:$($x.idtebligatlar)" 'kesin_sure' $kes $null (Dosya $x.idtakipler $null) "Tebligat kesinleşme tarihi ($($x.kesinlesmegun) gün; tebliğ $($x.tebligattarih.Substring(0, 10)))" ''
+  }
+  # y: Ödenmemiş taahhüt ödeme günleri (tutar gönderilmez)
+  foreach ($x in $D['public.taahutler']) {
+    if ($x.hatirlat -ne 't' -or $x.odendi -eq 't' -or (Arsivde $x.idtakipler) -or -not (Aralikta $x.tarih)) { continue }
+    Ekle "y:$($x.idtaahutler)" 'diger' $x.tarih.Substring(0, 10) $null (Dosya $x.idtakipler $null) 'Taahhüt ödeme günü' ''
+  }
   $D = $null; [GC]::Collect()
 
   if ($Kuru) {
     Write-Output "Yedek: $($yedek.Name)   Aralık: $bas – $bit"
     $kayitlar | ForEach-Object { [pscustomobject]$_ } | Group-Object tur | ForEach-Object { Write-Output ("  {0,-12} {1}" -f $_.Name, $_.Count) }
+    $KAD = @{ d = 'duruşma'; a = 'ajanda'; n = 'hatırlatmalı not'; g = 'görev'; t = 'takip düşme'; h = 'haciz düşme'; b = 'tebligat kesinleşme'; y = 'taahhüt' }
+    Write-Output "  Kaynak dağılımı:"
+    $kayitlar | ForEach-Object { $_.kaynak_id.Substring(0, 1) } | Group-Object | Sort-Object Count -Descending |
+      ForEach-Object { Write-Output ("    {0,-22} {1}" -f $KAD[$_.Name], $_.Count) }
     Write-Output "  Sorumlu dağılımı:"
     $kayitlar | ForEach-Object { [pscustomobject]$_ } | Group-Object sorumlu | Sort-Object Count -Descending |
       ForEach-Object { Write-Output ("    {0,-28} {1}" -f $(if ($_.Name) { $_.Name } else { '(boş)' }), $_.Count) }
