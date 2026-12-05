@@ -34,7 +34,7 @@ function Acik([string]$yol) {
 }
 # COPY metin biçimindeki kaçışları çöz
 function Coz([string]$s) {
-  if ($s -eq '\N') { return $null }
+  if ($s -eq '\N') { return '' }   # null değil: $tablo[$null] PowerShell'de hata verir (ör. davaya bağlı notta idtakipler boş)
   if ($s.IndexOf('\') -lt 0) { return $s }
   return [regex]::Replace($s, '\\(.)', { param($m) switch -CaseSensitive ($m.Groups[1].Value) { 't' { "`t" } 'n' { "`n" } 'r' { "`r" } default { $m.Groups[1].Value } } })
 }

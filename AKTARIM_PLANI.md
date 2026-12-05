@@ -59,6 +59,17 @@ Büro Asistanı'nın `takvim` tablosuna aktarmak. Hatırlatmaları uygulama zate
   gönderilmez; tutar, borçlu, T.C. no gönderilmez. `-Kuru` çıktısında "Kaynak dağılımı" da var.
 - Sahte yedekle sınandı; gerçek yedekle henüz denenmedi. ANAPC'de: `git pull` → `ProgramData`'ya kopyalamak için
   `2_kurulum.ps1` (yönetici; anahtar varsa korunur) → `icraprof_aktar.ps1 -Kuru` → dağılımı Kurucu Avukata göster → gerçek aktarım.
+- **ANAPC'de kuruldu ve gerçek yedekle denendi (2026-12-05 14:35):**
+  - Gerçek yedekte ikinci hata: `\N` (boş alan) `$null` okunuyordu, `$takip[$null]` gibi aramalar "array index evaluated
+    to null" ile çöküyordu (ör. davaya bağlı notta `idtakipler` boş). `Coz` artık boş metin döndürüyor.
+  - Kuru deneme (5.11.2026–6.6.2027): 277 kayıt. Kaynak: duruşma 208, hatırlatmalı not 36, takip düşme 33; ajanda,
+    görev, haciz düşme, tebligat kesinleşme, taahhüt 0. Sorumlu: Hilal Tuğ Altınel 100, boş 78, Samim Çiftçi 48,
+    Stajyer 27, Mehmet Tahir Çiftçi 23, Sevda Çiftçi 1.
+  - Gerçek aktarım: 277 gönderildi · eklenen 69, güncellenen 208, iptal 0, atlanan 0.
+  - Sabahki 401'lerin nedeni: makinedeki anahtar Supabase sırrıyla eşleşmiyordu; `2_kurulum.ps1 -SirriYenile` ile düzeldi.
+  - Not: `2_kurulum.ps1` çıktısı `*>` ile yönlendirilince `npx`'in stderr uyarısı betiği sır adımından sonra durduruyor
+    (sır tanımlanıyor, ilk aktarım yapılmıyor). Betiği yönlendirmeden, yönetici penceresinde çalıştırın.
+  - Ajanda kaynağının neden 0 kayıt verdiği (hepsi duruşma/not/göreve bağlı mı) gerçek veriyle ayrıca denetlenmedi.
 
 ## Altyapı
 - Uygulama: https://avsamimciftci-wq.github.io/ciftci-avukatlik-asistan/
