@@ -335,7 +335,7 @@ async function anaEkran() {
       ${kutu("gorevler", "📌", "Görevler", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `Büroda ${s.gorev} açık iş` : "Açık iş yok", s.gorev)}
       ${benMi(...TAKVIM_ROL) ? kutu("isler", "⏰", "Yakın Tarihli İşler", s.yakin ? `7 gün içinde ${s.yakin} iş` : "Keşif, kesin süre", s.yakin, true) : ""}
       ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
-      ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, telefon, e-posta")}
+      ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, telefon, harita")}
       ${benMi("kurucu") ? kutu("ayarlar", "⚙️", "Ayarlar ve Ekip", "Ekip, kodlar, profil, bildirimler") : ""}
     </div>`, { geri: false });
   // Ana ekran açıkken 30 sn'de bir yeni mesaj / iş var mı bakılır (bildirim kapalı telefonlar için de)
@@ -529,14 +529,17 @@ async function islerEkrani() {
     takvimKayitlar = isler;
     if (!isler.length) { $("#liste").innerHTML = bos("✅", "Önümüzdeki günlerde keşif ya da kesin süreli iş yok."); return; }
     takvimCiz();
-    // Kartlara "N gün kaldı" ekle
+    // Kartlara "N gün kaldı" ekle; ana ekrandaki sayıya giren işler (bugün … 7 gün sonra) altın çerçeveyle öne çıkar
+    let yakinSayi = 0;
     $$("#liste [data-id]").forEach((k) => {
       const x = isler.find((y) => y.id === +k.dataset.id), n = Math.round((new Date(x.tarih + "T12:00:00") - new Date(b + "T12:00:00")) / 864e5);
       const etk = document.createElement("span");
-      etk.className = "etiket " + (n < 0 ? "e-gecikti" : n <= 3 ? "e-acil" : "e-soluk");
+      etk.className = "etiket " + (n < 0 ? "e-gecikti" : n <= 3 ? "e-acil" : n <= 7 ? "e-yakin" : "e-soluk");
       etk.textContent = n < 0 ? `${-n} gün geçti` : n === 0 ? "Son gün bugün" : `${n} gün kaldı`;
       k.querySelector(".ust-satir").prepend(etk);
+      if (n >= 0 && n <= 7) { yakinSayi++; if (!k.classList.contains("bugun-vurgu")) k.classList.replace("soluk", "yakin-vurgu") || k.classList.add("yakin-vurgu"); }
     });
+    if (yakinSayi) $("#liste").insertAdjacentHTML("afterbegin", `<div class="yakin-not"><span class="rozet altin">${yakinSayi}</span> iş 7 gün içinde; altın çerçeveyle işaretli.</div>`);
   } catch (e) { hata(e); }
 }
 
