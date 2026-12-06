@@ -680,7 +680,7 @@ async function sayilar(ben: Kisi) {
     db.from("sohbet").select("id").order("id", { ascending: false }).limit(1),
     db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle(),
     // Yakın tarihli işler: duruşma dışındaki bekleyen kayıtlar, bugünden 7 gün sonrasına kadar
-    db.from("takvim").select("id").neq("tur", "durusma").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(1)), // en yakın 2 gün
+    db.from("takvim").select("id").not("tur", "in", "(durusma,kesif)").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(1)), // en yakın 2 gün; duruşma ve keşif hariç
   ]);
   const { data: duy } = await db.from("duyurular").select("id").gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString());
   const { data: gor } = await db.from("duyuru_gorulme").select("duyuru_id").eq("kisi_id", ben.id);
@@ -718,7 +718,7 @@ async function sabahOzet() {
     const benimkiler = (t ?? []).filter((x: any) => bana(x, k));
     if (takvimGoren) {
       for (const x of benimkiler.filter((x: any) => x.tarih === bugun)) satir.push("Bugün " + takvimSatir(x));
-      for (const x of benimkiler.filter((x: any) => x.tur !== "durusma" && gunFarki(bugun, x.tarih) === 1))
+      for (const x of benimkiler.filter((x: any) => !["durusma", "kesif"].includes(x.tur) && gunFarki(bugun, x.tarih) === 1))
         satir.push(`⏰ Yarın son gün (${trTarih(x.tarih)}) · ${TUR_AD[x.tur]}: ${x.konu || x.esas_no}`);
     }
     if ((gec ?? []).length) satir.push(`📌 Büroda ${(gec ?? []).length} işin son günü geldi/geçti`);
