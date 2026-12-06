@@ -561,6 +561,13 @@ async function isle(g: any, ip: string): Promise<unknown> {
       return { kisiler: k ?? [], cihazlar: c ?? [], bildirimli: [...new Set((a ?? []).map((x: any) => x.cihaz))] };
     }
     // ----- Personel rehberi (Büro Bilgileri): ad, unvan, telefon, fotoğraf -----
+    // ----- Büro Bilgileri: vekâletname bilgileri ve IBAN -----
+    // Kimlik numaraları herkese açık kodda değil, yalnızca veritabanında (ayarlar) tutulur; yalnızca giriş yapmış ekip görür.
+    case "buro_gizli": {
+      const { data } = await db.from("ayarlar").select("ad, deger").in("ad", ["vekalet_bilgileri", "iban_bilgileri"]);
+      const al = (ad: string) => { try { return JSON.parse((data ?? []).find((x: any) => x.ad === ad)?.deger ?? "null"); } catch { return null; } };
+      return { vekalet: al("vekalet_bilgileri"), iban: al("iban_bilgileri") };
+    }
     case "rehber": {
       const { data } = await db.from("kisiler").select("id, ad, unvan, rol, telefon, foto").eq("aktif", true).order("id");
       const kisiler = data ?? [];

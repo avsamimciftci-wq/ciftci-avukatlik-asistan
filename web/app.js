@@ -194,7 +194,7 @@ function yonlendir() {
   if (!S.kisi) return;
   if (S.kapi) return bildirimKapisi();
   const [ekran, alt] = location.hash.slice(1).split("-");
-  const EKRANLAR = { takvim: takvimEkrani, gorevler: gorevlerEkrani, duyurular: duyurularEkrani, sohbet: sohbetEkrani, masraf: masrafEkrani, ekip: ekipEkrani, ayarlar: ayarlarEkrani, buro: buroEkrani, isler: islerEkrani };
+  const EKRANLAR = { takvim: takvimEkrani, gorevler: gorevlerEkrani, duyurular: duyurularEkrani, sohbet: sohbetEkrani, masraf: masrafEkrani, ekip: ekipEkrani, ayarlar: ayarlarEkrani, buro: buroEkrani, personel: personelEkrani, isler: islerEkrani };
   (EKRANLAR[ekran] ?? anaEkran)(alt);
 }
 window.addEventListener("hashchange", yonlendir);
@@ -298,6 +298,7 @@ const IKON = {
   isler: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4.2l2.8 1.8M9.5 2.5h5M19.5 5.5l1.5 1.5"/>'),
   sohbet: svg('<path d="M20.5 12a8 8 0 0 1-11.7 7.1L3.5 20.5l1.4-4.8A8 8 0 1 1 20.5 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" stroke-width="2.6"/>'),
   ekip: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2a5 5 0 0 1 5 4.8"/>'),
+  personel: svg('<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5a7 7 0 0 1 14 0"/><circle cx="4.8" cy="10" r="2.2"/><circle cx="19.2" cy="10" r="2.2"/><path d="M1.5 18a3.6 3.6 0 0 1 4.2-3.4M22.5 18a3.6 3.6 0 0 0-4.2-3.4"/>'),
   buro: svg('<path d="M3 21h18M5 21V10M19 21V10M9.5 21v-7M14.5 21v-7M2.5 10 12 3.5 21.5 10z"/>'),
   ayarlar: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
 };
@@ -335,8 +336,9 @@ async function anaEkran() {
       ${kutu("gorevler", "📌", "Görevler", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `Büroda ${s.gorev} açık iş` : "Açık iş yok", s.gorev)}
       ${benMi(...TAKVIM_ROL) ? kutu("isler", "⏰", "Yakın Tarihli İşler", s.yakin ? `7 gün içinde ${s.yakin} iş` : "Keşif, kesin süre", s.yakin, true) : ""}
       ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
-      ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, telefon, harita")}
-      ${benMi("kurucu") ? kutu("ayarlar", "⚙️", "Ayarlar ve Ekip", "Ekip, kodlar, profil, bildirimler") : ""}
+      ${kutu("personel", "👥", "Ekip", "Telefon, WhatsApp, e-posta")}
+      ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, vekâletname, IBAN")}
+      ${benMi("kurucu") ? kutu("ayarlar", "⚙️", "Ayarlar", "Giriş kodları, profil, bildirimler") : ""}
     </div>`, { geri: false });
   // Ana ekran açıkken 30 sn'de bir yeni mesaj / iş var mı bakılır (bildirim kapalı telefonlar için de)
   clearInterval(sohbetZamanlayici);
@@ -606,8 +608,7 @@ function gorevForm() {
   const veren = benMi(...GOREV_VEREN), b = bugun();
   const p = pencere(`<form id="f"><h2>${veren ? "İş ver" : "Kendime not"}</h2>
     ${veren ? `<label class="alan"><span>Kime</span><select name="atanan_id" required><option value="">— Seçin —</option>${kisiSecenekleri(null)}</select></label>` : `<input type="hidden" name="atanan_id" value="${S.kisi.id}">`}
-    <label class="alan"><span>İş</span><input name="baslik" required placeholder="Örn. 2026/45 E. dosyasından tensip zaptını al"></label>
-    <label class="alan"><span>Açıklama</span><textarea name="aciklama"></textarea></label>
+    <label class="alan"><span>İş</span><textarea name="is" required rows="4" placeholder="Örn. 2026/45 E. dosyasından tensip zaptını al. Bilirkişi ücretini de sor."></textarea></label>
     <label class="alan"><span>Son gün</span><input type="date" name="son_tarih" min="${b}"></label>
     <div class="secenekler" style="margin:-6px 0 14px">${[["Bugün", b], ["Yarın", gunEkle(b, 1)], ["3 gün", gunEkle(b, 3)], ["1 hafta", gunEkle(b, 7)]].map(([a, g]) =>
       `<label><input type="radio" name="hizli" value="${g}"><span>${a}</span></label>`).join("")}</div>
@@ -618,6 +619,11 @@ function gorevForm() {
   f.onsubmit = async (e) => {
     e.preventDefault();
     const v = formVeri(f); delete v.hizli;
+    // Tek kutu: ilk satır işin başlığı olur (listede görünen), metnin tamamı da açıklamada kalır
+    const metin = String(v.is || "").trim(); delete v.is;
+    const ilk = metin.split("\n")[0].trim();
+    v.baslik = ilk.length > 120 ? ilk.slice(0, 117).trimEnd() + "…" : ilk;
+    v.aciklama = metin === v.baslik ? "" : metin;
     await mesgul($("button:not([data-kapat])", f), async () => {
       try { await api("gorev_ekle", v); p.remove(); toast(+v.atanan_id === S.kisi.id ? "Kaydedildi." : "İş gönderildi, bildirim gitti."); gorevlerEkrani(+v.atanan_id === S.kisi.id ? "" : "verdigim"); } catch (er) { hata(er); }
     });
@@ -1150,11 +1156,44 @@ function buroEkrani() {
     <div class="gun-baslik">Büro telefonları</div>
     <div class="kart" style="cursor:default">
       ${b.telefonlar.map((t) => `<div class="satir-tel"><span>📞 ${h(t)}</span><a href="tel:${t.replace(/\s/g, "")}">Ara</a></div>`).join("")}</div>
+    <div id="buro-gizli"></div>
     <div class="kucuk-tuslar" style="justify-content:center;margin:12px 0"><button data-kopya="${h(`${BURO}\n${b.adres}\nTel: ${b.telefonlar.join(" / ")}`)}">📋 İletişim bilgilerini kopyala</button>
       <a href="${b.site}" target="_blank" rel="noopener">🌐 ${h(b.site.replace("https://www.", ""))}</a></div></div>`);
-  $$("[data-kopya]").forEach((d) => d.onclick = async () => {
+  const kopyaBagla = (kok) => $$("[data-kopya]", kok).forEach((d) => d.onclick = async () => {
     try { await navigator.clipboard.writeText(d.dataset.kopya); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); }
   });
+  kopyaBagla(document);
+  // Vekâletname bilgileri ve IBAN: herkese açık kodda değil, sunucudan gelir
+  api("buro_gizli").then(({ vekalet, iban }) => {
+    const k = $("#buro-gizli");
+    if (!k) return;
+    const kop = (metin, yazi = "Kopyala") => `<button class="kopya-kucuk" data-kopya="${h(metin)}">${yazi}</button>`;
+    let html = "";
+    if (vekalet?.avukatlar?.length) {
+      const tumu = vekalet.avukatlar.map((a) => `${a.ad} · T.C. ${a.tc} · Baro Sicil No: ${a.sicil}`).join("\n") + `\nAdres: ${vekalet.adres}`;
+      html += `<div class="gun-baslik">Vekâletname bilgileri</div><div class="kart" style="cursor:default">
+        ${vekalet.avukatlar.map((a) => `<div class="vekil"><b>${h(a.ad)}</b>
+          <div class="satir-tel"><span>T.C. ${h(a.tc)}</span>${kop(a.tc)}</div>
+          <div class="satir-tel"><span>Baro Sicil No: ${h(a.sicil)}</span>${kop(a.sicil)}</div></div>`).join("")}
+        <div class="vekil"><b>Vekâletname adresi</b><div class="satir-tel"><span>${h(vekalet.adres)}</span>${kop(vekalet.adres)}</div></div>
+        <div class="kucuk-tuslar"><button data-kopya="${h(tumu)}">📋 Vekâletname bilgilerinin tümünü kopyala</button></div></div>`;
+    }
+    if (iban?.iban) html += `<div class="gun-baslik">IBAN</div><div class="kart" style="cursor:default">
+      <div class="satir-tel"><span class="iban">${h(iban.iban)}</span>${kop(iban.iban.replace(/\s/g, ""))}</div>
+      ${iban.sahibi ? `<div class="alt">${h(iban.sahibi)}</div>` : ""}</div>`;
+    k.innerHTML = html;
+    kopyaBagla(k);
+  }).catch(() => {});
+}
+
+// ---------- Ekip: personelin iletişim bilgileri (ana ekrandaki Ekip kutusu) ----------
+async function personelEkrani() {
+  sayfa("Ekip", `<div class="personel">${bos("⏳", "Yükleniyor…")}</div>`);
+  try {
+    const { kisiler } = await api("rehber");
+    const k = $(".personel");
+    if (k) k.innerHTML = `<div class="alt" style="margin:0 2px 10px">Çiftçi Avukatlık Bürosu · ${kisiler.length} kişi</div>${rehberHtml(kisiler)}`;
+  } catch (e) { hata(e); }
 }
 
 // ---------- Personel rehberi: fotoğraf, ad soyad, WhatsApp / Ara / SMS ----------
