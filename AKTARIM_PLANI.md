@@ -71,6 +71,14 @@ Büro Asistanı'nın `takvim` tablosuna aktarmak. Hatırlatmaları uygulama zate
     (sır tanımlanıyor, ilk aktarım yapılmıyor). Betiği yönlendirmeden, yönetici penceresinde çalıştırın.
   - Ajanda kaynağının neden 0 kayıt verdiği (hepsi duruşma/not/göreve bağlı mı) gerçek veriyle ayrıca denetlenmedi.
 
+## Açık soru (2026-12-06, Kurucu Avukat)
+Kurucu Avukat 7 Aralık 2026 Pazartesi günü bir duruşma olduğunu söylüyor, ama takvimde o gün hiç `durusma` yok
+(06:30 aktarımında 7 Aralık'ta yalnızca `n:3191` "BİLİRKİŞİ RAPORU GELDİ Mİ?" notu var). Son yedekte 7 Aralık tarihli
+duruşma var mı bak: `durusmalar` dışında (icra dosyası duruşmaları, saatsiz duruşma, ajanda/not içinde "duruşma" geçen
+kayıtlar) bir yerde olabilir. Bulursan aktarıma ekle, `-Kuru` ile dene, sonucu Kurucu Avukata göster.
+Ayrıca: 8 Aralık duruşmaları iki kez var (biri `iptal`, biri `bekliyor`); kaynak_id biçimi değişmiş olabilir, eski kopyaları
+temizlemeyi düşün (iptal olanlar ekranda soluk görünüyor, hatırlatmaya girmiyor).
+
 ## Altyapı
 - Uygulama: https://avsamimciftci-wq.github.io/ciftci-avukatlik-asistan/
 - Supabase projesi: `ciftci-avukatlik` (Frankfurt). Supabase CLI komutlarında `--remote` gerekir; bu makinede `npx supabase login` ile bir kez giriş yapılmalı.
