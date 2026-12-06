@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Ekip simgesi: Kurucu Avukatın gönderdiği görselin yeniden çizimi (2026-12-06) -->
+  <rect width="1024" height="1024" rx="190" fill="#15264a"/>
+  <g stroke="#15264a" stroke-width="10">
+    <!-- arkada solda: uzun saçlı -->
+    <rect x="152" y="470" width="112" height="100" fill="#607397" stroke="none"/>
+    <path d="M106 682 a102 118 0 0 1 204 0z" fill="#8fa4c4"/>
+    <circle cx="208" cy="462" r="56" fill="#8fa4c4"/>
+    <path d="M152 458 a56 56 0 0 1 112 0 c-20-6-40-18-56-30 c-16 16-34 26-56 30z" fill="#607397" stroke="none"/>
+    <!-- arkada sağda: kısa saçlı -->
+    <path d="M714 682 a102 118 0 0 1 204 0z" fill="#8fa4c4"/>
+    <circle cx="816" cy="460" r="56" fill="#8fa4c4"/>
+    <path d="M760 456 a56 56 0 0 1 112 0 c-36-14-76-14-112 0z" fill="#607397" stroke="none"/>
+    <!-- ortada solda: kısa saçlı -->
+    <path d="M232 682 a130 148 0 0 1 260 0z" fill="#c5d0e3"/>
+    <circle cx="360" cy="418" r="68" fill="#c5d0e3"/>
+    <path d="M292 414 a68 68 0 0 1 136 0 c-44-16-92-16-136 0z" fill="#7f90b2" stroke="none"/>
+    <!-- ortada sağda: uzun saçlı -->
+    <rect x="606" y="430" width="132" height="120" fill="#7f90b2" stroke="none"/>
+    <path d="M538 682 a128 152 0 0 1 256 0z" fill="#c5d0e3"/>
+    <circle cx="665" cy="420" r="64" fill="#c5d0e3"/>
+    <path d="M601 416 a64 64 0 0 1 128 0 c-24-8-44-20-64-34 c-18 16-38 28-64 34z" fill="#7f90b2" stroke="none"/>
+    <!-- ortada önde: uzun saçlı, yaka ipli -->
+    <rect x="414" y="380" width="196" height="160" fill="#9aabc9" stroke="none"/>
+    <path d="M358 682 a154 184 0 0 1 308 0z" fill="#ffffff"/>
+    <circle cx="512" cy="390" r="80" fill="#ffffff"/>
+    <path d="M432 380 a80 80 0 0 1 160 0 c-30-12-54-28-80-50 c-22 24-48 40-80 50z" fill="#9aabc9" stroke="none"/>
+  </g>
+  <polyline points="458,508 512,602 566,508" fill="none" stroke="#d4a84b" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="512" cy="646" r="13" fill="#d4a84b"/>
+  <line x1="96" y1="725" x2="928" y2="725" stroke="#d4a84b" stroke-width="18" stroke-linecap="round"/>
+</svg>
