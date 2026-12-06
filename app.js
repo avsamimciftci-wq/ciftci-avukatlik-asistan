@@ -423,7 +423,8 @@ async function takvimEkrani() {
       const eski = (await api("takvim_liste", { bas: gunEkle(b, -30), bit: gunEkle(b, -1), benim: takvimSekme === "benim" })).kayitlar.filter((x) => x.durum === "bekliyor" && x.kaynak !== "icraprof");
       kayitlar = [...eski, ...kayitlar];
     }
-    kayitlar = kayitlar.filter(durusmaMi);
+    // İcra Profesörü'nden kaldırılmış (iptal) eski kopyalar takvimi kalabalıklaştırmasın
+    kayitlar = kayitlar.filter((x) => durusmaMi(x) && !(x.durum === "iptal" && x.kaynak === "icraprof"));
     takvimKayitlar = takvimSekme === "gecmis" ? kayitlar.reverse() : kayitlar;
     takvimCiz();
   } catch (e) { hata(e); }
@@ -451,7 +452,9 @@ function takvimCiz(araMi = false) {
     if (x.tarih !== son) {
       son = x.tarih;
       const not = tatilNotu(x.tarih);
-      html += `<div class="gun-baslik ${x.tarih === bugun() ? "bugun" : ""}">${gunAdi(x.tarih)} <span style="font-weight:500">${trTarih(x.tarih)}</span>${not ? `<span class="not">· ${h(not)}</span>` : ""}</div>`;
+      // Gün satırı renkli: bugün kırmızı, yarın altın, sonraki günler lacivert, geçmiş gri
+      const gs = x.tarih === bugun() ? "bugun" : x.tarih === gunEkle(bugun(), 1) ? "yarin" : x.tarih < bugun() ? "gecmis" : "ileri";
+      html += `<div class="gun-baslik gs-${gs}">${gunAdi(x.tarih)} <span style="font-weight:500">${trTarih(x.tarih)}</span>${not ? `<span class="not">· ${h(not)}</span>` : ""}</div>`;
     }
     html += takvimKart(x);
   }
