@@ -416,3 +416,62 @@ body.sohbet-acik main { padding: 8px 10px 150px; }
   .perde { align-items: center; }
   .pencere { border-radius: 20px; max-width: 560px; }
 }
+
+/* ================= 2026-12-06: Kurucu Avukatın istekleri ================= */
+/* Geri düğmesi: büyük, kalın, yanında "Geri" yazısı */
+.geri { display: inline-flex; align-items: center; gap: 2px; flex: none; background: rgba(255,255,255,.14); border: 0; color: #fff;
+  border-radius: 22px; padding: 5px 14px 5px 8px; font-size: 18px; font-weight: 800; cursor: pointer; line-height: 1; }
+.geri .geri-ok { font-size: 34px; font-weight: 900; line-height: .7; margin-top: -4px; }
+.geri:active { background: rgba(255,255,255,.26); }
+
+/* Ana ekran tek ekrana sığar (Android ve iPhone): selam + duruşmalar + kutular, kaydırma yok */
+body.ana-acik { overflow: hidden; }
+body.ana-acik main { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); overflow: hidden; }
+body.ana-acik .ust-logo.ana-logo { height: clamp(44px, 7.5dvh, 68px); }
+body.ana-acik .selam { margin: 0 2px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex: none; }
+body.ana-acik .selam b { font-size: clamp(16px, 2.4dvh, 20px); display: inline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.ana-acik .selam span { font-size: 13px; white-space: nowrap; }
+body.ana-acik .bugun-kart { flex: none; margin: 0; padding: 8px 12px; max-height: 26dvh; overflow-y: auto; }
+body.ana-acik .bugun-kart h3 { font-size: 13px; margin: 0 0 4px; }
+body.ana-acik .bugun-kart .satir { font-size: 14px; padding: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bugun-kart.bugun-var { border-left-color: var(--kirmizi); background: var(--kirmizi-zemin); }
+.bugun-kart.bugun-var h3 { color: var(--kirmizi); }
+.bk-muv { color: var(--soluk); }
+body.ana-acik .kutular { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 9px; }
+body.ana-acik .kutu { min-height: 0; padding: 8px 12px; border-radius: 18px; flex-direction: row; align-items: center; gap: 10px; }
+body.ana-acik .kutu.genis { grid-column: 1 / -1; }
+body.ana-acik .kutu .ik { width: clamp(38px, 6dvh, 56px); height: clamp(38px, 6dvh, 56px); flex: none; }
+body.ana-acik .kutu .ik svg { width: 60%; height: 60%; }
+body.ana-acik .kutu b { font-size: clamp(14.5px, 2.15dvh, 19px); line-height: 1.15; display: block; }
+body.ana-acik .kutu small { font-size: clamp(11.5px, 1.65dvh, 14.5px); display: block; margin-top: 2px; }
+body.ana-acik .kutu .metin { min-width: 0; }
+body.ana-acik .kutu .rozet { top: 6px; right: 8px; min-width: 24px; height: 24px; font-size: 13px; }
+body.ana-acik .kutu::after { width: 80px; height: 80px; right: -20px; bottom: -20px; }
+
+/* Ekip Sohbeti kutusu: WhatsApp yeşili */
+.r-sohbet { --r: #25d366; --r2: #075e54; }
+
+/* Ekip sohbeti ekranı: WhatsApp renkleri ve düzeni */
+:root { --sb-duvar: #efeae2; --sb-desen: rgba(0, 0, 0, .045); --sb-benim: #d9fdd3; --sb-benim-yazi: #111b21; --sb-diger: #ffffff;
+  --sb-tik: #53bdeb; --sb-gun: #ffffff; --sb-yazma: #ffffff; --wa-yesil: #00a884; --wa-baslik: #008069; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sb-duvar: #0b141a; --sb-desen: rgba(255,255,255,.03);
+  --sb-benim: #005c4b; --sb-benim-yazi: #e9edef; --sb-diger: #202c33; --sb-tik: #53bdeb; --sb-gun: #182229; --sb-yazma: #2a3942; --wa-baslik: #202c33; } }
+:root[data-theme="dark"] { --sb-duvar: #0b141a; --sb-desen: rgba(255,255,255,.03); --sb-benim: #005c4b; --sb-benim-yazi: #e9edef;
+  --sb-diger: #202c33; --sb-tik: #53bdeb; --sb-gun: #182229; --sb-yazma: #2a3942; --wa-baslik: #202c33; }
+body.sohbet-acik .ust { background: var(--wa-baslik); box-shadow: none; }
+body.sohbet-acik .sb-ana-tus { background: var(--wa-yesil); }
+body.sohbet-acik .sb-ayrac { color: #008069; }
+body.sohbet-acik .sb-eski { color: #008069; }
+body.sohbet-acik .sb-bilgi { color: #54656f; background: #ffeecd; }
+.sb-grup-avatar { width: 42px; height: 42px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  background: #dfe5e7; color: #fff; }
+.sb-grup-avatar svg { width: 28px; height: 28px; color: #8696a0; }
+#sb-alt.yaziyor { color: #b5f5d8; font-style: italic; opacity: 1; }
+
+/* Ayarlar: ekip fotoğrafları */
+.foto-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin-bottom: 6px; }
+.foto-kisi { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--kart); border: 1px solid var(--cizgi);
+  border-radius: 14px; padding: 10px 4px; cursor: pointer; font: inherit; color: var(--yazi); }
+.foto-kisi b { font-size: 13px; text-align: center; line-height: 1.2; }
+.foto-degistir { position: absolute; top: 58px; right: calc(50% - 40px); width: 26px; height: 26px; border-radius: 50%; background: var(--ana); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
