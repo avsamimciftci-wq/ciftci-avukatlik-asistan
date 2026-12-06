@@ -176,7 +176,7 @@ function sayfa(baslik, govde, { geri = true, sag = "" } = {}) {
   $("#uygulama").innerHTML = `
     ${DEMO ? `<div class="demo-serit">DENEME SÜRÜMÜ · veriler yalnızca bu tarayıcıda tutulur</div>` : ""}
     <header class="ust">
-      ${geri ? `<button class="geri" aria-label="Geri" onclick="git('${typeof geri === "string" ? geri : ""}')">‹</button>` : ""}
+      ${geri ? `<button class="geri" aria-label="Geri" onclick="git('${typeof geri === "string" ? geri : ""}')"><span class="geri-ok">‹</span><span>Geri</span></button>` : ""}
       <h1>${baslik}</h1>${sag}
     </header>
     <main id="icerik">${govde}</main>`;
@@ -189,7 +189,8 @@ function git(hedef) {
 window.git = git;
 function yonlendir() {
   clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
-  document.body.classList.remove("sohbet-acik"); window.onscroll = null;
+  document.body.classList.remove("sohbet-acik", "ana-acik"); window.onscroll = null; window.onresize = null;
+  const m = $("#icerik"); if (m) m.style.height = "";
   $$(".perde").forEach((p) => p.remove());
   if (!S.kisi) return;
   if (S.kapi) return bildirimKapisi();
@@ -293,12 +294,14 @@ const sorumluEtk = (x) => sorumluAd(x) ? `<span class="etiket kisi-etk">${h(soru
 // ---------- Ana ekran ikonları (çizgi, 24x24) ----------
 const svg = (ic) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>`;
 const IKON = {
-  takvim: svg('<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h3M7.5 17h3M13.5 13.5h3"/>'),
+  // Duruşma: hâkim tokmağı ve tabanı
+  takvim: svg('<g transform="rotate(45 13 8)"><rect x="8" y="5.5" width="10" height="5" rx="1.2"/><path d="M10.2 5.5v5M15.8 5.5v5M13 10.5v9.5"/></g><path d="M12 21.5h9.5M13.6 21.5v-2.6h6.3v2.6"/>'),
   gorevler: svg('<rect x="4" y="3.5" width="16" height="18" rx="2.5"/><path d="M9 3.5V2.8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v.7"/><path d="m8 11 1.8 1.8L13 9.5M8 16.5h8"/>'),
   isler: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4.2l2.8 1.8M9.5 2.5h5M19.5 5.5l1.5 1.5"/>'),
   sohbet: svg('<path d="M20.5 12a8 8 0 0 1-11.7 7.1L3.5 20.5l1.4-4.8A8 8 0 1 1 20.5 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" stroke-width="2.6"/>'),
   ekip: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2a5 5 0 0 1 5 4.8"/>'),
-  personel: svg('<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5a7 7 0 0 1 14 0"/><circle cx="4.8" cy="10" r="2.2"/><circle cx="19.2" cy="10" r="2.2"/><path d="M1.5 18a3.6 3.6 0 0 1 4.2-3.4M22.5 18a3.6 3.6 0 0 0-4.2-3.4"/>'),
+  // Ekip: kadın (saçlı) ve erkek (kravatlı) iş insanı
+  personel: svg('<path d="M4.4 12V8.4a3.9 3.9 0 0 1 7.8 0V12"/><circle cx="8.3" cy="8.3" r="2.4"/><path d="M1.8 21v-1a6.2 6.2 0 0 1 9.6-5.2"/><circle cx="16.2" cy="7.2" r="3"/><path d="M10.8 21v-1.4a5.4 5.4 0 0 1 10.8 0V21"/><path d="M14.7 14.5 16.2 16l1.5-1.5M16.2 16l-.8 3 .8 1 .8-1z"/>'),
   buro: svg('<path d="M3 21h18M5 21V10M19 21V10M9.5 21v-7M14.5 21v-7M2.5 10 12 3.5 21.5 10z"/>'),
   ayarlar: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
 };
@@ -312,11 +315,13 @@ function hitap(ad) {
 
 // ---------- Ana ekran ----------
 async function anaEkran() {
-  // Sayılar ve bugünün takvimi birlikte alınır; Bugün kartı varsa ayrıca "Duruşma Takvimi" kutusu gösterilmez
-  const [r, bugunkuler] = await Promise.all([
+  // En üstte her zaman duruşmalar: bugün varsa bugünküler, yoksa sıradaki duruşma günü
+  const [r, yakinDurusmalar] = await Promise.all([
     api("ben").catch(() => null),
-    benMi(...TAKVIM_ROL) ? api("takvim_liste", { bas: bugun(), bit: bugun() }).then((x) => x.kayitlar.filter((y) => y.durum === "bekliyor")).catch(() => []) : [],
+    benMi(...TAKVIM_ROL) ? api("takvim_liste", { bas: bugun(), bit: gunEkle(bugun(), 45) }).then((x) => x.kayitlar.filter((y) => y.durum === "bekliyor" && y.tur === "durusma")).catch(() => []) : [],
   ]);
+  const ilkGun = yakinDurusmalar[0]?.tarih;
+  const bugunkuler = ilkGun ? yakinDurusmalar.filter((x) => x.tarih === ilkGun) : [];
   if (r) { Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); sohbetSesKontrol(r.sayilar); }
   if (location.hash.slice(1).split("-")[0] !== "" && location.hash !== "#ana") return; // bu arada başka ekrana geçildi
   const s = S.sayilar || {}, k = S.kisi;
@@ -324,22 +329,29 @@ async function anaEkran() {
   const selam = saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar";
   // Her kutunun kendi rengi (r-*) ve çizgi ikonu var; renkler style.css'te
   const kutu = (hedef, ik, ad, alt, rozet = 0, altinMi = false, sinif = "") =>
-    `<button class="kutu r-${hedef} ${sinif}" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${IKON[hedef] || ik}</span><b>${ad}</b><small>${alt}</small></button>`;
-  const bugunKarti = bugunkuler.length ? `<div class="bugun-kart" onclick="git('takvim')">
-    <h3><span>Bugün · ${bugunkuler.length} kayıt</span><span class="tum-takvim">Tüm takvim ›</span></h3>${bugunkuler.map((x) =>
-      `<div class="satir"><b>${h(x.saat || "Son gün")}</b> · ${h(TUR_AD[x.tur])} · ${h([x.mahkeme, x.esas_no].filter(Boolean).join(" "))}${x.muvekkil ? " · " + h(x.muvekkil) : ""}${sorumluEtk(x) ? " " + sorumluEtk(x) : ""}</div>`).join("")}</div>` : "";
+    `<button class="kutu r-${hedef} ${sinif}" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${IKON[hedef] || ik}</span><span class="metin"><b>${ad}</b><small>${alt}</small></span></button>`;
+  const gunYazi = ilkGun === bugun() ? "Bugünkü duruşmalar" : ilkGun ? `Sıradaki duruşmalar · ${gunAdi(ilkGun)}` : "";
+  const bugunKarti = `<div class="bugun-kart ${ilkGun === bugun() ? "bugun-var" : ""}" onclick="git('takvim')">
+    <h3><span>${ilkGun ? h(gunYazi) + ` · ${bugunkuler.length}` : "Yakın günlerde duruşma yok"}</span><span class="tum-takvim">Takvim ›</span></h3>
+    <div class="bk-liste">${bugunkuler.map((x) =>
+      `<div class="satir"><b>${h(x.saat || "—")}</b> ${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · "))}${x.muvekkil ? ` <span class="bk-muv">· ${h(x.muvekkil)}</span>` : ""}</div>`).join("")}</div></div>`;
+  const sonKutu = !benMi("kurucu"); // kurucu dışında Ayarlar yok: son satırı Büro Bilgileri doldurur
   sayfa(`<img class="ust-logo ana-logo" src="logo-koyu-zemin.png" alt="${BURO}">`, `
-    <div class="selam"><b>${selam}, ${h(hitap(k.ad))}</b><span>${h(k.unvan || ROL_AD[k.rol])} · ${gunAdi(bugun()) === "Bugün" ? GUNLER[new Date().getDay()] + ", " + new Date().getDate() + " " + AYLAR[new Date().getMonth()] : ""}</span></div>
-    ${bugunKarti}
+    <div class="selam"><b>${selam}, ${h(hitap(k.ad))}</b><span>${GUNLER[new Date().getDay()]}, ${new Date().getDate()} ${AYLAR[new Date().getMonth()]}</span></div>
+    ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
-      ${benMi(...TAKVIM_ROL) && !bugunkuler.length ? kutu("takvim", "⚖️", "Duruşma Takvimi", s.bugun ? `Bugün ${s.bugun} kayıt` : "Duruşma, keşif, kesin süre", s.bugun, true) : ""}
-      ${kutu("gorevler", "📌", "Görevler", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `Büroda ${s.gorev} açık iş` : "Açık iş yok", s.gorev)}
-      ${benMi(...TAKVIM_ROL) ? kutu("isler", "⏰", "Yakın Tarihli İşler", s.yakin ? `7 gün içinde ${s.yakin} iş` : "Keşif, kesin süre", s.yakin, true) : ""}
-      ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Yazı, dosya, sesli mesaj", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
-      ${kutu("personel", "👥", "Ekip", "Telefon, WhatsApp, e-posta")}
-      ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, vekâletname, IBAN")}
-      ${benMi("kurucu") ? kutu("ayarlar", "⚙️", "Ayarlar", "Giriş kodları, profil, bildirimler") : ""}
+      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "⚖️", "Duruşma Takvimi", "Bütün duruşmalar, keşifler ve süreler", 0, false, "genis") : ""}
+      ${kutu("gorevler", "📌", "Görevler", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `${s.gorev} açık iş` : "Açık iş yok", s.gorev)}
+      ${benMi(...TAKVIM_ROL) ? kutu("isler", "⏰", "Yakın Tarihli İşler", s.yakin ? `Bugün-yarın ${s.yakin} iş` : "Bugün ve yarın", s.yakin, true) : ""}
+      ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Mesajlar", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
+      ${kutu("personel", "👥", "Ekip", "İletişim")}
+      ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, IBAN", 0, false, sonKutu ? "genis" : "")}
+      ${benMi("kurucu") ? kutu("ayarlar", "⚙️", "Ayarlar", "Kodlar, fotoğraflar") : ""}
     </div>`, { geri: false });
+  // Ana ekran tek ekrana sığar (Android ve iPhone): kalan yüksekliği kutular paylaşır
+  document.body.classList.add("ana-acik");
+  const ekranaSigdir = () => { const m = $("#icerik"), u = $(".ust"); if (m && u && document.body.classList.contains("ana-acik")) m.style.height = `calc(100dvh - ${Math.round(u.getBoundingClientRect().bottom + window.scrollY)}px)`; };
+  ekranaSigdir(); window.onresize = ekranaSigdir;
   // Ana ekran açıkken 30 sn'de bir yeni mesaj / iş var mı bakılır (bildirim kapalı telefonlar için de)
   clearInterval(sohbetZamanlayici);
   sohbetZamanlayici = setInterval(async () => {
@@ -521,27 +533,24 @@ window.takvimForm = takvimForm;
 async function islerEkrani() {
   if (!benMi(...TAKVIM_ROL)) return git("");
   sayfa("Yakın Tarihli İşler", `
-    <div class="bilgi">Keşif, kesin süre ve duruşma dışındaki işler. Bilgiler her gün İcra Profesörü yedeğinden (MeseYedek) kendiliğinden gelir. Hatırlatma 7, 3 ve 1 gün kala ve günü gelince herkese gider.</div>
+    <div class="bilgi">Son günü <b>bugün ve yarın</b> olan keşif, kesin süre ve diğer işler. Bilgiler her gün İcra Profesörü yedeğinden gelir; hatırlatma bir gün önce ve günü gelince herkese gider.</div>
     <div id="liste">${bos("⏳", "Yükleniyor…")}</div>`);
   try {
-    const b = bugun();
-    const { kayitlar } = await api("takvim_liste", { bas: gunEkle(b, -30), bit: gunEkle(b, 120) });
-    // Geçmişte kalıp yapılmamış (elle girilmiş) işler en üstte; İcra Profesörü'nün geçmiş kayıtları orada takip edilir
-    const isler = kayitlar.filter((x) => x.tur !== "durusma" && x.durum === "bekliyor" && (x.tarih >= b || x.kaynak !== "icraprof"));
+    const b = bugun(), yarin = gunEkle(b, 1);
+    // Yalnızca en yakın 2 gün (bugün ve yarın); diğer günler gösterilmez
+    const { kayitlar } = await api("takvim_liste", { bas: b, bit: yarin });
+    const isler = kayitlar.filter((x) => x.tur !== "durusma" && x.durum === "bekliyor");
     takvimKayitlar = isler;
-    if (!isler.length) { $("#liste").innerHTML = bos("✅", "Önümüzdeki günlerde keşif ya da kesin süreli iş yok."); return; }
+    if (!isler.length) { $("#liste").innerHTML = bos("✅", "Bugün ve yarın son günü olan iş yok."); return; }
     takvimCiz();
-    // Kartlara "N gün kaldı" ekle; ana ekrandaki sayıya giren işler (bugün … 7 gün sonra) altın çerçeveyle öne çıkar
-    let yakinSayi = 0;
     $$("#liste [data-id]").forEach((k) => {
-      const x = isler.find((y) => y.id === +k.dataset.id), n = Math.round((new Date(x.tarih + "T12:00:00") - new Date(b + "T12:00:00")) / 864e5);
+      const x = isler.find((y) => y.id === +k.dataset.id);
       const etk = document.createElement("span");
-      etk.className = "etiket " + (n < 0 ? "e-gecikti" : n <= 3 ? "e-acil" : n <= 7 ? "e-yakin" : "e-soluk");
-      etk.textContent = n < 0 ? `${-n} gün geçti` : n === 0 ? "Son gün bugün" : `${n} gün kaldı`;
+      etk.className = "etiket " + (x.tarih === b ? "e-acil" : "e-yakin");
+      etk.textContent = x.tarih === b ? "Son gün bugün" : "Son gün yarın";
       k.querySelector(".ust-satir").prepend(etk);
-      if (n >= 0 && n <= 7) { yakinSayi++; if (!k.classList.contains("bugun-vurgu")) k.classList.replace("soluk", "yakin-vurgu") || k.classList.add("yakin-vurgu"); }
+      if (x.tarih === yarin) { k.classList.remove("soluk"); k.classList.add("yakin-vurgu"); }
     });
-    if (yakinSayi) $("#liste").insertAdjacentHTML("afterbegin", `<div class="yakin-not"><span class="rozet altin">${yakinSayi}</span> iş 7 gün içinde; altın çerçeveyle işaretli.</div>`);
   } catch (e) { hata(e); }
 }
 
@@ -702,8 +711,10 @@ const SB_IKON = {
 };
 
 async function sohbetEkrani() {
-  const grupAvatar = `<img src="icons/ikon-192.png" alt="" style="width:48px;height:48px;border-radius:50%;flex:none">`; // 38 → 48 (%25)
-  sayfa(`<span class="sb-baslik" id="sb-baslik">${grupAvatar}<span><b>Çiftçi Avukatlık Ekibi</b><small>${S.kisiler.map((k) => k.ad.replace(/^(Stj\.?\s*)?Av\.?\s*/, "").split(" ")[0]).join(", ")}</small></span></span>`,
+  // WhatsApp grup başlığı gibi: grup simgesi, "Ekip Sohbeti", altında üyeler ya da "… yazıyor…"
+  const grupAvatar = `<span class="sb-grup-avatar">${IKON.personel}</span>`;
+  SB.uyeler = S.kisiler.map((k) => hitap(k.ad).replace(/^Av\.\s*/, "")).join(", ");
+  sayfa(`<span class="sb-baslik" id="sb-baslik">${grupAvatar}<span><b>Ekip Sohbeti</b><small id="sb-alt">${h(SB.uyeler)}</small></span></span>`,
     `<div class="sb-duvar" id="sohbet"><div class="sohbet-yukleniyor">${bos("⏳", "Yükleniyor…")}</div></div>
     <button class="sb-asagi" id="sb-asagi" hidden aria-label="En alta in">⌄<span class="rozet" id="sb-yeni" hidden></span></button>
     <div class="sb-yazma"><div class="sb-ic">
@@ -722,7 +733,12 @@ async function sohbetEkrani() {
   $("#sb-baslik").onclick = sohbetUyeleri;
   const m = $("#mesaj"), tus = $("#sb-tus");
   const tusGuncelle = () => { const dolu = !!m.value.trim() || !!SB.duzen; tus.innerHTML = kaydedici ? SB_IKON.dur : dolu ? SB_IKON.gonder : SB_IKON.mikrofon; tus.classList.toggle("kayit", !!kaydedici); tus.setAttribute("aria-label", dolu ? "Gönder" : "Sesli mesaj"); };
-  m.oninput = () => { m.style.height = "auto"; m.style.height = Math.min(m.scrollHeight, 140) + "px"; tusGuncelle(); };
+  let sonYazma = 0;
+  m.oninput = () => {
+    m.style.height = "auto"; m.style.height = Math.min(m.scrollHeight, 140) + "px"; tusGuncelle();
+    // "yazıyor…": en çok 3 sn'de bir sunucuya haber verilir
+    if (m.value.trim() && Date.now() - sonYazma > 3000) { sonYazma = Date.now(); api("sohbet_yaziyor").catch(() => {}); }
+  };
   m.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); tus.click(); } if (e.key === "Escape") yanitBirak(); };
   tus.onclick = async () => {
     if (kaydedici || (!m.value.trim() && !SB.duzen)) return sesKaydi(tusGuncelle);
@@ -760,7 +776,7 @@ async function sohbetEkrani() {
   window.onscroll = () => { const alt = enAltta(); $("#sb-asagi") && ($("#sb-asagi").hidden = alt); if (alt) { $("#sb-yeni") && ($("#sb-yeni").hidden = true); okunduIsaretle(); } };
   Object.assign(SB, { mesajlar: [], okuma: new Map(), alintilar: new Map(), yanit: null, duzen: null, ayrac: null, imza: "", bekleyen: [] });
   await sohbetYenile(true);
-  sohbetZamanlayici = setInterval(() => { if (!document.hidden) sohbetYenile(); }, 4000);
+  sohbetZamanlayici = setInterval(() => { if (!document.hidden) sohbetYenile(); }, 3000);
 }
 const enAltta = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
 const altaIn = (yumusak = false) => window.scrollTo({ top: document.body.scrollHeight, behavior: yumusak ? "smooth" : "auto" });
@@ -779,6 +795,10 @@ async function sohbetYenile(ilk = false, kendim = false) {
     if (ilk) SB.dahaVar = r.mesajlar.length >= 60;
     const benimSon = ilk ? (r.okuma.find((o) => o.kisi_id === S.kisi.id)?.son_id ?? 0) : null;
     SB.okuma = new Map(r.okuma.map((o) => [o.kisi_id, o.son_id]));
+    // Başlıkta "… yazıyor…" (son 6 sn içinde yazan, kendim hariç)
+    const yazanlar = r.okuma.filter((o) => o.kisi_id !== S.kisi.id && o.yaziyor_at && Date.now() - Date.parse(o.yaziyor_at) < 6500).map((o) => hitap(kisiAd(o.kisi_id)).replace(/^Av\.\s*/, ""));
+    const alt = $("#sb-alt");
+    if (alt) { alt.textContent = yazanlar.length ? `${yazanlar.join(", ")} yazıyor…` : SB.uyeler; alt.classList.toggle("yaziyor", !!yazanlar.length); }
     for (const a of r.alintilar || []) SB.alintilar.set(a.id, a);
     if (ilk) SB.ayrac = SB.mesajlar.find((x) => x.id > benimSon && x.kisi_id !== S.kisi.id)?.id ?? null;
     const altta = enAltta();
@@ -1259,6 +1279,9 @@ function ayarlarEkrani() {
       <input type="file" id="foto-dosya" accept="image/*" hidden>
     </div>
     ${benMi("kurucu") ? `<button class="kart ekip-git" onclick="git('ekip')"><span class="ik">${IKON.ekip}</span><span><b>Ekip ve Kodlar</b><br><small>Kişiler, giriş kodları, kimin bildirimi açık</small></span><span style="margin-left:auto;font-size:22px;color:var(--soluk)">›</span></button>` : ""}
+    <div class="gun-baslik">Ekip fotoğrafları</div>
+    <div class="foto-izgara" id="foto-izgara">${bos("⏳", "Yükleniyor…")}</div>
+    <input type="file" id="ekip-foto" accept="image/*" hidden>
     <div class="gun-baslik">Bildirimler</div>
     <div class="kart" style="cursor:default">
       ${izin === "granted" ? "✅ Bildirimler açık. Duruşma hatırlatmaları, yeni işler, duyurular ve sohbet mesajları bu telefona gelir."
@@ -1300,6 +1323,23 @@ function ayarlarEkrani() {
       try { await api("profil_guncelle", { telefon: e.target.telefon.value }); p.remove(); toast("Telefonunuz kaydedildi."); ayarlarEkrani(); } catch (er) { hata(er); }
     };
   };
+  // Ekip fotoğrafları: kişiye dokun → fotoğraf seç → Ekip ve sohbette görünür
+  const fotoIzgara = async () => {
+    try {
+      const { kisiler } = await api("rehber");
+      const k = $("#foto-izgara");
+      if (!k) return;
+      k.innerHTML = kisiler.map((x) => `<button class="foto-kisi" data-foto-kisi="${x.id}">${avatar(x, 72)}<span class="foto-degistir">📷</span><b>${h(hitap(x.ad).replace(/^Av\.\s*/, ""))}</b></button>`).join("");
+      $$("[data-foto-kisi]", k).forEach((b) => b.onclick = () => { $("#ekip-foto").dataset.kisi = b.dataset.fotoKisi; $("#ekip-foto").click(); });
+    } catch (e) { hata(e); }
+  };
+  $("#ekip-foto").onchange = async (e) => {
+    const d = e.target.files[0], id = +e.target.dataset.kisi; e.target.value = "";
+    if (!d || !id) return;
+    toast("Fotoğraf yükleniyor…");
+    try { await api("kisi_foto", { id, foto: await fotoYukle(d) }); toast("Fotoğraf güncellendi."); fotoIzgara(); } catch (er) { hata(er); }
+  };
+  fotoIzgara();
   $("#bildirim-ac") && ($("#bildirim-ac").onclick = async () => { await bildirimAc(); ayarlarEkrani(); });
   $("#deneme") && ($("#deneme").onclick = async () => { try { const r = await api("deneme_bildirim"); toast(r.gonderilen ? "Bildirim gönderildi." : "Bildirim gönderilemedi; bildirimleri kapatıp yeniden açın.", !r.gonderilen); } catch (e) { hata(e); } });
   $$("[name=tema]").forEach((r) => r.onchange = () => { depo.yaz("ca_tema", r.value === "oto" ? null : r.value); temaUygula(); });

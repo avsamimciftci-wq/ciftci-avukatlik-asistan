@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 // Deneme sürümü: sunucu yerine tarayıcı içinde çalışan sahte API (örnek veriler, kaydedilmez).
 (() => {
   const g = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -93,7 +93,7 @@
           sayilar: { gorev: acik.length, geciken: acik.filter((t) => t.son_tarih && t.son_tarih < bugun).length,
             bugun: takvim.filter((t) => t.tarih === bugun && t.durum === "bekliyor").length,
             duyuru: duyurular.filter((d) => !gorulme.has(d.id + ":" + ben.id)).length, sohbet: (okuma.get(ben.id) ?? 0) < sohbet.at(-1).id ? 1 : 0, sohbet_son: sohbet.at(-1).id,
-            yakin: takvim.filter((t) => t.tur !== "durusma" && t.durum === "bekliyor" && t.tarih >= bugun && t.tarih <= g(7)).length } };
+            yakin: takvim.filter((t) => t.tur !== "durusma" && t.durum === "bekliyor" && t.tarih >= bugun && t.tarih <= g(1)).length } };
       }
       case "cikis": case "abone_ol": case "deneme_bildirim": return { tamam: true, gonderilen: 0 };
       case "takvim_liste": return { kayitlar: takvim.filter((t) => t.tarih >= v.bas && t.tarih <= v.bit && (!v.benim || t.sorumlu_id === ben.id || (!t.sorumlu_id && t.kaynak === "icraprof"))).sort((a, b) => (a.tarih + (a.saat || "")).localeCompare(b.tarih + (b.saat || ""))) };
@@ -134,7 +134,7 @@
       case "duyuru_gor": gorulme.add(v.id + ":" + ben.id); return { tamam: true };
       case "duyuru_gorenler": return { gorenler: [...gorulme].filter((x) => x.startsWith(v.id + ":")).map((x) => ({ kisi_id: +x.split(":")[1], at: zaman(0, "09:00") })) };
       case "duyuru_sil": duyurular.splice(duyurular.findIndex((d) => d.id === v.id), 1); return { tamam: true };
-      case "sohbet_liste": return { mesajlar: sohbet.filter((m) => !v.once_id || m.id < v.once_id).slice(-60).map((m) => ({ ...m })), okuma: [...okuma].map(([kisi_id, son_id]) => ({ kisi_id, son_id })), alintilar: [] };
+      case "sohbet_liste": return { mesajlar: sohbet.filter((m) => !v.once_id || m.id < v.once_id).slice(-60).map((m) => ({ ...m })), okuma: [...okuma].map(([kisi_id, son_id]) => ({ kisi_id, son_id, yaziyor_at: kisi_id === 6 ? new Date().toISOString() : null })), alintilar: [] };
       case "sohbet_gonder": sohbet.push({ id: ++yeniId, kisi_id: ben.id, metin: v.metin || "", tur: v.tur || "metin", yol: v.yol || null, dosya_adi: v.dosya_adi || null, yanit_id: v.yanit_id || null, created_at: new Date().toISOString() }); okuma.set(ben.id, yeniId); return { id: yeniId };
       case "sohbet_duzenle": Object.assign(sohbet.find((m) => m.id === v.id), { metin: v.metin, duzenlendi_at: new Date().toISOString() }); return { tamam: true };
       case "sohbet_okundu": okuma.set(ben.id, v.son_id); return { tamam: true };
@@ -166,6 +166,8 @@
       case "kisi_kod_yenile": ad(v.id).kod = "ca-" + Math.random().toString(36).slice(2, 6) + "-yeni-kod0"; return { tamam: true };
       case "kisi_aktif": ad(v.id).aktif = v.aktif; return { tamam: true };
       case "cihaz_cikar": return { tamam: true };
+      case "sohbet_yaziyor": return { tamam: true };
+      case "kisi_foto": ad(v.id).foto = v.foto; return { tamam: true };
       // Deneme değerleri (gerçek bilgiler yalnızca sunucuda)
       case "buro_gizli": return { vekalet: { avukatlar: [{ ad: "Av. Örnek AVUKAT", tc: "11111111110", sicil: "00000" }], adres: "Örnek Mh. Örnek Cad. No:1 Çankaya/Ankara" }, iban: { iban: "TR00 0000 0000 0000 0000 0000 00" } };
       case "rehber": return { kisiler: kisiler.filter((k) => k.aktif).map((k, i) => ({ ...k, telefon: k.telefon || (i % 4 === 3 ? "" : `0532 ${String(100 + i * 37).padStart(3, "0")} ${10 + i} ${20 + i}`), foto_adres: k.foto || null })) };

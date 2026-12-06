@@ -465,7 +465,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       if (g.once_id) q = q.lt("id", idMi(g.once_id));
       if (g.sonra_id) q = q.gt("id", Number(g.sonra_id) || 0);
       const { data } = await q;
-      const { data: ok } = await db.from("sohbet_okuma").select("kisi_id, son_id");
+      const { data: ok } = await db.from("sohbet_okuma").select("kisi_id, son_id, yaziyor_at");
       // Yanıt verilen mesajların kısa hâli (liste dışında kalmış olabilirler)
       const yanitIdler = [...new Set((data ?? []).map((m: any) => m.yanit_id).filter(Boolean))];
       const { data: al } = yanitIdler.length
@@ -492,10 +492,15 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const yanit_id = g.yanit_id ? idMi(g.yanit_id) : null;
       const { data, error } = await db.from("sohbet").insert({ kisi_id: ben.id, metin, tur, yol, dosya_adi: yol ? dosyaAdi(g.dosya_adi) : null, yanit_id }).select("id").single();
       if (error) throw error;
-      await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: data.id });
+      await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: data.id, yaziyor_at: null });
       const ozet = tur === "metin" ? metin.slice(0, 140) : { resim: "📷 Fotoğraf", dosya: "📎 " + (dosyaAdi(g.dosya_adi) ?? "Dosya"), ses: "🎤 Sesli mesaj" }[tur as "resim"];
       await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet", haric: ben.id });
       return { id: data.id };
+    }
+    case "sohbet_yaziyor": {
+      // WhatsApp gibi "yazıyor…": son yazma anı tutulur, diğerleri 6 sn içinde görür
+      await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, yaziyor_at: new Date().toISOString() });
+      return { tamam: true };
     }
     case "sohbet_okundu": {
       const son = Number(g.son_id) || 0;
@@ -607,6 +612,16 @@ async function isle(g: any, ip: string): Promise<unknown> {
       if (error) throw error;
       return data;
     }
+    case "kisi_foto": {
+      // Kurucu Avukat, Ayarlar'dan ekibin fotoğraflarını değiştirir
+      yetki(ben, ["kurucu"]);
+      const id = idMi(g.id), foto = g.foto ? yolMu(g.foto) : null;
+      if (g.foto && !foto) throw new Hata("Fotoğraf yüklenemedi.");
+      const { data: eski } = await db.from("kisiler").select("foto").eq("id", id).maybeSingle();
+      await db.from("kisiler").update({ foto }).eq("id", id);
+      if (eski?.foto && eski.foto !== foto) await dosyaSil(eski.foto);
+      return { tamam: true };
+    }
     case "kisi_kod_yenile": {
       // Yeni kod verilir ve kişinin bütün telefonlarındaki oturum kapanır
       yetki(ben, ["kurucu"]);
@@ -641,7 +656,7 @@ async function sayilar(ben: Kisi) {
     db.from("sohbet").select("id").order("id", { ascending: false }).limit(1),
     db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle(),
     // Yakın tarihli işler: duruşma dışındaki bekleyen kayıtlar, bugünden 7 gün sonrasına kadar
-    db.from("takvim").select("id").neq("tur", "durusma").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(7)),
+    db.from("takvim").select("id").neq("tur", "durusma").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(1)), // en yakın 2 gün
   ]);
   const { data: duy } = await db.from("duyurular").select("id").gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString());
   const { data: gor } = await db.from("duyuru_gorulme").select("duyuru_id").eq("kisi_id", ben.id);
@@ -665,11 +680,11 @@ async function sayilar(ben: Kisi) {
 const bana = (_x: any, k: any) => TAKVIM.includes(k.rol);
 // Bildirim gövdesi uzarsa ilk satırlar + "… N kayıt daha"
 const satirlar = (l: string[], n = 8) => l.length > n ? [...l.slice(0, n), `… ${l.length - n} kayıt daha`].join("\n") : l.join("\n");
-// Sabah 07:30: herkese bugünkü duruşma ve işler; keşif, kesin süre ve diğer işler için 7, 3 ve 1 gün kala uyarı; geciken görevler
+// Sabah 07:30: herkese bugünkü duruşma ve işler; yarın son günü olan keşif, kesin süre ve diğer işler (en yakın 2 gün); geciken görevler
 const gunFarki = (a: string, b: string) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
 async function sabahOzet() {
   const bugun = trGun();
-  const { data: t } = await db.from("takvim").select("*").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(7)).order("tarih").order("saat");
+  const { data: t } = await db.from("takvim").select("*").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(1)).order("tarih").order("saat");
   const { data: gec } = await db.from("gorevler").select("atanan_id, baslik, son_tarih").eq("durum", "acik").lte("son_tarih", bugun);
   const kisiler = await kisiAdlari();
   let gonderilen = 0;
@@ -679,8 +694,8 @@ async function sabahOzet() {
     const benimkiler = (t ?? []).filter((x: any) => bana(x, k));
     if (takvimGoren) {
       for (const x of benimkiler.filter((x: any) => x.tarih === bugun)) satir.push("Bugün " + takvimSatir(x));
-      for (const x of benimkiler.filter((x: any) => x.tur !== "durusma" && [1, 3, 7].includes(gunFarki(bugun, x.tarih))))
-        satir.push(`⏰ ${gunFarki(bugun, x.tarih)} gün kaldı (${trTarih(x.tarih)}) · ${TUR_AD[x.tur]}: ${x.konu || x.esas_no}`);
+      for (const x of benimkiler.filter((x: any) => x.tur !== "durusma" && gunFarki(bugun, x.tarih) === 1))
+        satir.push(`⏰ Yarın son gün (${trTarih(x.tarih)}) · ${TUR_AD[x.tur]}: ${x.konu || x.esas_no}`);
     }
     if ((gec ?? []).length) satir.push(`📌 Büroda ${(gec ?? []).length} işin son günü geldi/geçti`);
     if (satir.length) gonderilen += await bildir([k.id], "☀️ Günaydın · Bugünün özeti", satirlar(satir), { sayfa: "ana" });
@@ -690,7 +705,7 @@ async function sabahOzet() {
 // Akşam 16:30: yarınki duruşma, keşif ve kesin süreler herkese
 async function aksamHatirlat() {
   const yarin = trGun(1);
-  const { data: t } = await db.from("takvim").select("*").eq("tarih", yarin).eq("durum", "bekliyor").in("tur", ["durusma", "kesif", "kesin_sure", "toplanti"]).order("saat");
+  const { data: t } = await db.from("takvim").select("*").eq("tarih", yarin).eq("durum", "bekliyor").in("tur", ["durusma", "kesif", "kesin_sure", "toplanti", "diger"]).order("saat");
   if (!t?.length) return { gonderilen: 0 };
   const kisiler = await kisiAdlari();
   let gonderilen = 0;
