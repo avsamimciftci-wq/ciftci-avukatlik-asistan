@@ -22,6 +22,9 @@ const ROL_AD = { kurucu: "Kurucu Avukat", avukat: "Avukat", stajyer: "Stajyer Av
 const TUR_AD = { durusma: "Duruşma", kesif: "Keşif", kesin_sure: "Kesin süre", toplanti: "Toplantı", diger: "Diğer" };
 // Kişi ayrımı yok: takvimi ve işleri büroda herkes görür (Kurucu Avukatın isteği, 2026-12-04)
 const TAKVIM_ROL = ["kurucu", "avukat", "stajyer", "sekreter", "muhasebe"];
+// Duruşma Takvimi yalnızca duruşma ve keşif gösterir; kesin süre, not ve diğer işler Yakın Tarihli İşler'dedir (2026-12-06)
+const DURUSMA_TUR = ["durusma", "kesif"];
+const durusmaMi = (x) => DURUSMA_TUR.includes(x.tur);
 const GOREV_VEREN = ["kurucu", "avukat", "sekreter"];
 const DUYURU_YAZAN = ["kurucu", "avukat", "sekreter"];
 const MASRAF_HEPSI = ["kurucu", "avukat", "muhasebe"];
@@ -189,7 +192,7 @@ function git(hedef) {
 window.git = git;
 function yonlendir() {
   clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
-  document.body.classList.remove("sohbet-acik", "ana-acik"); window.onscroll = null; window.onresize = null;
+  document.body.classList.remove("sohbet-acik", "ana-acik", "tek-ekran"); window.onscroll = null; window.onresize = null;
   const m = $("#icerik"); if (m) m.style.height = "";
   $$(".perde").forEach((p) => p.remove());
   if (!S.kisi) return;
@@ -340,7 +343,7 @@ async function anaEkran() {
     <div class="selam"><b>${selam}, ${h(hitap(k.ad))}</b><span>${GUNLER[new Date().getDay()]}, ${new Date().getDate()} ${AYLAR[new Date().getMonth()]}</span></div>
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
-      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "⚖️", "Duruşma Takvimi", "Bütün duruşmalar, keşifler ve süreler", 0, false, "genis") : ""}
+      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "⚖️", "Duruşma Takvimi", "Duruşmalar ve keşifler", 0, false, "genis") : ""}
       ${kutu("gorevler", "📌", "Görevler", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `${s.gorev} açık iş` : "Açık iş yok", s.gorev)}
       ${benMi(...TAKVIM_ROL) ? kutu("isler", "⏰", "Yakın Tarihli İşler", s.yakin ? `Bugün-yarın ${s.yakin} iş` : "Bugün ve yarın", s.yakin, true) : ""}
       ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Mesajlar", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
@@ -406,7 +409,7 @@ async function takvimEkrani() {
       $("#liste").innerHTML = bos("🔍", "En az iki harf yazın.");
       let z;
       $("#ara").oninput = (e) => { clearTimeout(z); z = setTimeout(async () => {
-        try { takvimKayitlar = (await api("takvim_ara", { metin: e.target.value })).kayitlar; takvimCiz(true); } catch (er) { hata(er); }
+        try { takvimKayitlar = (await api("takvim_ara", { metin: e.target.value })).kayitlar.filter(durusmaMi); takvimCiz(true); } catch (er) { hata(er); }
       }, 350); };
       return;
     }
@@ -419,6 +422,7 @@ async function takvimEkrani() {
       const eski = (await api("takvim_liste", { bas: gunEkle(b, -30), bit: gunEkle(b, -1), benim: takvimSekme === "benim" })).kayitlar.filter((x) => x.durum === "bekliyor" && x.kaynak !== "icraprof");
       kayitlar = [...eski, ...kayitlar];
     }
+    kayitlar = kayitlar.filter(durusmaMi);
     takvimKayitlar = takvimSekme === "gecmis" ? kayitlar.reverse() : kayitlar;
     takvimCiz();
   } catch (e) { hata(e); }
@@ -539,7 +543,7 @@ async function islerEkrani() {
     const b = bugun(), yarin = gunEkle(b, 1);
     // Yalnızca en yakın 2 gün (bugün ve yarın); diğer günler gösterilmez
     const { kayitlar } = await api("takvim_liste", { bas: b, bit: yarin });
-    const isler = kayitlar.filter((x) => x.tur !== "durusma" && x.durum === "bekliyor");
+    const isler = kayitlar.filter((x) => !durusmaMi(x) && x.durum === "bekliyor");
     takvimKayitlar = isler;
     if (!isler.length) { $("#liste").innerHTML = bos("✅", "Bugün ve yarın son günü olan iş yok."); return; }
     takvimCiz();
@@ -1290,12 +1294,33 @@ function buroEkrani() {
 }
 
 // ---------- Ekip: personelin iletişim bilgileri (ana ekrandaki Ekip kutusu) ----------
+// Kaydırmadan tek ekrana sığar: her kişi bir satır, sağda yuvarlak WhatsApp / Ara / SMS / E-posta düğmeleri
+const ILETISIM_IKON = {
+  wa: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.2z"/></svg>',
+  tel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
+  sms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+  ep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></svg>',
+};
 async function personelEkrani() {
-  sayfa("Ekip", `<div class="personel">${bos("⏳", "Yükleniyor…")}</div>`);
+  sayfa("Ekip", `<div class="ekip-liste" id="ekip-liste">${bos("⏳", "Yükleniyor…")}</div>`);
+  document.body.classList.add("tek-ekran");
+  const sigdir = () => { const m = $("#icerik"), u = $(".ust"); if (m && u && document.body.classList.contains("tek-ekran")) m.style.height = `calc(100dvh - ${Math.round(u.getBoundingClientRect().bottom + window.scrollY)}px)`; };
+  sigdir(); window.onresize = sigdir;
   try {
     const { kisiler } = await api("rehber");
-    const k = $(".personel");
-    if (k) k.innerHTML = `<div class="alt" style="margin:0 2px 10px">Çiftçi Avukatlık Bürosu · ${kisiler.length} kişi</div>${rehberHtml(kisiler)}`;
+    const k = $("#ekip-liste");
+    if (!k) return;
+    k.innerHTML = kisiler.map((x) => {
+      const n = telUluslararasi(x.telefon), ep = kisiEposta(x.ad);
+      const tus = (cls, href, ad, var_ = !!n) => var_
+        ? `<a class="ek-tus ${cls}" href="${href}" ${cls === "wa" ? 'target="_blank" rel="noopener"' : ""} aria-label="${ad} · ${h(x.ad)}" title="${ad}">${ILETISIM_IKON[cls]}</a>`
+        : `<span class="ek-tus pasif" title="${ad}: bilgi girilmemiş">${ILETISIM_IKON[cls]}</span>`;
+      return `<div class="ek-satir">
+        ${avatar(x, 46)}
+        <div class="ek-bilgi"><b>${h(x.ad)}${x.id === S.kisi.id ? " <small>(siz)</small>" : ""}</b><span>${h(x.unvan || ROL_AD[x.rol])}${x.telefon ? " · " + h(telGoster(x.telefon)) : ""}</span></div>
+        <div class="ek-tuslar">${tus("wa", `https://wa.me/${n}`, "WhatsApp")}${tus("tel", `tel:+${n}`, "Ara")}${tus("sms", `sms:+${n}`, "SMS")}${tus("ep", `mailto:${ep}`, "E-posta", !!ep)}</div>
+      </div>`;
+    }).join("");
   } catch (e) { hata(e); }
 }
 

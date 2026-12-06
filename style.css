@@ -485,3 +485,23 @@ body.sohbet-acik .sb-bilgi { color: #54656f; background: #ffeecd; }
 .sb-sonuc-ust { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
 .sb-sonuc-ust small { color: var(--soluk); white-space: nowrap; }
 .sb-sonuc-metin { display: block; margin-top: 3px; font-size: 15px; }
+
+/* Ekip ekranı: kaydırmadan tek ekrana sığar; satırlar kalan yüksekliği paylaşır */
+body.tek-ekran { overflow: hidden; }
+body.tek-ekran main { display: flex; flex-direction: column; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); overflow: hidden; }
+.ekip-liste { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.ek-satir { flex: 1 1 0; min-height: 0; max-height: 96px; display: flex; align-items: center; gap: 10px; background: var(--kart); border: 1px solid var(--cizgi);
+  border-radius: 14px; padding: 6px 10px; box-shadow: var(--golge); }
+.ek-satir .avatar { width: clamp(34px, 5.5dvh, 48px) !important; height: clamp(34px, 5.5dvh, 48px) !important; font-size: clamp(13px, 2dvh, 17px) !important; }
+.ek-bilgi { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ek-bilgi b { font-size: clamp(14px, 2dvh, 16.5px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ek-bilgi b small { font-weight: 400; color: var(--soluk); font-size: 12px; }
+.ek-bilgi span { font-size: clamp(11.5px, 1.6dvh, 13.5px); color: var(--soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ek-tuslar { flex: none; display: flex; gap: 5px; }
+.ek-tus { width: clamp(32px, 5dvh, 42px); height: clamp(32px, 5dvh, 42px); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; }
+.ek-tus svg { width: 55%; height: 55%; }
+.ek-tus.wa { background: #1f9e55; }
+.ek-tus.tel { background: #2f5d9a; }
+.ek-tus.sms { background: #6a4c9c; }
+.ek-tus.ep { background: #a8322a; }
+.ek-tus.pasif { background: var(--ana-acik); color: var(--soluk); opacity: .6; }
