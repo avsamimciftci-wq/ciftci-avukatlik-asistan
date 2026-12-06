@@ -512,3 +512,12 @@ body.ana-acik .kutu.r-takvim .ik { width: clamp(46px, 8dvh, 72px); height: clamp
 .sb-grup-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .sb-grup-avatar:has(img) { background: none; }
 .kutu .ik .ik-resim { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+/* Takvim gün satırları: bugün / yarın / sonraki günler / geçmiş farklı renkte (2026-12-06) */
+.gun-baslik.gs-bugun, .gun-baslik.gs-yarin, .gun-baslik.gs-ileri, .gun-baslik.gs-gecmis {
+  margin: 16px 0 8px; padding: 7px 12px; border-radius: 10px; font-size: 14.5px; letter-spacing: .5px; color: #fff; }
+.gun-baslik.gs-bugun  { background: linear-gradient(90deg, #b42318, #d0453a); box-shadow: 0 2px 8px rgba(180,35,24,.3); }
+.gun-baslik.gs-yarin  { background: linear-gradient(90deg, #9c7a3c, #c49a4c); }
+.gun-baslik.gs-ileri  { background: #3f5468; }
+.gun-baslik.gs-gecmis { background: var(--ana-acik); color: var(--soluk); }
+.gun-baslik.gs-bugun .not, .gun-baslik.gs-yarin .not, .gun-baslik.gs-ileri .not { color: #ffe3b0; }
