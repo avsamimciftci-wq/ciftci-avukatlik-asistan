@@ -1496,7 +1496,27 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !DEM
     if (e.data.sayfa === "sohbet" && ekran === "sohbet") sohbetYenile();
     else if (!ekran || ekran === "ana") anaEkran();
   });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) navigator.serviceWorker.controller?.postMessage({ tip: "temizle" }); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { navigator.serviceWorker.controller?.postMessage({ tip: "temizle" }); surumDenetle(); } });
+  surumDenetle();
+}
+// ---------- Yeni sürüm denetimi ----------
+// Telefonda "kapatıp açmak" çoğu zaman uygulamayı yeniden yüklemez (arka planda kaldığı yerden sürer).
+// Uygulama her açılışta ve her ön plana gelişinde yayındaki sürüme bakar; yeni sürüm varsa kendini yeniler.
+let acilisSurumu = null, surumDenetleniyor = false;
+async function surumDenetle() {
+  if (surumDenetleniyor) return;
+  surumDenetleniyor = true;
+  try {
+    const t = await (await fetch("sw.js?t=" + Date.now(), { cache: "no-store" })).text();
+    const s = (t.match(/SURUM = "([^"]+)"/) || [])[1];
+    if (!s) return;
+    if (!acilisSurumu) { acilisSurumu = window.SURUM = s; return; }
+    if (s !== acilisSurumu) {
+      const kayit = await navigator.serviceWorker?.getRegistration();
+      await kayit?.update().catch(() => {});
+      location.reload();
+    }
+  } catch {} finally { surumDenetleniyor = false; }
 }
 if (DEMO) {
   const s = document.createElement("script");

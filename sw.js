@@ -1,5 +1,5 @@
 // Bildirimleri gösterir ve uygulama kabuğunu önbellekte tutar.
-const SURUM = "ca-v25";
+const SURUM = "ca-v26";
 const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "logo.png", "logo-koyu-zemin.png", "icons/ikon-192.png", "icons/durusma.png", "icons/ekip.svg"];
 
 self.addEventListener("install", (e) => {
