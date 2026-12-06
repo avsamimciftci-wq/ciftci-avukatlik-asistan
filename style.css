@@ -505,3 +505,8 @@ body.tek-ekran main { display: flex; flex-direction: column; padding: 8px 10px c
 .ek-tus.sms { background: #6a4c9c; }
 .ek-tus.ep { background: #a8322a; }
 .ek-tus.pasif { background: var(--ana-acik); color: var(--soluk); opacity: .6; }
+
+/* Duruşma Takvimi kutusu: kendi resim simgesi (daire zemin yerine yuvarlak köşeli resim) */
+.kutu.r-takvim .ik { background: none; box-shadow: 0 3px 8px rgba(0,0,0,.25); border-radius: 22%; overflow: hidden; }
+body.ana-acik .kutu.r-takvim .ik { width: clamp(46px, 8dvh, 72px); height: clamp(46px, 8dvh, 72px); }
+.kutu .ik .ik-resim { width: 100%; height: 100%; display: block; object-fit: cover; }
