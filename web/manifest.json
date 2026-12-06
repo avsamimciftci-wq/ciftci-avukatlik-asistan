@@ -1,7 +1,7 @@
 ﻿{
   "name": "Çiftçi Avukatlık Bürosu Asistanı",
   "short_name": "Çiftçi Avukatlık",
-  "description": "Çiftçi Avukatlık Bürosu iç asistanı: duruşma takvimi, görevler, duyuru, ekip sohbeti, masraf ve avans",
+  "description": "Çiftçi Avukatlık Bürosu iç asistanı: duruşma takvimi, görevler, ekip sohbeti",
   "lang": "tr",
   "start_url": "./",
   "scope": "./",
@@ -10,7 +10,6 @@
   "theme_color": "#2b2a29",
   "icons": [
     { "src": "icons/ikon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/ikon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icons/ikon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
