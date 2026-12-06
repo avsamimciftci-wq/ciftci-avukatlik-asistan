@@ -297,8 +297,8 @@ const sorumluEtk = (x) => sorumluAd(x) ? `<span class="etiket kisi-etk">${h(soru
 // ---------- Ana ekran ikonları (çizgi, 24x24) ----------
 const svg = (ic) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>`;
 const IKON = {
-  // Duruşma: hâkim tokmağı ve tabanı
-  takvim: svg('<g transform="rotate(45 13 8)"><rect x="8" y="5.5" width="10" height="5" rx="1.2"/><path d="M10.2 5.5v5M15.8 5.5v5M13 10.5v9.5"/></g><path d="M12 21.5h9.5M13.6 21.5v-2.6h6.3v2.6"/>'),
+  // Duruşma: Kurucu Avukatın seçtiği duruşma salonu simgesi (2026-12-06)
+  takvim: '<img class="ik-resim" src="icons/durusma.png" alt="">',
   gorevler: svg('<rect x="4" y="3.5" width="16" height="18" rx="2.5"/><path d="M9 3.5V2.8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v.7"/><path d="m8 11 1.8 1.8L13 9.5M8 16.5h8"/>'),
   isler: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4.2l2.8 1.8M9.5 2.5h5M19.5 5.5l1.5 1.5"/>'),
   sohbet: svg('<path d="M20.5 12a8 8 0 0 1-11.7 7.1L3.5 20.5l1.4-4.8A8 8 0 1 1 20.5 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" stroke-width="2.6"/>'),

@@ -1,6 +1,6 @@
 // Bildirimleri gösterir ve uygulama kabuğunu önbellekte tutar.
-const SURUM = "ca-v22";
-const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "logo.png", "logo-koyu-zemin.png", "icons/ikon-192.png"];
+const SURUM = "ca-v23";
+const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "logo.png", "logo-koyu-zemin.png", "icons/ikon-192.png", "icons/durusma.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(SURUM)
