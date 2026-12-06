@@ -71,6 +71,7 @@
   ];
   const okuma = new Map([[1, 7], [2, 9], [3, 9], [4, 7], [5, 9], [6, 7], [7, 9], [8, 9], [9, 7], [10, 7]]);
   let yeniId = 1000;
+  const yildizlar = new Set([3]);
   const ad = (id) => kisiler.find((k) => k.id === id);
   const H = (m) => { throw new Error(m); };
 
@@ -134,7 +135,7 @@
       case "duyuru_gor": gorulme.add(v.id + ":" + ben.id); return { tamam: true };
       case "duyuru_gorenler": return { gorenler: [...gorulme].filter((x) => x.startsWith(v.id + ":")).map((x) => ({ kisi_id: +x.split(":")[1], at: zaman(0, "09:00") })) };
       case "duyuru_sil": duyurular.splice(duyurular.findIndex((d) => d.id === v.id), 1); return { tamam: true };
-      case "sohbet_liste": return { mesajlar: sohbet.filter((m) => !v.once_id || m.id < v.once_id).slice(-60).map((m) => ({ ...m })), okuma: [...okuma].map(([kisi_id, son_id]) => ({ kisi_id, son_id, yaziyor_at: kisi_id === 6 ? new Date().toISOString() : null })), alintilar: [] };
+      case "sohbet_liste": return { mesajlar: sohbet.filter((m) => !v.once_id || m.id < v.once_id).slice(-60).map((m) => ({ ...m })), okuma: [...okuma].map(([kisi_id, son_id]) => ({ kisi_id, son_id, yaziyor_at: kisi_id === 6 ? new Date().toISOString() : null })), alintilar: [], yildizlar: [...yildizlar] };
       case "sohbet_gonder": sohbet.push({ id: ++yeniId, kisi_id: ben.id, metin: v.metin || "", tur: v.tur || "metin", yol: v.yol || null, dosya_adi: v.dosya_adi || null, yanit_id: v.yanit_id || null, created_at: new Date().toISOString() }); okuma.set(ben.id, yeniId); return { id: yeniId };
       case "sohbet_duzenle": Object.assign(sohbet.find((m) => m.id === v.id), { metin: v.metin, duzenlendi_at: new Date().toISOString() }); return { tamam: true };
       case "sohbet_okundu": okuma.set(ben.id, v.son_id); return { tamam: true };
@@ -167,6 +168,9 @@
       case "kisi_aktif": ad(v.id).aktif = v.aktif; return { tamam: true };
       case "cihaz_cikar": return { tamam: true };
       case "sohbet_yaziyor": return { tamam: true };
+      case "sohbet_yildiz": if (v.yildiz) yildizlar.add(v.id); else yildizlar.delete(v.id); return { tamam: true };
+      case "sohbet_yildizlilar": return { mesajlar: sohbet.filter((m) => yildizlar.has(m.id)).reverse(), idler: [...yildizlar] };
+      case "sohbet_ara": { const s = String(v.metin || "").toLocaleLowerCase("tr"); return { mesajlar: s.length < 2 ? [] : sohbet.filter((m) => (m.metin + " " + (m.dosya_adi || "")).toLocaleLowerCase("tr").includes(s)).reverse() }; }
       case "kisi_foto": ad(v.id).foto = v.foto; return { tamam: true };
       // Deneme değerleri (gerçek bilgiler yalnızca sunucuda)
       case "buro_gizli": return { vekalet: { avukatlar: [{ ad: "Av. Örnek AVUKAT", tc: "11111111110", sicil: "00000" }], adres: "Örnek Mh. Örnek Cad. No:1 Çankaya/Ankara" }, iban: { iban: "TR00 0000 0000 0000 0000 0000 00" } };
