@@ -471,7 +471,11 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const { data: al } = yanitIdler.length
         ? await db.from("sohbet").select("id, kisi_id, metin, tur, dosya_adi").in("id", yanitIdler)
         : { data: [] as any[] };
-      return { mesajlar: (data ?? []).reverse(), okuma: ok ?? [], alintilar: al ?? [] };
+      const mesajIdler = (data ?? []).map((m: any) => m.id);
+      const { data: yz } = mesajIdler.length
+        ? await db.from("sohbet_yildiz").select("mesaj_id").eq("kisi_id", ben.id).in("mesaj_id", mesajIdler)
+        : { data: [] as any[] };
+      return { mesajlar: (data ?? []).reverse(), okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id) };
     }
     case "sohbet_duzenle": {
       // WhatsApp gibi: kendi yazı mesajını 15 dakika içinde düzenleyebilir
@@ -496,6 +500,26 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const ozet = tur === "metin" ? metin.slice(0, 140) : { resim: "📷 Fotoğraf", dosya: "📎 " + (dosyaAdi(g.dosya_adi) ?? "Dosya"), ses: "🎤 Sesli mesaj" }[tur as "resim"];
       await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet", haric: ben.id });
       return { id: data.id };
+    }
+    // ----- WhatsApp gibi: yıldızlı mesajlar ve sohbette arama -----
+    case "sohbet_yildiz": {
+      const mesaj_id = idMi(g.id);
+      if (g.yildiz) await db.from("sohbet_yildiz").upsert({ kisi_id: ben.id, mesaj_id }, { ignoreDuplicates: true });
+      else await db.from("sohbet_yildiz").delete().eq("kisi_id", ben.id).eq("mesaj_id", mesaj_id);
+      return { tamam: true };
+    }
+    case "sohbet_yildizlilar": {
+      const { data: y } = await db.from("sohbet_yildiz").select("mesaj_id").eq("kisi_id", ben.id).order("at", { ascending: false }).limit(200);
+      const idler = (y ?? []).map((x: any) => x.mesaj_id);
+      if (!idler.length) return { mesajlar: [], idler: [] };
+      const { data } = await db.from("sohbet").select("*").in("id", idler);
+      return { mesajlar: (data ?? []).sort((a: any, b: any) => b.id - a.id), idler };
+    }
+    case "sohbet_ara": {
+      const s = temiz(g.metin, 60).replace(/[%,()]/g, " ").trim();
+      if (s.length < 2) return { mesajlar: [] };
+      const { data } = await db.from("sohbet").select("*").or(`metin.ilike.%${s}%,dosya_adi.ilike.%${s}%`).order("id", { ascending: false }).limit(50);
+      return { mesajlar: data ?? [] };
     }
     case "sohbet_yaziyor": {
       // WhatsApp gibi "yazıyor…": son yazma anı tutulur, diğerleri 6 sn içinde görür
