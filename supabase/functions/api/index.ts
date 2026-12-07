@@ -708,7 +708,7 @@ const satirlar = (l: string[], n = 8) => l.length > n ? [...l.slice(0, n), `… 
 const gunFarki = (a: string, b: string) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
 async function sabahOzet() {
   const bugun = trGun();
-  const { data: t } = await db.from("takvim").select("*").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(1)).order("tarih").order("saat");
+  const { data: t } = await db.from("takvim").select("*").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(2)).order("tarih").order("saat");
   const { data: gec } = await db.from("gorevler").select("atanan_id, baslik, son_tarih").eq("durum", "acik").lte("son_tarih", bugun);
   const kisiler = await kisiAdlari();
   let gonderilen = 0;
@@ -718,8 +718,9 @@ async function sabahOzet() {
     const benimkiler = (t ?? []).filter((x: any) => bana(x, k));
     if (takvimGoren) {
       for (const x of benimkiler.filter((x: any) => x.tarih === bugun)) satir.push("Bugün " + takvimSatir(x));
-      for (const x of benimkiler.filter((x: any) => !["durusma", "kesif"].includes(x.tur) && gunFarki(bugun, x.tarih) === 1))
-        satir.push(`⏰ Yarın son gün (${trTarih(x.tarih)}) · ${TUR_AD[x.tur]}: ${x.konu || x.esas_no}`);
+      // Süreli işler: süre dolmadan 2 gün önce, 1 gün önce (bugünküler yukarıda "Bugün" olarak) — Kurucu Avukatın isteği 2026-12-07
+      for (const x of benimkiler.filter((x: any) => !["durusma", "kesif"].includes(x.tur) && [1, 2].includes(gunFarki(bugun, x.tarih))))
+        satir.push(`⏰ ${gunFarki(bugun, x.tarih) === 2 ? "Süre dolmasına 2 gün kaldı" : "Yarın son gün"} (${trTarih(x.tarih)}) · ${TUR_AD[x.tur]}: ${x.konu || x.esas_no}`);
     }
     if ((gec ?? []).length) satir.push(`📌 Büroda ${(gec ?? []).length} işin son günü geldi/geçti`);
     if (satir.length) gonderilen += await bildir([k.id], "☀️ Günaydın · Bugünün özeti", satirlar(satir), { sayfa: "ana" });

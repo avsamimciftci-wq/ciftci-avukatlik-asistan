@@ -79,6 +79,20 @@ kayıtlar) bir yerde olabilir. Bulursan aktarıma ekle, `-Kuru` ile dene, sonucu
 Ayrıca: 8 Aralık duruşmaları iki kez var (biri `iptal`, biri `bekliyor`); kaynak_id biçimi değişmiş olabilir, eski kopyaları
 temizlemeyi düşün (iptal olanlar ekranda soluk görünüyor, hatırlatmaya girmiyor).
 
+## Yeni istek (2026-12-07, Kurucu Avukat): tutanak / ara karar / tensip zaptındaki süreler
+Duruşma tutanakları, ara kararlar ve tensip zaptlarındaki süreli işler (delil bildirme, tanık listesi, eksik harç ikmali,
+gider avansı, beyan/cevap süresi vb.) okunacak, son gün hesaplanacak ve süre dolmadan 2 gün önce herkese bildirim gidecek
+(2 gün önce bildirim sunucuda hazır: sabah özeti "Süre dolmasına 2 gün kaldı" yazar; yeni kayıtlar `kesin_sure` türünde gelmeli).
+1. **Önce keşif (salt okunur):** yedekte belge metni var mı? `yedek_sema.ps1` ile evrak/belge/UYAP evrakı tablolarına bak
+   (bytea ya da metin sütunları, dosya yolu tutan sütunlar), `durusmalar.aciklama` gibi serbest metinlerde ara karar özeti
+   yazılıyor mu? İcra Profesörü UYAP evraklarını diskte ayrı bir klasörde tutuyor olabilir (`C:\Program Files\Mese`, `D:\` altında
+   .udf/.pdf ara). Bulguları buraya yaz ve Kurucu Avukata göster; belge içeriği bu notlara yazılmaz.
+2. Okuma Claude API ile yapılacaksa Kurucu Avukat API anahtarı oluşturacak (anahtarı oturum girmez; kullanıcı kendisi
+   `ANTHROPIC_API_KEY` olarak tanımlar). Yalnızca yeni/değişen belgeler okunur (belge kimliğiyle bir kez); çıkarılan her iş
+   kaynak_id `s:<belge>#<sıra>` ile `kesin_sure` olarak gönderilir, konuya dayanak cümle yazılır.
+3. Son gün: tefhim/duruşmada verilen süreler duruşma tarihinden; tebliğden işleyenler tebliğ tarihinden (yoksa konuya
+   "tebliğ tarihine göre kontrol edin" yazılır). HMK 92-93 (tatil/hafta sonu → sonraki iş günü) ve adli tatil (20 Tem–31 Ağu → 7 Eyl).
+
 ## Altyapı
 - Uygulama: https://avsamimciftci-wq.github.io/ciftci-avukatlik-asistan/
 - Supabase projesi: `ciftci-avukatlik` (Frankfurt). Supabase CLI komutlarında `--remote` gerekir; bu makinede `npx supabase login` ile bir kez giriş yapılmalı.
