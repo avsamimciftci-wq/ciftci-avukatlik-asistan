@@ -254,6 +254,12 @@ async function takvimAktar(g: any) {
     if (error) throw error;
     eklenen += Math.min(500, yeniler.length - i);
   }
+  // Gündüz (07–21) yapılan aktarımda bugüne/yarına düşen yeni kayıtlar anında herkese bildirilir; gece gelenler sabah özetinde
+  const saatTR = Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", hour12: false }));
+  const yakinYeni = yeniler.filter((x) => x.tarih >= trGun() && x.tarih <= trGun(1));
+  if (saatTR >= 7 && saatTR < 21 && yakinYeni.length && yakinYeni.length <= 30)
+    await bildir("hepsi", `🆕 ${yakinYeni.length} yeni kayıt · bugün/yarın`, satirlar(yakinYeni.map((x) => `${trTarih(x.tarih)} ` + takvimSatir(x))),
+      { sayfa: yakinYeni.every((x) => ["durusma", "kesif"].includes(x.tur)) ? "takvim" : "isler" });
   // Aralıkta olup artık gelmeyen, hâlâ bekleyen kayıtlar: İcra Profesörü'nde silinmiş
   const silinen = aralikta.filter((r) => !gelen.has(r.kaynak_id) && r.durum === "bekliyor").map((r) => r.id);
   for (let i = 0; i < silinen.length; i += 200) {
@@ -710,9 +716,12 @@ async function sabahOzet() {
   const bugun = trGun();
   const { data: t } = await db.from("takvim").select("*").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(2)).order("tarih").order("saat");
   const { data: gec } = await db.from("gorevler").select("atanan_id, baslik, son_tarih").eq("durum", "acik").lte("son_tarih", bugun);
+  // Son 24 saatte İcra Profesörü'nden gelen yeni kayıtlar (gece aktarımı bildirimsiz yapılır, burada duyurulur)
+  const { data: yeni } = await db.from("takvim").select("*").eq("kaynak", KAYNAK).eq("durum", "bekliyor").gte("tarih", bugun)
+    .gte("created_at", new Date(Date.now() - 864e5).toISOString()).order("tarih").order("saat").limit(50);
   const kisiler = await kisiAdlari();
   let gonderilen = 0;
-  for (const k of kisiler as any[]) {
+  await Promise.all((kisiler as any[]).map(async (k) => {
     const satir: string[] = [];
     const takvimGoren = TAKVIM.includes(k.rol);
     const benimkiler = (t ?? []).filter((x: any) => bana(x, k));
@@ -722,9 +731,10 @@ async function sabahOzet() {
       for (const x of benimkiler.filter((x: any) => !["durusma", "kesif"].includes(x.tur) && [1, 2].includes(gunFarki(bugun, x.tarih))))
         satir.push(`⏰ ${gunFarki(bugun, x.tarih) === 2 ? "Süre dolmasına 2 gün kaldı" : "Yarın son gün"} (${trTarih(x.tarih)}) · ${TUR_AD[x.tur]}: ${x.konu || x.esas_no}`);
     }
+    if (takvimGoren && (yeni ?? []).length) satir.push(`🆕 İcra Profesörü'nden ${(yeni ?? []).length} yeni kayıt: ` + (yeni ?? []).slice(0, 3).map((x: any) => `${trTarih(x.tarih)} ${TUR_AD[x.tur]}`).join(", "));
     if ((gec ?? []).length) satir.push(`📌 Büroda ${(gec ?? []).length} işin son günü geldi/geçti`);
     if (satir.length) gonderilen += await bildir([k.id], "☀️ Günaydın · Bugünün özeti", satirlar(satir), { sayfa: "ana" });
-  }
+  }));
   return { gonderilen };
 }
 // Akşam 16:30: yarınki duruşma, keşif ve kesin süreler herkese
@@ -734,10 +744,10 @@ async function aksamHatirlat() {
   if (!t?.length) return { gonderilen: 0 };
   const kisiler = await kisiAdlari();
   let gonderilen = 0;
-  for (const k of kisiler as any[]) {
+  await Promise.all((kisiler as any[]).map(async (k) => {
     const liste = t.filter((x: any) => bana(x, k));
     if (liste.length) gonderilen += await bildir([k.id], `📅 Yarın ${liste.length} kayıt var`, satirlar(liste.map(takvimSatir)), { sayfa: "takvim" });
-  }
+  }));
   return { gonderilen };
 }
 
