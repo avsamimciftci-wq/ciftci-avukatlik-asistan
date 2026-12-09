@@ -329,6 +329,8 @@ async function anaEkran() {
   if (r) { Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); sohbetSesKontrol(r.sayilar); }
   if (location.hash.slice(1).split("-")[0] !== "" && location.hash !== "#ana") return; // bu arada başka ekrana geçildi
   const s = S.sayilar || {}, k = S.kisi;
+  // Telefon ana ekranındaki uygulama simgesinde açık görev + bugün/yarın iş sayısı (Android ve iPhone)
+  try { const n = (s.gorev || 0) + (benMi(...TAKVIM_ROL) ? s.yakin || 0 : 0); n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.(); } catch {}
   const saat = new Date().getHours();
   const selam = saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar";
   // Her kutunun kendi rengi (r-*) ve çizgi ikonu var; renkler style.css'te

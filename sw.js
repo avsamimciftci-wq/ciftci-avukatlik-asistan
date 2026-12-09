@@ -1,5 +1,5 @@
 // Bildirimleri gösterir ve uygulama kabuğunu önbellekte tutar.
-const SURUM = "ca-v26";
+const SURUM = "ca-v27";
 const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "logo.png", "logo-koyu-zemin.png", "icons/ikon-192.png", "icons/durusma.png", "icons/ekip.svg"];
 
 self.addEventListener("install", (e) => {
@@ -43,7 +43,7 @@ self.addEventListener("push", (e) => {
 
 async function temizle() {
   try { for (const b of await self.registration.getNotifications()) b.close(); } catch {}
-  try { await self.navigator.clearAppBadge?.(); } catch {}
+  // Simge rozetini uygulama ana ekranda açık görev + yakın iş sayısına göre kendisi ayarlar
 }
 self.addEventListener("message", (e) => { if (e.data?.tip === "temizle") e.waitUntil(temizle()); });
 
