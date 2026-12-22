@@ -883,3 +883,11 @@ body.ana-acik .kutu.r-sohbet .kalabalik-sar, body.ana-acik .kutu.r-personel .kal
 .uyeler-tek.iki-satir .ek-tus svg { width: calc(22px * var(--t)); height: calc(22px * var(--t)); }
 .uyeler-tek.iki-satir .ek-tus-ad { display: inline; }
 .uyeler-tek.iki-satir .ek-bilgi b, .uyeler-tek.iki-satir .ek-bilgi span, .uyeler-tek.iki-satir .ek-bilgi .ek-eposta { white-space: normal; }
+/* Ekip penceresi: en üstte turuncu Geri tuşu */
+.uyeler-ust { display: flex; align-items: center; gap: 10px; margin: 2px 0 calc(8px * var(--o, 1)); flex: none; }
+.uyeler-ust h2 { margin: 0 !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: calc(18px * var(--t, 1)) !important; }
+.geri.uyeler-geri { background: #e8590c; color: #fff; font-size: 21.6px; padding: 6px 17px 6px 10px; border-radius: 26px; gap: 3px; box-shadow: 0 2px 6px rgba(232, 89, 12, .45); }
+.geri.uyeler-geri .geri-ok { font-size: 41px; }
+.geri.uyeler-geri:active { background: #c94c08; }
+.uyeler-pencere .tutamak { display: none; }
+.uyeler-ust h2 { white-space: normal !important; line-height: 1.15; } .uyeler-ust h2 small { display: block; font-size: .68em; }

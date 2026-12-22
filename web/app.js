@@ -1345,9 +1345,9 @@ async function sohbetUyeleri() {
   try {
     const { kisiler } = await api("rehber");
     // Bütün personel kaydırmadan tek ekrana sığar (Android, iPhone, küçük telefonlar): sığmazsa satırlar küçülür
-    const p = pencere(`<div class="uyeler-tek ${kisiler.length <= 6 ? "iki-satir" : ""}"><h2>Çiftçi Avukatlık Ekibi <small>· ${kisiler.length} kişi</small></h2>
-      <div class="ekip-liste">${ekipSatirlari(kisiler)}</div>
-      <button class="dugme ikincil tam" data-kapat>Kapat</button></div>`);
+    // En üstte turuncu Geri tuşu (alttaki Kapat kaldırıldı — Kurucu Avukat, 2026-12-22)
+    const p = pencere(`<div class="uyeler-tek ${kisiler.length <= 6 ? "iki-satir" : ""}"><div class="uyeler-ust"><button class="geri uyeler-geri" data-kapat aria-label="Geri"><span class="geri-ok">‹</span><span>Geri</span></button><h2>Çiftçi Avukatlık Ekibi <small>· ${kisiler.length} kişi</small></h2></div>
+      <div class="ekip-liste">${ekipSatirlari(kisiler)}</div></div>`);
     const kutu = $(".uyeler-tek", p), pen = kutu?.parentElement;
     if (!kutu || !pen) return;
     pen.classList.add("uyeler-pencere");
