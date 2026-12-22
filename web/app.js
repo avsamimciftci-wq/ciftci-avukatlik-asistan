@@ -1691,6 +1691,16 @@ window.kisiForm = kisiForm;
 // ---------- Büro bilgileri (müvekkile, adliyeye, tebligata verilecek bilgiler) ----------
 // WhatsApp'ta "kime göndereyim" listesini açar, metin hazır gelir
 const waPaylas = (metin) => "https://wa.me/?text=" + encodeURIComponent(metin);
+// Android'de telefonda hem bireysel hem İşletme WhatsApp'ı varsa: her zaman BİREYSEL WhatsApp açılsın (Kurucu Avukat, 2026-12-22).
+// Uygulamadaki bütün wa.me tuşlarını yakalar; bireysel WhatsApp yüklü değilse eski adrese (wa.me) düşer.
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.('a[href^="https://wa.me/"]');
+  if (!a || !/Android/i.test(navigator.userAgent)) return;
+  e.preventDefault();
+  const u = new URL(a.href), tel = u.pathname.replace(/\D/g, ""), metin = u.searchParams.get("text");
+  const q = [tel && "phone=" + tel, metin && "text=" + encodeURIComponent(metin)].filter(Boolean).join("&");
+  location.href = `intent://send/?${q}#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url=${encodeURIComponent(a.href)};end`;
+}, true);
 // Yan yana iki tuş: solda kopyala, sağda WhatsApp'tan gönder
 const ikiliTus = (kopya, etiket, gonderilecek = kopya) => `<div class="buro-eposta-tuslar">
   <button class="vekalet-kopya" data-kopya="${h(kopya)}">${etiket}</button>
