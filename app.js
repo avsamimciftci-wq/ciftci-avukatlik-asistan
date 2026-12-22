@@ -11,6 +11,7 @@ const BURO_BILGI = {
   adres: "Remzi Oğuz Arık Mh. Atatürk Bulvarı No:199/1 (Sefaretler Apartmanı) Çankaya/ANKARA",
   harita: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Çiftçi Avukatlık Bürosu, Atatürk Bulvarı 199/1, Çankaya, Ankara"),
   telefonlar: ["0312 466 93 96"],
+  eposta: "ciftciavk@gmail.com",
   site: "https://www.samimciftci.av.tr",
   baro: "Ankara Barosu",
 };
@@ -192,7 +193,7 @@ function git(hedef) {
 window.git = git;
 function yonlendir() {
   clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
-  document.body.classList.remove("sohbet-acik", "ana-acik", "tek-ekran", "ek-acik"); window.onscroll = null; window.onresize = null;
+  document.body.classList.remove("sohbet-acik", "ana-acik", "tek-ekran", "ek-acik", "buro-acik"); window.onscroll = null; window.onresize = null;
   const m = $("#icerik"); if (m) m.style.height = "";
   $$(".perde").forEach((p) => p.remove());
   if (!S.kisi) return;
@@ -1551,6 +1552,7 @@ function kisiForm(k = {}) {
     <label class="alan"><span>Görevi</span><select name="rol" required>${Object.entries(ROL_AD).map(([r, a]) => `<option value="${r}" ${(k.rol || "avukat") === r ? "selected" : ""}>${a}</option>`).join("")}</select></label>
     <label class="alan"><span>Unvan (ekranda görünür)</span><input name="unvan" value="${h(k.unvan || "")}" placeholder="Örn. Kıdemli Avukat"></label>
     <label class="alan"><span>Cep telefonu (WhatsApp, arama, SMS ve kod gönderme için)</span><input name="telefon" type="tel" value="${h(k.telefon || "")}" placeholder="05xx xxx xx xx"></label>
+    <label class="alan"><span>E-posta (Ekip Rehberi'nde görünür, dokununca e-posta açılır)</span><input name="eposta" type="email" value="${h(k.eposta || kisiEposta(k.ad || ""))}" placeholder="ad.soyad@ornek.com"></label>
     <label class="alan"><span>Fotoğraf (Ekip Sohbeti › grup adı › personel listesinde görünür)</span><input name="foto_dosya" type="file" accept="image/*"></label>
     <div class="bilgi"><b>Görevlere göre yetkiler</b><br>Herkes duruşma takvimini, yakın tarihli işleri ve bütün görevleri görür, bütün bildirimleri alır. Kurucu Avukat ayrıca ekip ve kodları yönetir; Kurucu Avukat, avukat ve sekreter başkasına iş verebilir.</div>
     <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme">Kaydet</button></div></form>`);
@@ -1574,14 +1576,27 @@ window.kisiForm = kisiForm;
 // ---------- Büro bilgileri (müvekkile, adliyeye, tebligata verilecek bilgiler) ----------
 function buroEkrani() {
   const b = BURO_BILGI;
-  sayfa("Büro Bilgileri", `<div class="buro">
-    <div class="gun-baslik">Adres</div>
-    <div class="kart" style="cursor:default">${h(b.adres)}
-      <div class="kucuk-tuslar"><a href="${b.harita}" target="_blank" rel="noopener">📍 Haritada aç</a></div></div>
-    <div class="gun-baslik">Büro telefonu</div>
-    <div class="kart" style="cursor:default">
-      ${b.telefonlar.map((t) => `<div class="satir-tel"><span>📞 ${h(t)}</span><a href="tel:${t.replace(/\s/g, "")}">Ara</a></div>`).join("")}</div>
+  // Tek ekrana sığar (Android, iPhone, küçük ekranlı telefonlar): yazı boyu ekrana göre kendiliğinden küçülür
+  sayfa("Büro Bilgileri", `<div class="buro buro-tek" id="buro">
+    <div class="gun-baslik">Adres ve iletişim</div>
+    <div class="kart buro-iletisim" style="cursor:default"><div class="buro-adres">${h(b.adres)}</div>
+      <div class="buro-tuslar">
+        <a href="${b.harita}" target="_blank" rel="noopener">📍 Harita</a>
+        ${b.telefonlar.map((t) => `<a href="tel:${t.replace(/\s/g, "")}">📞 ${h(t)}</a>`).join("")}
+        <a href="mailto:${b.eposta}" class="buro-eposta">✉️ ${h(b.eposta)}</a>
+      </div></div>
     <div id="buro-gizli"></div></div>`);
+  document.body.classList.add("buro-acik");
+  const sigdir = () => {
+    const kok = $("#buro");
+    if (!kok) return;
+    const tasiyor = () => document.documentElement.scrollHeight > window.innerHeight + 1;
+    let boy = 16;
+    kok.style.fontSize = boy + "px";
+    while (tasiyor() && boy > 9) { boy -= 0.5; kok.style.fontSize = boy + "px"; }
+  };
+  window.onresize = sigdir;
+  sigdir();
   const kopyaBagla = (kok) => $$("[data-kopya]", kok).forEach((d) => d.onclick = async () => {
     try { await navigator.clipboard.writeText(d.dataset.kopya); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); }
   });
@@ -1603,6 +1618,7 @@ function buroEkrani() {
         ${iban.sahibi ? `<span class="alt" style="display:block">${h(iban.sahibi)}</span>` : ""}<span class="vekalet-kopya">📋 IBAN'ı kopyala</span></button>`;
     k.innerHTML = html;
     kopyaBagla(k);
+    sigdir();
   }).catch(() => {});
 }
 
@@ -1624,13 +1640,13 @@ async function personelEkrani() {
     const k = $("#ekip-liste");
     if (!k) return;
     k.innerHTML = kisiler.map((x) => {
-      const n = telUluslararasi(x.telefon);
+      const n = telUluslararasi(x.telefon), eposta = x.eposta || kisiEposta(x.ad);
       const tus = (cls, href, ad, var_ = !!n) => var_
         ? `<a class="ek-tus ${cls}" href="${href}" ${cls === "wa" ? 'target="_blank" rel="noopener"' : ""} aria-label="${ad} · ${h(x.ad)}" title="${ad}">${ILETISIM_IKON[cls]}</a>`
         : `<span class="ek-tus pasif" title="${ad}: bilgi girilmemiş">${ILETISIM_IKON[cls]}</span>`;
       return `<div class="ek-satir">
         ${avatar(x, 46)}
-        <div class="ek-bilgi"><b>${h(x.ad)}${x.id === S.kisi.id ? " <small>(siz)</small>" : ""}</b><span>${h(x.unvan || ROL_AD[x.rol])}${x.telefon ? " · " + h(telGoster(x.telefon)) : ""}</span></div>
+        <div class="ek-bilgi"><b>${h(x.ad)}${x.id === S.kisi.id ? " <small>(siz)</small>" : ""}</b><span>${h(x.unvan || ROL_AD[x.rol])}${x.telefon ? " · " + h(telGoster(x.telefon)) : ""}</span>${eposta ? `<a class="ek-eposta" href="mailto:${h(eposta)}">✉️ ${h(eposta)}</a>` : ""}</div>
         <div class="ek-tuslar">${tus("wa", `https://wa.me/${n}`, "WhatsApp")}${tus("tel", `tel:+${n}`, "Ara")}</div>
       </div>`;
     }).join("");
@@ -1665,7 +1681,7 @@ function rehberHtml(kisiler) {
         : `<span class="iletisim-tus pasif" title="Telefon numarası girilmemiş">${ik}<span>${ad}</span></span>`;
       return `<div class="kart kisi-kart" style="cursor:default">
         ${avatar(x, 46)}
-        <div class="kisi-bilgi"><div class="baslik">${h(x.ad)}${x.id === S.kisi.id ? " (siz)" : ""}</div><div class="alt">${h(x.unvan || ROL_AD[x.rol])}${x.telefon ? " · " + h(telGoster(x.telefon)) : ""}</div>${kisiEposta(x.ad) ? `<a class="kisi-eposta" href="mailto:${kisiEposta(x.ad)}">✉️ ${kisiEposta(x.ad)}</a>` : ""}
+        <div class="kisi-bilgi"><div class="baslik">${h(x.ad)}${x.id === S.kisi.id ? " (siz)" : ""}</div><div class="alt">${h(x.unvan || ROL_AD[x.rol])}${x.telefon ? " · " + h(telGoster(x.telefon)) : ""}</div>${(x.eposta || kisiEposta(x.ad)) ? `<a class="kisi-eposta" href="mailto:${h(x.eposta || kisiEposta(x.ad))}">✉️ ${h(x.eposta || kisiEposta(x.ad))}</a>` : ""}
           <div class="iletisim">
             ${tus("wa", `https://wa.me/${n}`, '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.2z"/></svg>', "WhatsApp")}
             ${tus("tel", `tel:+${n}`, '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>', "Ara")}
