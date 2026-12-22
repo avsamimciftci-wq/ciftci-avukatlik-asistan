@@ -856,3 +856,30 @@ body.ana-acik .kutu.r-sohbet .kalabalik-sar, body.ana-acik .kutu.r-personel .kal
 .buro-eposta-tuslar { display: grid; grid-template-columns: 1fr 1fr; gap: .45em; margin-top: .5em; }
 .buro-eposta-tuslar .vekalet-kopya { display: block; margin-top: 0; text-align: center; text-decoration: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .buro-eposta-tuslar a.vekalet-kopya { background: #3b5b8c; color: #fff; }
+/* Ekip listesi penceresi tam ekran; satırlar boşluğu eşit paylaşır, yazı ve tuşlar --o ile büyür */
+.uyeler-pencere { height: calc(100dvh - 10px); display: flex; flex-direction: column; overflow: hidden; }
+.uyeler-tek { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.uyeler-tek .ekip-liste { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.uyeler-tek .ek-satir { flex: 1 1 auto; max-height: calc(150px * var(--o)); }
+.uyeler-tek .ek-tuslar { gap: calc(10px * var(--o)); }
+.uyeler-tek .ek-tus svg { width: 54%; height: 54%; }
+.uyeler-tek .dugme.tam { flex: none; font-size: calc(16px * min(var(--o), 1.3)); }
+.uyeler-tek .ek-satir { min-height: min-content; }
+/* Büyütme sınırı: yan yana öğeler en çok 1.3, yazılar 1.2 kat; boy satırların eşit paylaşımıyla dolar */
+.uyeler-tek { --y: min(var(--o), 1.3); --t: min(var(--o), 1.2); }
+.uyeler-tek h2 { font-size: calc(19px * var(--t)); white-space: nowrap; }
+.uyeler-tek .ek-satir { flex: 1 1 0; max-height: 150px; padding: calc(7px * var(--o)) 10px; }
+.uyeler-tek .ek-satir .avatar { width: calc(44px * var(--y)) !important; height: calc(44px * var(--y)) !important; font-size: calc(15px * var(--y)) !important; }
+.uyeler-tek .ek-bilgi b { font-size: calc(15.5px * var(--t)); }
+.uyeler-tek .ek-bilgi span { font-size: calc(12.5px * var(--t)); }
+.uyeler-tek .ek-bilgi .ek-eposta { font-size: calc(12px * var(--t)); }
+.uyeler-tek .ek-tus { width: calc(46px * var(--y)); height: calc(46px * var(--y)); }
+.uyeler-tek .ek-tuslar { gap: calc(8px * var(--y)); }
+/* Sohbetteki ekip penceresi: ad tam görünür, altında tam genişlik yazılı WhatsApp / Ara tuşları */
+.ek-tus-ad { display: none; }
+.uyeler-tek.iki-satir .ek-satir { display: grid; grid-template-columns: auto 1fr; align-content: center; column-gap: 12px; row-gap: calc(7px * var(--o)); padding: calc(8px * var(--o)) 12px; }
+.uyeler-tek.iki-satir .ek-tuslar { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.uyeler-tek.iki-satir .ek-tus { width: auto; height: calc(40px * min(var(--o), 1.45)); border-radius: 14px; gap: 8px; font-size: calc(15px * var(--t)); font-weight: 700; text-decoration: none; }
+.uyeler-tek.iki-satir .ek-tus svg { width: calc(22px * var(--t)); height: calc(22px * var(--t)); }
+.uyeler-tek.iki-satir .ek-tus-ad { display: inline; }
+.uyeler-tek.iki-satir .ek-bilgi b, .uyeler-tek.iki-satir .ek-bilgi span, .uyeler-tek.iki-satir .ek-bilgi .ek-eposta { white-space: normal; }
