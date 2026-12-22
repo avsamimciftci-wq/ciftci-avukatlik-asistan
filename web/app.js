@@ -497,7 +497,9 @@ function takvimCiz(araMi = false) {
       const not = tatilNotu(x.tarih);
       // Gün satırı renkli: bugün kırmızı, yarın altın, sonraki günler lacivert, geçmiş gri
       const gs = x.tarih === bugun() ? "bugun" : x.tarih === gunEkle(bugun(), 1) ? "yarin" : x.tarih < bugun() ? "gecmis" : "ileri";
-      html += `<div class="gun-baslik gs-${gs}">${gunAdi(x.tarih)} <span style="font-weight:500">${trTarih(x.tarih)}</span>${not ? `<span class="not">· ${h(not)}</span>` : ""}</div>`;
+      // Bugün / Yarın bandında haftanın günü de yazar: "BUGÜN SALI 22.12.2026"
+      const ga = gunAdi(x.tarih), haftaGunu = ga === "Bugün" || ga === "Yarın" ? ` ${GUNLER[new Date(x.tarih + "T12:00:00").getDay()]}` : "";
+      html += `<div class="gun-baslik gs-${gs}">${ga}${haftaGunu} <span style="font-weight:500">${trTarih(x.tarih)}</span>${not ? `<span class="not">· ${h(not)}</span>` : ""}</div>`;
     }
     html += takvimKart(x);
   }
