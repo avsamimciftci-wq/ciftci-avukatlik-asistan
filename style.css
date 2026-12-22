@@ -837,3 +837,17 @@ body.ana-acik .kutu.r-sohbet, body.ana-acik .kutu.r-personel { flex-direction: c
 body.ana-acik .kutu.r-sohbet .metin, body.ana-acik .kutu.r-personel .metin { align-items: center; text-align: center; }
 body.ana-acik .kutu.r-sohbet .metin b, body.ana-acik .kutu.r-personel .metin b { white-space: nowrap; }
 body.ana-acik .kutu.r-sohbet .kalabalik-sar, body.ana-acik .kutu.r-personel .kalabalik-sar { font-size: clamp(28px, 5dvh, 44px); }
+
+/* ===== 2026-12-22 (6): Sohbetteki ekip listesi tek ekrana sığar (--o: uygulamanın verdiği küçültme oranı) ===== */
+.uyeler-pencere { max-height: calc(100dvh - 10px); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.uyeler-tek { --o: 1; }
+.uyeler-tek h2 { font-size: calc(19px * var(--o)); margin: 2px 0 calc(8px * var(--o)); }
+.uyeler-tek h2 small { font-size: .7em; font-weight: 500; color: var(--soluk); }
+.uyeler-tek .ekip-liste { gap: calc(6px * var(--o)); }
+.uyeler-tek .ek-satir { flex: none; max-height: none; padding: calc(7px * var(--o)) 10px; gap: 10px; }
+.uyeler-tek .ek-satir .avatar { width: calc(44px * var(--o)) !important; height: calc(44px * var(--o)) !important; font-size: calc(15px * var(--o)) !important; }
+.uyeler-tek .ek-bilgi b { font-size: calc(15.5px * var(--o)); }
+.uyeler-tek .ek-bilgi span { font-size: calc(12.5px * var(--o)); }
+.uyeler-tek .ek-bilgi .ek-eposta { font-size: calc(12px * var(--o)); }
+.uyeler-tek .ek-tus { width: calc(46px * var(--o)); height: calc(46px * var(--o)); }
+.uyeler-tek .dugme.tam { margin-top: calc(10px * var(--o)); padding-top: calc(12px * var(--o)); padding-bottom: calc(12px * var(--o)); }
