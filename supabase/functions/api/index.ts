@@ -160,6 +160,12 @@ async function dosyaAdresi(yol: string | null) {
   const { data } = await db.storage.from(BUCKET).createSignedUrl(yol, 3600);
   return data?.signedUrl ?? null;
 }
+// Bir dosya özel yazışmanın ekiyse yalnız o yazışmanın iki tarafı kullanabilir (açma ya da başka yere ekleme)
+async function ekErisimi(yol: string | null, ben: Kisi) {
+  if (!yol) return;
+  const { data } = await db.from("sohbet").select("kisi_id, alici_id").eq("yol", yol).not("alici_id", "is", null).limit(5);
+  if ((data ?? []).length && !(data ?? []).some((m: any) => !m.alici_id || m.kisi_id === ben.id || m.alici_id === ben.id)) throw new Hata("Dosya bulunamadı.", 404);
+}
 async function dosyaSil(...yollar: (string | null | undefined)[]) {
   const y = yollar.filter(Boolean) as string[];
   if (y.length) await db.storage.from(BUCKET).remove(y);
@@ -328,6 +334,8 @@ async function isle(g: any, ip: string): Promise<unknown> {
     case "dosya_adresi": {
       const yol = yolMu(g.yol);
       if (!yol) throw new Hata("Dosya bulunamadı.");
+      // Özel yazışmanın eki yalnız o yazışmanın iki tarafına açılır (adresi bir şekilde öğrenen üçüncü kişiye açılmaz)
+      await ekErisimi(yol, ben);
       return { adres: await dosyaAdresi(yol) };
     }
 
@@ -415,6 +423,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       if (atanan !== ben.id) yetki(ben, GOREV_VEREN); // herkes kendine not alabilir
       const baslik = temiz(g.baslik, 200);
       const resimler = (Array.isArray(g.resimler) ? g.resimler : []).map(yolMu).filter(Boolean).slice(0, 6) as string[];
+      for (const y of resimler) await ekErisimi(y, ben);
       // WhatsApp gibi ekler: belge, kişi, konum (en çok 10)
       const ekler = (Array.isArray(g.ekler) ? g.ekler : []).slice(0, 10).map((x: any) => {
         if (x?.tur === "dosya") { const yol = yolMu(x.yol); return yol ? { tur: "dosya", yol, ad: dosyaAdi(x.ad) ?? "Belge" } : null; }
@@ -424,6 +433,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
         return null;
       }).filter(Boolean);
       if (!baslik && !resimler.length && !ekler.length) throw new Hata("İşi kısaca yazın.");
+      for (const e of ekler as any[]) if (e.tur === "dosya") await ekErisimi(e.yol, ben);
       const ilkEk: any = ekler[0];
       const varsayilan = resimler.length ? "📷 Fotoğraflı iş" : ilkEk?.tur === "dosya" ? "📄 " + ilkEk.ad : ilkEk?.tur === "kisi" ? "👤 " + ilkEk.ad : ilkEk ? "📍 Konum" : "";
       const v = { baslik: baslik || varsayilan, aciklama: temiz(g.aciklama, 2000), veren_id: ben.id, atanan_id: atanan,
@@ -469,6 +479,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const baslik = temiz(g.baslik, 160), metin = temiz(g.metin, 5000);
       if (!baslik) throw new Hata("Duyurunun başlığını yazın.");
       const yol = g.yol ? yolMu(g.yol) : null;
+      await ekErisimi(yol, ben);
       const { data, error } = await db.from("duyurular").insert({ baslik, metin, yol, dosya_adi: yol ? dosyaAdi(g.dosya_adi) : null, yazan_id: ben.id }).select("id").single();
       if (error) throw error;
       await db.from("duyuru_gorulme").insert({ duyuru_id: data.id, kisi_id: ben.id });
@@ -575,6 +586,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const dosyali = ["resim", "dosya", "ses"].includes(tur);
       let metin = temiz(g.metin, 4000);
       const yol = dosyali ? yolMu(g.yol) : null;
+      await ekErisimi(yol, ben);
       if (tur === "metin" && !metin) throw new Hata("Mesaj boş.");
       if (dosyali && !yol) throw new Hata("Dosya yüklenemedi.");
       // WhatsApp ataç menüsündeki diğer türler: yapılandırılmış veri
@@ -725,6 +737,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       if (!muvekkil) throw new Hata("Müvekkili yazın.");
       const v = { tur, tarih: gunMu(g.tarih) ?? trGun(), muvekkil, esas_no: temiz(g.esas_no, 60), aciklama: temiz(g.aciklama, 500),
         tutar, yol: g.yol ? yolMu(g.yol) : null, giren_id: ben.id };
+      await ekErisimi(v.yol, ben);
       const { data, error } = await db.from("masraflar").insert(v).select("id").single();
       if (error) throw error;
       return { id: data.id };
