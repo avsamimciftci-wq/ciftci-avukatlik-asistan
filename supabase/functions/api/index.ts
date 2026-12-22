@@ -494,17 +494,41 @@ async function isle(g: any, ip: string): Promise<unknown> {
     }
 
     // ----- Ekip sohbeti -----
+    case "sohbet_ozet": {
+      // Sohbetler listesi (WhatsApp gibi): ekip grubu ve her kişiyle özel yazışmanın son mesajı, okunmamış sayısı
+      const [{ data: son }, { data: gr }, { data: oo }] = await Promise.all([
+        db.from("sohbet").select("id, kisi_id, alici_id, metin, tur, dosya_adi, created_at")
+          .or(`alici_id.is.null,kisi_id.eq.${ben.id},alici_id.eq.${ben.id}`).order("id", { ascending: false }).limit(1000),
+        db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle(),
+        db.from("ozel_okuma").select("karsi_id, son_id").eq("kisi_id", ben.id),
+      ]);
+      const okunan = new Map((oo ?? []).map((x: any) => [x.karsi_id, x.son_id]));
+      const grup: any = { son: null, okunmamis: 0 };
+      const ozel = new Map<number, any>();
+      for (const m of son ?? []) {
+        if (!m.alici_id) { grup.son ??= m; if (m.kisi_id !== ben.id && m.id > (gr?.son_id ?? 0)) grup.okunmamis++; continue; }
+        const karsi = m.kisi_id === ben.id ? m.alici_id : m.kisi_id;
+        const o = ozel.get(karsi) ?? { kisi_id: karsi, son: m, okunmamis: 0 };
+        ozel.set(karsi, o);
+        if (m.alici_id === ben.id && m.id > (okunan.get(karsi) ?? 0)) o.okunmamis++;
+      }
+      return { grup, ozel: [...ozel.values()] };
+    }
     case "sohbet_liste": {
-      let q = db.from("sohbet").select("*").order("id", { ascending: false }).limit(60);
+      const ile = await kanalIle(g, ben);
+      let q = kanalFiltre(db.from("sohbet").select("*"), ben, ile).order("id", { ascending: false }).limit(60);
       if (g.once_id) q = q.lt("id", idMi(g.once_id));
       if (g.sonra_id) q = q.gt("id", Number(g.sonra_id) || 0);
       const { data } = await q;
-      const { data: ok } = await db.from("sohbet_okuma").select("kisi_id, son_id, yaziyor_at");
+      const { data: ok } = ile
+        ? await db.from("ozel_okuma").select("kisi_id, son_id, yaziyor_at").or(ciftFiltre(ben, ile, "kisi_id", "karsi_id"))
+        : await db.from("sohbet_okuma").select("kisi_id, son_id, yaziyor_at");
       // Yanıt verilen mesajların kısa hâli (liste dışında kalmış olabilirler)
       const yanitIdler = [...new Set((data ?? []).map((m: any) => m.yanit_id).filter(Boolean))];
-      const { data: al } = yanitIdler.length
-        ? await db.from("sohbet").select("id, kisi_id, metin, tur, dosya_adi").in("id", yanitIdler)
+      const { data: al0 } = yanitIdler.length
+        ? await db.from("sohbet").select("id, kisi_id, alici_id, metin, tur, dosya_adi").in("id", yanitIdler)
         : { data: [] as any[] };
+      const al = (al0 ?? []).filter((m: any) => gorebilir(m, ben));
       const mesajIdler = (data ?? []).map((m: any) => m.id);
       const { data: yz } = mesajIdler.length
         ? await db.from("sohbet_yildiz").select("mesaj_id").eq("kisi_id", ben.id).in("mesaj_id", mesajIdler)
@@ -519,8 +543,8 @@ async function isle(g: any, ip: string): Promise<unknown> {
     case "sohbet_oy": {
       // Anket: seçeneğe oy ver / geri al (tek seçimli ankette önceki oy kalkar). Etkinlik: 0 katılıyorum, 1 katılamıyorum.
       const id = idMi(g.id), secenek = Math.trunc(Number(g.secenek));
-      const { data: m } = await db.from("sohbet").select("tur, veri, metin, kisi_id").eq("id", id).maybeSingle();
-      if (!m || !["anket", "etkinlik"].includes(m.tur)) throw new Hata("Anket bulunamadı.", 404);
+      const { data: m } = await db.from("sohbet").select("tur, veri, metin, kisi_id, alici_id").eq("id", id).maybeSingle();
+      if (!m || !["anket", "etkinlik"].includes(m.tur) || !gorebilir(m, ben)) throw new Hata("Anket bulunamadı.", 404);
       const sayi = m.tur === "anket" ? (m.veri?.secenekler?.length ?? 0) : 2;
       if (!(secenek >= 0 && secenek < sayi)) throw new Hata("Geçersiz seçenek.");
       const { data: var_ } = await db.from("sohbet_oy").select("secenek").eq("mesaj_id", id).eq("kisi_id", ben.id).eq("secenek", secenek).maybeSingle();
@@ -530,7 +554,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
         await db.from("sohbet_oy").insert({ mesaj_id: id, kisi_id: ben.id, secenek });
         if (m.kisi_id && m.kisi_id !== ben.id) {
           const ne = m.tur === "anket" ? `📊 ${ben.ad} oy verdi: ${m.veri.secenekler[secenek]}` : `📅 ${ben.ad}: ${secenek === 0 ? "Katılıyorum" : "Katılamıyorum"}`;
-          await bildir([m.kisi_id], ne, String(m.metin).slice(0, 140), { sayfa: "sohbet" });
+          await bildir([m.kisi_id], ne, String(m.metin).slice(0, 140), { sayfa: m.alici_id ? `sohbet-${ben.id}` : "sohbet-grup" });
         }
       }
       const { data: oylar } = await db.from("sohbet_oy").select("mesaj_id, kisi_id, secenek").eq("mesaj_id", id);
@@ -576,10 +600,16 @@ async function isle(g: any, ip: string): Promise<unknown> {
         if (!tarih) throw new Hata("Etkinliğin tarihini seçin.");
         veri = { tarih, saat: saatMi(v.saat), yer: temiz(v.yer, 200), aciklama: temiz(v.aciklama, 1000) };
       }
-      const yanit_id = g.yanit_id ? idMi(g.yanit_id) : null;
-      const { data, error } = await db.from("sohbet").insert({ kisi_id: ben.id, metin, tur, yol, dosya_adi: yol ? dosyaAdi(g.dosya_adi) : null, yanit_id, veri }).select("id").single();
+      const ile = await kanalIle(g, ben);
+      let yanit_id = g.yanit_id ? idMi(g.yanit_id) : null;
+      if (yanit_id) {
+        const { data: y } = await db.from("sohbet").select("kisi_id, alici_id").eq("id", yanit_id).maybeSingle();
+        if (!y || !kanaldaMi(y, ben, ile)) yanit_id = null;
+      }
+      const { data, error } = await db.from("sohbet").insert({ kisi_id: ben.id, alici_id: ile, metin, tur, yol, dosya_adi: yol ? dosyaAdi(g.dosya_adi) : null, yanit_id, veri }).select("id").single();
       if (error) throw error;
-      await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: data.id, yaziyor_at: null });
+      if (ile) await db.from("ozel_okuma").upsert({ kisi_id: ben.id, karsi_id: ile, son_id: data.id, yaziyor_at: null });
+      else await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: data.id, yaziyor_at: null });
       // Özet yalnız mesajın kendi türü için hazırlanır (önceden hepsi birden hesaplanıyor, etkinlik dışı türlerde hata veriyordu)
       const ozetler: Record<string, () => string> = {
         metin: () => metin.slice(0, 140), resim: () => "📷 Fotoğraf", dosya: () => "📎 " + (dosyaAdi(g.dosya_adi) ?? "Dosya"),
@@ -589,12 +619,18 @@ async function isle(g: any, ip: string): Promise<unknown> {
       let ozet = "Yeni mesaj";
       try { ozet = ozetler[tur]?.() ?? ozet; } catch { /* özet hazırlanamazsa genel metin */ }
       // Mesaj kaydedildi; bildirim sorunu kullanıcıya hata olarak dönmesin
-      try { await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet", haric: ben.id }); } catch (e) { console.error("bildirim", e); }
+      // Özel mesaj yalnız alıcıya, grup mesajı herkese bildirilir
+      try {
+        if (ile) await bildir([ile], `💬 ${ben.ad} · size özel`, ozet, { sayfa: `sohbet-${ben.id}` });
+        else await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet-grup", haric: ben.id });
+      } catch (e) { console.error("bildirim", e); }
       return { id: data.id };
     }
     // ----- WhatsApp gibi: yıldızlı mesajlar ve sohbette arama -----
     case "sohbet_yildiz": {
       const mesaj_id = idMi(g.id);
+      const { data: ym } = await db.from("sohbet").select("kisi_id, alici_id").eq("id", mesaj_id).maybeSingle();
+      if (!ym || !gorebilir(ym, ben)) throw new Hata("Mesaj bulunamadı.", 404);
       if (g.yildiz) await db.from("sohbet_yildiz").upsert({ kisi_id: ben.id, mesaj_id }, { ignoreDuplicates: true });
       else await db.from("sohbet_yildiz").delete().eq("kisi_id", ben.id).eq("mesaj_id", mesaj_id);
       return { tamam: true };
@@ -603,30 +639,43 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const { data: y } = await db.from("sohbet_yildiz").select("mesaj_id").eq("kisi_id", ben.id).order("at", { ascending: false }).limit(200);
       const idler = (y ?? []).map((x: any) => x.mesaj_id);
       if (!idler.length) return { mesajlar: [], idler: [] };
+      const ile = await kanalIle(g, ben);
       const { data } = await db.from("sohbet").select("*").in("id", idler);
-      return { mesajlar: (data ?? []).sort((a: any, b: any) => b.id - a.id), idler };
+      const bu = (data ?? []).filter((m: any) => kanaldaMi(m, ben, ile));
+      return { mesajlar: bu.sort((a: any, b: any) => b.id - a.id), idler: bu.map((m: any) => m.id) };
     }
     case "sohbet_ara": {
+      const ile = await kanalIle(g, ben);
       const s = temiz(g.metin, 60).replace(/[%,()]/g, " ").trim();
       if (s.length < 2) return { mesajlar: [] };
-      const { data } = await db.from("sohbet").select("*").or(`metin.ilike.%${s}%,dosya_adi.ilike.%${s}%`).order("id", { ascending: false }).limit(50);
-      return { mesajlar: data ?? [] };
+      const { data } = await kanalFiltre(db.from("sohbet").select("*"), ben, ile).ilike("metin", `%${s}%`).order("id", { ascending: false }).limit(50);
+      const { data: d2 } = await kanalFiltre(db.from("sohbet").select("*"), ben, ile).ilike("dosya_adi", `%${s}%`).order("id", { ascending: false }).limit(50);
+      const hepsi = new Map([...(data ?? []), ...(d2 ?? [])].map((m: any) => [m.id, m]));
+      return { mesajlar: [...hepsi.values()].sort((a: any, b: any) => b.id - a.id).slice(0, 50) };
     }
     case "sohbet_yaziyor": {
       // WhatsApp gibi "yazıyor…": son yazma anı tutulur, diğerleri 6 sn içinde görür
-      await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, yaziyor_at: new Date().toISOString() });
+      const ile = await kanalIle(g, ben);
+      if (ile) await db.from("ozel_okuma").upsert({ kisi_id: ben.id, karsi_id: ile, yaziyor_at: new Date().toISOString() });
+      else await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, yaziyor_at: new Date().toISOString() });
       return { tamam: true };
     }
     case "sohbet_okundu": {
+      const ile = await kanalIle(g, ben);
       const son = Number(g.son_id) || 0;
+      if (ile) {
+        const { data: x } = await db.from("ozel_okuma").select("son_id").eq("kisi_id", ben.id).eq("karsi_id", ile).maybeSingle();
+        if (!x || son > x.son_id) await db.from("ozel_okuma").upsert({ kisi_id: ben.id, karsi_id: ile, son_id: son });
+        return { tamam: true };
+      }
       const { data: x } = await db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle();
       if (!x || son > x.son_id) await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: son });
       return { tamam: true };
     }
     case "sohbet_sil": {
       const id = idMi(g.id);
-      const { data: m } = await db.from("sohbet").select("kisi_id, yol").eq("id", id).maybeSingle();
-      if (!m) throw new Hata("Mesaj bulunamadı.", 404);
+      const { data: m } = await db.from("sohbet").select("kisi_id, alici_id, yol").eq("id", id).maybeSingle();
+      if (!m || !gorebilir(m, ben)) throw new Hata("Mesaj bulunamadı.", 404);
       if (m.kisi_id !== ben.id && ben.rol !== "kurucu") throw new Hata("Yalnızca kendi mesajınızı silebilirsiniz.", 403);
       await db.from("sohbet").update({ metin: "", tur: "metin", yol: null, dosya_adi: null, veri: null }).eq("id", id);
       await db.from("sohbet_oy").delete().eq("mesaj_id", id);
@@ -765,13 +814,30 @@ async function isle(g: any, ip: string): Promise<unknown> {
   throw new Hata("Bilinmeyen işlem.", 404);
 }
 
+// ---------- Birebir yazışma (Kurucu Avukat, 2026-12-22) ----------
+// g.ile verilirse o kişiyle özel yazışma, verilmezse ekip grubu. Özel mesajları yalnız yazışan iki kişi görür.
+async function kanalIle(g: any, ben: Kisi): Promise<number | null> {
+  if (g.ile === undefined || g.ile === null || g.ile === "") return null;
+  const id = idMi(g.ile);
+  if (id === ben.id) throw new Hata("Kendinize mesaj yazamazsınız.");
+  const { data } = await db.from("kisiler").select("id").eq("id", id).eq("aktif", true).maybeSingle();
+  if (!data) throw new Hata("Kişi bulunamadı.", 404);
+  return id;
+}
+const ciftFiltre = (ben: Kisi, ile: number, a = "kisi_id", b = "alici_id") =>
+  `and(${a}.eq.${ben.id},${b}.eq.${ile}),and(${a}.eq.${ile},${b}.eq.${ben.id})`;
+const kanalFiltre = (q: any, ben: Kisi, ile: number | null) => ile ? q.or(ciftFiltre(ben, ile)) : q.is("alici_id", null);
+const kanaldaMi = (m: any, ben: Kisi, ile: number | null) =>
+  ile ? (m.kisi_id === ben.id && m.alici_id === ile) || (m.kisi_id === ile && m.alici_id === ben.id) : !m.alici_id;
+const gorebilir = (m: any, ben: Kisi) => !m.alici_id || m.kisi_id === ben.id || m.alici_id === ben.id;
+
 // Ana ekrandaki sayılar
 async function sayilar(ben: Kisi) {
   const bugun = trGun();
   const [g, d, s, o, y] = await Promise.all([
     db.from("gorevler").select("id, son_tarih, veren_id").eq("durum", "acik"), // bütün büronun açık işleri
     TAKVIM.includes(ben.rol) ? db.from("takvim").select("id").eq("tarih", bugun).eq("durum", "bekliyor") : Promise.resolve({ data: [] }),
-    db.from("sohbet").select("id").order("id", { ascending: false }).limit(1),
+    db.from("sohbet").select("id").is("alici_id", null).order("id", { ascending: false }).limit(1),
     db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle(),
     // Yakın tarihli işler: duruşma dışındaki bekleyen kayıtlar, bugünden 7 gün sonrasına kadar
     db.from("takvim").select("id").not("tur", "in", "(durusma,kesif)").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(1)), // en yakın 2 gün; duruşma ve keşif hariç
@@ -780,6 +846,14 @@ async function sayilar(ben: Kisi) {
   const { data: gor } = await db.from("duyuru_gorulme").select("duyuru_id").eq("kisi_id", ben.id);
   const gordum = new Set((gor ?? []).map((x: any) => x.duyuru_id));
   const sonMesaj = (s.data as any)?.[0]?.id ?? 0, okunan = (o.data as any)?.son_id ?? 0;
+  // Birebir yazışma: bana gelen ve okumadığım özel mesajlar
+  const [{ data: oz }, { data: oo }] = await Promise.all([
+    db.from("sohbet").select("id, kisi_id").eq("alici_id", ben.id).order("id", { ascending: false }).limit(300),
+    db.from("ozel_okuma").select("karsi_id, son_id").eq("kisi_id", ben.id),
+  ]);
+  const ozelOkunan = new Map((oo ?? []).map((x: any) => [x.karsi_id, x.son_id]));
+  const ozelYeni = (oz ?? []).filter((m: any) => m.id > (ozelOkunan.get(m.kisi_id) ?? 0)).length;
+  const ozelSon = (oz as any)?.[0]?.id ?? 0;
   return {
     sayilar: {
       gorev: (g.data ?? []).length,
@@ -788,8 +862,9 @@ async function sayilar(ben: Kisi) {
       geciken: (g.data ?? []).filter((x: any) => x.son_tarih && x.son_tarih < bugun).length,
       bugun: (d.data ?? []).length,
       duyuru: (duy ?? []).filter((x: any) => !gordum.has(x.id)).length,
-      sohbet: sonMesaj > okunan ? 1 : 0,
-      sohbet_son: sonMesaj, // uygulama yeni mesaj geldiğini anlayıp ses çalsın diye
+      sohbet: (sonMesaj > okunan ? 1 : 0) + ozelYeni,
+      ozel_yeni: ozelYeni,
+      sohbet_son: Math.max(sonMesaj, ozelSon), // uygulama yeni mesaj geldiğini anlayıp ses çalsın diye
       yakin: (y.data ?? []).length,
     },
   };

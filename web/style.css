@@ -891,3 +891,38 @@ body.ana-acik .kutu.r-sohbet .kalabalik-sar, body.ana-acik .kutu.r-personel .kal
 .geri.uyeler-geri:active { background: #c94c08; }
 .uyeler-pencere .tutamak { display: none; }
 .uyeler-ust h2 { white-space: normal !important; line-height: 1.15; } .uyeler-ust h2 small { display: block; font-size: .68em; }
+
+/* ===== 2026-12-22 (7): Birebir yazışma ===== */
+/* Sohbetler listesi (WhatsApp gibi) */
+.sl-liste { display: flex; flex-direction: column; gap: 6px; padding-bottom: 20px; }
+.sl-satir { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--kart); border: 1px solid var(--cizgi); border-radius: 16px; padding: 10px 12px; font: inherit; color: inherit; cursor: pointer; }
+.sl-satir:active { background: #f3eee4; }
+.sl-satir .avatar { flex: none; width: 50px !important; height: 50px !important; }
+.sl-grup { background: #e6f2ee; border-color: #b9dccf; }
+.sl-grup-avatar { flex: none; width: 50px; height: 50px; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; box-shadow: 0 0 0 1px #b9dccf; }
+.sl-grup-avatar .kalabalik-sar { font-size: 17px; }
+.sl-grup-avatar .kalabalik-sar em { display: none; }
+.sl-orta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.sl-ust { display: flex; align-items: baseline; gap: 8px; }
+.sl-ust b { flex: 1; min-width: 0; font-size: 16.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl-ust small { flex: none; font-size: 12.5px; color: var(--soluk); }
+.sl-alt { display: flex; align-items: center; gap: 8px; }
+.sl-onizleme { flex: 1; min-width: 0; font-size: 14px; color: var(--soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl-rozet { flex: none; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #1f9e55; color: #fff; font-size: 12.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.sl-satir.okunmamis .sl-ust small { color: #1f9e55; font-weight: 700; }
+.sl-satir.okunmamis .sl-onizleme { color: var(--yazi); font-weight: 600; }
+.sl-ayrac { margin: 10px 4px 2px; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--soluk); }
+/* Birebir yazışma başlığındaki kişi resmi */
+.sb-kisi-avatar { flex: none; display: inline-flex; }
+.sb-kisi-avatar .avatar { width: 40px !important; height: 40px !important; font-size: 14px !important; box-shadow: 0 0 0 2px rgba(255,255,255,.5); }
+/* Ekip listesinde Mesaj tuşu (uygulama içi özel yazışma) */
+.ek-tus.msj { background: #c0612b; }
+.uyeler-tek.iki-satir .ek-tuslar.uclu { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.uyeler-tek.iki-satir .ek-tuslar.uclu .ek-tus { font-size: calc(14px * var(--t)); gap: 5px; }
+.ek-tuslar.uclu { gap: 5px; }
+.uyeler-tek.iki-satir .ek-tuslar.uclu .ek-tus { font-size: calc(12.5px * var(--t)); gap: 4px; padding-left: 4px; padding-right: 4px; letter-spacing: -.01em; }
+.uyeler-tek.iki-satir .ek-tuslar.uclu .ek-tus svg { width: calc(18px * var(--t)); height: calc(18px * var(--t)); flex: none; }
+body.sohbet-ozel .sb-baslik b { font-size: 16px; }
+body.sohbet-ozel .sb-baslik { gap: 8px; }
+/* Özel yazışmada isim sığsın: arama ⋮ menüsünde de var */
+body.sohbet-ozel #sb-ara { display: none; }
