@@ -943,3 +943,7 @@ body.sohbet-ozel .sb-baslik b { font-size: 18px; white-space: normal; overflow: 
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 .sb-balon { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* (13) Mesaj kutusunda ataç yanındaki gri çizgi: kaydırma çubuğu gizlenir (uzun yazıda kaydırma yine çalışır) */
+.sb-kutu textarea { scrollbar-width: none; -ms-overflow-style: none; }
+.sb-kutu textarea::-webkit-scrollbar { display: none; width: 0; height: 0; }
