@@ -958,3 +958,5 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .buro-tuslar a.buro-wa svg { width: 1.1em; height: 1.1em; }
 .buro-eposta-tuslar.uclu { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3em; }
 .buro-eposta-tuslar.uclu .vekalet-kopya { font-size: .8em; padding: .7em .2em; gap: .25em; }
+/* (15) Büro adres kartı: telefon tuşu mavi */
+.buro-tuslar a.buro-tel { color: #fff; background: #3b5b8c; }
