@@ -483,7 +483,32 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const { data: yz } = mesajIdler.length
         ? await db.from("sohbet_yildiz").select("mesaj_id").eq("kisi_id", ben.id).in("mesaj_id", mesajIdler)
         : { data: [] as any[] };
-      return { mesajlar: (data ?? []).reverse(), okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id) };
+      // Anket ve etkinlik mesajlarının oyları
+      const oyluIdler = (data ?? []).filter((m: any) => m.tur === "anket" || m.tur === "etkinlik").map((m: any) => m.id);
+      const { data: oylar } = oyluIdler.length
+        ? await db.from("sohbet_oy").select("mesaj_id, kisi_id, secenek").in("mesaj_id", oyluIdler)
+        : { data: [] as any[] };
+      return { mesajlar: (data ?? []).reverse(), okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id), oylar: oylar ?? [] };
+    }
+    case "sohbet_oy": {
+      // Anket: seçeneğe oy ver / geri al (tek seçimli ankette önceki oy kalkar). Etkinlik: 0 katılıyorum, 1 katılamıyorum.
+      const id = idMi(g.id), secenek = Math.trunc(Number(g.secenek));
+      const { data: m } = await db.from("sohbet").select("tur, veri, metin, kisi_id").eq("id", id).maybeSingle();
+      if (!m || !["anket", "etkinlik"].includes(m.tur)) throw new Hata("Anket bulunamadı.", 404);
+      const sayi = m.tur === "anket" ? (m.veri?.secenekler?.length ?? 0) : 2;
+      if (!(secenek >= 0 && secenek < sayi)) throw new Hata("Geçersiz seçenek.");
+      const { data: var_ } = await db.from("sohbet_oy").select("secenek").eq("mesaj_id", id).eq("kisi_id", ben.id).eq("secenek", secenek).maybeSingle();
+      if (var_) await db.from("sohbet_oy").delete().eq("mesaj_id", id).eq("kisi_id", ben.id).eq("secenek", secenek);
+      else {
+        if (m.tur === "etkinlik" || !m.veri?.coklu) await db.from("sohbet_oy").delete().eq("mesaj_id", id).eq("kisi_id", ben.id);
+        await db.from("sohbet_oy").insert({ mesaj_id: id, kisi_id: ben.id, secenek });
+        if (m.kisi_id && m.kisi_id !== ben.id) {
+          const ne = m.tur === "anket" ? `📊 ${ben.ad} oy verdi: ${m.veri.secenekler[secenek]}` : `📅 ${ben.ad}: ${secenek === 0 ? "Katılıyorum" : "Katılamıyorum"}`;
+          await bildir([m.kisi_id], ne, String(m.metin).slice(0, 140), { sayfa: "sohbet" });
+        }
+      }
+      const { data: oylar } = await db.from("sohbet_oy").select("mesaj_id, kisi_id, secenek").eq("mesaj_id", id);
+      return { oylar: oylar ?? [] };
     }
     case "sohbet_duzenle": {
       // WhatsApp gibi: kendi yazı mesajını 15 dakika içinde düzenleyebilir
@@ -496,16 +521,42 @@ async function isle(g: any, ip: string): Promise<unknown> {
       return { tamam: true };
     }
     case "sohbet_gonder": {
-      const tur = ["metin", "resim", "dosya", "ses"].includes(g.tur) ? g.tur : "metin";
-      const metin = temiz(g.metin, 4000);
-      const yol = tur === "metin" ? null : yolMu(g.yol);
+      const tur = ["metin", "resim", "dosya", "ses", "konum", "kisi", "anket", "etkinlik"].includes(g.tur) ? g.tur : "metin";
+      const dosyali = ["resim", "dosya", "ses"].includes(tur);
+      let metin = temiz(g.metin, 4000);
+      const yol = dosyali ? yolMu(g.yol) : null;
       if (tur === "metin" && !metin) throw new Hata("Mesaj boş.");
-      if (tur !== "metin" && !yol) throw new Hata("Dosya yüklenemedi.");
+      if (dosyali && !yol) throw new Hata("Dosya yüklenemedi.");
+      // WhatsApp ataç menüsündeki diğer türler: yapılandırılmış veri
+      const v = g.veri ?? {};
+      let veri: any = null;
+      if (tur === "konum") {
+        const enlem = Number(v.enlem), boylam = Number(v.boylam);
+        if (!(Math.abs(enlem) <= 90 && Math.abs(boylam) <= 180) || (!enlem && !boylam)) throw new Hata("Konum alınamadı.");
+        veri = { enlem: +enlem.toFixed(6), boylam: +boylam.toFixed(6), hassasiyet: Math.round(Number(v.hassasiyet) || 0) || null };
+      } else if (tur === "kisi") {
+        const ad = temiz(v.ad, 120), tel = temiz(v.tel, 40).replace(/[^\d+ ()-]/g, "");
+        if (!ad || !tel) throw new Hata("Kişinin adı ve telefonu gerekli.");
+        veri = { ad, tel };
+        metin = ad;
+      } else if (tur === "anket") {
+        const secenekler = (Array.isArray(v.secenekler) ? v.secenekler : []).map((s: unknown) => temiz(s, 100)).filter(Boolean).slice(0, 12);
+        if (!metin) throw new Hata("Anket sorusunu yazın.");
+        if (secenekler.length < 2) throw new Hata("En az iki seçenek yazın.");
+        veri = { secenekler, coklu: !!v.coklu };
+      } else if (tur === "etkinlik") {
+        const tarih = gunMu(v.tarih);
+        if (!metin) throw new Hata("Etkinliğin adını yazın.");
+        if (!tarih) throw new Hata("Etkinliğin tarihini seçin.");
+        veri = { tarih, saat: saatMi(v.saat), yer: temiz(v.yer, 200), aciklama: temiz(v.aciklama, 1000) };
+      }
       const yanit_id = g.yanit_id ? idMi(g.yanit_id) : null;
-      const { data, error } = await db.from("sohbet").insert({ kisi_id: ben.id, metin, tur, yol, dosya_adi: yol ? dosyaAdi(g.dosya_adi) : null, yanit_id }).select("id").single();
+      const { data, error } = await db.from("sohbet").insert({ kisi_id: ben.id, metin, tur, yol, dosya_adi: yol ? dosyaAdi(g.dosya_adi) : null, yanit_id, veri }).select("id").single();
       if (error) throw error;
       await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: data.id, yaziyor_at: null });
-      const ozet = tur === "metin" ? metin.slice(0, 140) : { resim: "📷 Fotoğraf", dosya: "📎 " + (dosyaAdi(g.dosya_adi) ?? "Dosya"), ses: "🎤 Sesli mesaj" }[tur as "resim"];
+      const ozet = tur === "metin" ? metin.slice(0, 140) : ({ resim: "📷 Fotoğraf", dosya: "📎 " + (dosyaAdi(g.dosya_adi) ?? "Dosya"), ses: "🎤 Sesli mesaj",
+        konum: "📍 Konum", kisi: "👤 Kişi: " + metin, anket: "📊 Anket: " + metin.slice(0, 120),
+        etkinlik: `📅 Etkinlik: ${metin.slice(0, 100)} · ${trTarih(veri?.tarih)}${veri?.saat ? " " + veri.saat : ""}` } as Record<string, string>)[tur];
       await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet", haric: ben.id });
       return { id: data.id };
     }
@@ -545,7 +596,8 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const { data: m } = await db.from("sohbet").select("kisi_id, yol").eq("id", id).maybeSingle();
       if (!m) throw new Hata("Mesaj bulunamadı.", 404);
       if (m.kisi_id !== ben.id && ben.rol !== "kurucu") throw new Hata("Yalnızca kendi mesajınızı silebilirsiniz.", 403);
-      await db.from("sohbet").update({ metin: "", tur: "metin", yol: null, dosya_adi: null }).eq("id", id);
+      await db.from("sohbet").update({ metin: "", tur: "metin", yol: null, dosya_adi: null, veri: null }).eq("id", id);
+      await db.from("sohbet_oy").delete().eq("mesaj_id", id);
       await dosyaSil(m.yol);
       return { tamam: true };
     }

@@ -192,7 +192,7 @@ function git(hedef) {
 window.git = git;
 function yonlendir() {
   clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
-  document.body.classList.remove("sohbet-acik", "ana-acik", "tek-ekran"); window.onscroll = null; window.onresize = null;
+  document.body.classList.remove("sohbet-acik", "ana-acik", "tek-ekran", "ek-acik"); window.onscroll = null; window.onresize = null;
   const m = $("#icerik"); if (m) m.style.height = "";
   $$(".perde").forEach((p) => p.remove());
   if (!S.kisi) return;
@@ -738,7 +738,19 @@ const KISI_RENK = ["#b5651d", "#2f5d9a", "#18806e", "#6a4c9c", "#a8322a", "#3f6f
 const kisiRengi = (id) => KISI_RENK[(Number(id) || 0) % KISI_RENK.length];
 const saatYaz = (iso) => new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
 const silindiMi = (x) => x.tur === "metin" && !x.metin;
-const mesajOzet = (x) => !x ? "" : silindiMi(x) ? "🚫 Bu mesaj silindi" : x.tur === "resim" ? "📷 Fotoğraf" : x.tur === "ses" ? "🎤 Sesli mesaj" : x.tur === "dosya" ? "📄 " + (x.dosya_adi || "Belge") : x.metin;
+const mesajOzet = (x) => !x ? "" : silindiMi(x) ? "🚫 Bu mesaj silindi" : x.tur === "resim" ? "📷 Fotoğraf" : x.tur === "ses" ? "🎤 Sesli mesaj" : x.tur === "dosya" ? "📄 " + (x.dosya_adi || "Belge")
+  : x.tur === "konum" ? "📍 Konum" : x.tur === "kisi" ? "👤 " + x.metin : x.tur === "anket" ? "📊 " + x.metin : x.tur === "etkinlik" ? "📅 " + x.metin : x.metin;
+// WhatsApp ataç menüsü: [anahtar, ad, renk, simge]
+const EK_SVG = (yol) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">${yol}</svg>`;
+const EK_MENU = [
+  ["galeri", "Galeri", "#007bfc", EK_SVG('<path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM8.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM5 18l3.5-4.5 2.5 3 3.5-4.5L19 18z"/>')],
+  ["kamera", "Kamera", "#ff2e74", EK_SVG('<path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2.2a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z"/>')],
+  ["konum", "Konum", "#1daa61", EK_SVG('<path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>')],
+  ["kisi", "Kişi", "#009de2", EK_SVG('<circle cx="12" cy="8" r="4.2"/><path d="M3.5 21a8.5 8.5 0 0 1 17 0z"/>')],
+  ["belge", "Belge", "#7f66ff", EK_SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm-1 7V3.5L18.5 9zM8 13h8v1.6H8zm0 3.4h5.5V18H8z"/>')],
+  ["anket", "Anket", "#ffb938", EK_SVG('<rect x="3" y="4.5" width="14" height="3.4" rx="1.7"/><rect x="3" y="10.3" width="18" height="3.4" rx="1.7"/><rect x="3" y="16.1" width="10" height="3.4" rx="1.7"/>')],
+  ["etkinlik", "Etkinlik", "#ff2e74", EK_SVG('<path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2zM5 9v11h14V9zm2 2h4v4H7z"/>')],
+];
 const SB_IKON = {
   ek: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>',
   kamera: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
@@ -766,7 +778,10 @@ async function sohbetEkrani() {
         </div>
         <button class="sb-ana-tus" id="sb-tus" aria-label="Sesli mesaj">${SB_IKON.mikrofon}</button>
       </div>
-      <input type="file" id="dosya" hidden><input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
+      <div class="sb-ek-panel" id="sb-ek-panel" hidden><span class="sb-ek-tutamak"></span><div class="sb-ek-izgara">
+        ${EK_MENU.map(([k, ad, renk, ik]) => `<button class="sb-ek-tus" data-ek="${k}"><span class="sb-ek-ik" style="color:${renk}">${ik}</span><span>${ad}</span></button>`).join("")}
+      </div></div>
+      <input type="file" id="dosya" hidden><input type="file" id="galeri-dosya" accept="image/*" multiple hidden><input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
     </div></div>`, { sag: `<button class="sb-ust-tus" id="sb-ara" aria-label="Sohbette ara">${SB_IKON.ara}</button><button class="sb-ust-tus" id="sb-menu" aria-label="Menü">⋮</button>` });
   document.body.classList.add("sohbet-acik");
   $("#sb-baslik").onclick = sohbetUyeleri;
@@ -805,23 +820,42 @@ async function sohbetEkrani() {
     SB.bekleyen = SB.bekleyen.filter((x) => x !== gecici);
     await sohbetYenile(false, true);
   };
-  $("#ek").onclick = () => $("#dosya").click();
+  // Ataç: WhatsApp'taki gibi alttan açılan menü (Galeri, Kamera, Konum, Kişi, Belge, Anket, Etkinlik)
+  const panel = $("#sb-ek-panel");
+  const panelKapat = () => { if (panel.hidden) return; panel.hidden = true; $("#ek").classList.remove("acik"); document.body.classList.remove("ek-acik"); };
+  $("#ek").onclick = (e) => {
+    e.stopPropagation();
+    if (!panel.hidden) return panelKapat();
+    const altta = enAltta();
+    panel.hidden = false; $("#ek").classList.add("acik"); document.body.classList.add("ek-acik"); m.blur();
+    if (altta) altaIn(true);
+  };
+  $("#sohbet").addEventListener("pointerdown", panelKapat);
+  m.addEventListener("focus", panelKapat);
+  $$("[data-ek]", panel).forEach((b) => b.onclick = () => {
+    panelKapat();
+    ({ galeri: () => $("#galeri-dosya").click(), kamera: () => $("#kamera-dosya").click(), belge: () => $("#dosya").click(),
+      konum: konumGonder, kisi: kisiGonder, anket: anketForm, etkinlik: etkinlikForm })[b.dataset.ek]();
+  });
   $("#kamera").onclick = () => $("#kamera-dosya").click();
   const dosyaGonder = async (e) => {
-    const d = e.target.files[0]; e.target.value = "";
-    if (!d) return;
-    toast("Gönderiliyor…");
-    const yanit_id = SB.yanit?.id; yanitBirak();
+    const dosyalar = [...e.target.files]; e.target.value = "";
+    if (!dosyalar.length) return;
+    toast(dosyalar.length > 1 ? `${dosyalar.length} dosya gönderiliyor…` : "Gönderiliyor…");
+    let yanit_id = SB.yanit?.id; yanitBirak();
     try {
-      const { yol } = d.type.startsWith("image/") ? { yol: await fotoYukleBuyuk(d) } : await yukle(d);
-      await api("sohbet_gonder", { tur: d.type.startsWith("image/") ? "resim" : "dosya", yol, dosya_adi: d.name, yanit_id });
+      for (const d of dosyalar) {
+        const { yol } = d.type.startsWith("image/") ? { yol: await fotoYukleBuyuk(d) } : await yukle(d);
+        await api("sohbet_gonder", { tur: d.type.startsWith("image/") ? "resim" : "dosya", yol, dosya_adi: d.name, yanit_id });
+        yanit_id = null;
+      }
       await sohbetYenile(false, true);
     } catch (er) { hata(er); }
   };
-  $("#dosya").onchange = dosyaGonder; $("#kamera-dosya").onchange = dosyaGonder;
+  $("#dosya").onchange = dosyaGonder; $("#galeri-dosya").onchange = dosyaGonder; $("#kamera-dosya").onchange = dosyaGonder;
   $("#sb-asagi").onclick = () => { altaIn(true); };
   window.onscroll = () => { const alt = enAltta(); $("#sb-asagi") && ($("#sb-asagi").hidden = alt); if (alt) { $("#sb-yeni") && ($("#sb-yeni").hidden = true); okunduIsaretle(); } };
-  Object.assign(SB, { mesajlar: [], okuma: new Map(), alintilar: new Map(), yildizlar: new Set(), yanit: null, duzen: null, ayrac: null, imza: "", bekleyen: [] });
+  Object.assign(SB, { mesajlar: [], okuma: new Map(), alintilar: new Map(), yildizlar: new Set(), oylar: new Map(), yanit: null, duzen: null, ayrac: null, imza: "", bekleyen: [] });
   await sohbetYenile(true);
   sohbetZamanlayici = setInterval(() => { if (!document.hidden) sohbetYenile(); }, 3000);
 }
@@ -847,6 +881,7 @@ async function sohbetYenile(ilk = false, kendim = false) {
     const alt = $("#sb-alt");
     if (alt) { alt.textContent = yazanlar.length ? `${yazanlar.join(", ")} yazıyor…` : SB.uyeler; alt.classList.toggle("yaziyor", !!yazanlar.length); }
     for (const a of r.alintilar || []) SB.alintilar.set(a.id, a);
+    oyGuncelle(r.mesajlar, r.oylar);
     yildizGuncelle(r.mesajlar, r.yildizlar);
     if (ilk) SB.ayrac = SB.mesajlar.find((x) => x.id > benimSon && x.kisi_id !== S.kisi.id)?.id ?? null;
     const altta = enAltta();
@@ -864,7 +899,7 @@ async function sohbetYenile(ilk = false, kendim = false) {
 function sohbetCiz(zorla = false) {
   const k = $("#sohbet");
   if (!k) return false;
-  const imza = JSON.stringify([SB.mesajlar.map((x) => [x.id, x.metin, x.tur, x.duzenlendi_at]), [...SB.okuma], SB.bekleyen.length, [...SB.yildizlar]]);
+  const imza = JSON.stringify([SB.mesajlar.map((x) => [x.id, x.metin, x.tur, x.duzenlendi_at]), [...SB.okuma], SB.bekleyen.length, [...SB.yildizlar], [...(SB.oylar || [])]]);
   if (!zorla && imza === SB.imza) return false;
   SB.imza = imza;
   const liste = [...SB.mesajlar, ...SB.bekleyen];
@@ -883,6 +918,7 @@ function sohbetCiz(zorla = false) {
     else if (x.tur === "resim") ic = `<img class="sb-resim" data-resim="${h(x.yol)}" alt="Fotoğraf">`;
     else if (x.tur === "ses") ic = `<audio class="sb-ses" controls preload="none" data-ses="${h(x.yol)}"></audio>`;
     else if (x.tur === "dosya") ic = `<a href="#" class="sb-belge" data-dosya="${h(x.yol)}"><span class="sb-belge-ik">${SB_IKON.belge}</span><span><b>${h(x.dosya_adi || "Belge")}</b><small>${h((x.dosya_adi || "").split(".").pop().toUpperCase() || "Belge")} · açmak için dokunun</small></span></a>`;
+    else if (["konum", "kisi", "anket", "etkinlik"].includes(x.tur) && x.veri) ic = ozelMesajHtml(x);
     else ic = `<span class="sb-metin">${h(x.metin).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, "<br>")}</span>`;
     const al = x.yanit_id && !sil ? (SB.mesajlar.find((y) => y.id === x.yanit_id) || SB.alintilar.get(x.yanit_id)) : null;
     const alinti = al ? `<div class="sb-alinti" data-git="${al.id}" style="--kr:${kisiRengi(al.kisi_id)}"><b>${al.kisi_id === S.kisi.id ? "Siz" : h(kisiAd(al.kisi_id))}</b><span>${h(mesajOzet(al)).slice(0, 120)}</span></div>` : "";
@@ -893,7 +929,7 @@ function sohbetCiz(zorla = false) {
       else { const okuyan = digerleri.filter((p) => (SB.okuma.get(p.id) ?? 0) >= x.id).length;
         tik = `<span class="sb-tik ${okuyan && okuyan === digerleri.length ? "okundu" : ""}">${okuyan ? "✓✓" : "✓"}</span>`; }
     }
-    html += `<div class="sb-balon ${benim ? "benim" : ""} ${grupBasi ? "kuyruk" : ""} ${x.tur === "resim" && !sil ? "resimli" : ""}" data-mid="${x.id}">
+    html += `<div class="sb-balon ${benim ? "benim" : ""} ${grupBasi ? "kuyruk" : ""} ${x.tur === "resim" && !sil ? "resimli" : ""} ${x.veri && !sil ? "ozel sb-" + x.tur : ""}" data-mid="${x.id}">
       ${!benim && grupBasi ? `<div class="sb-kim" style="color:${kisiRengi(x.kisi_id)}">${h(kisiAd(x.kisi_id))}</div>` : ""}${alinti}${ic}
       <span class="sb-zaman">${SB.yildizlar.has(x.id) ? "⭐ " : ""}${x.duzenlendi_at && !sil ? "düzenlendi · " : ""}${saatYaz(x.created_at)}${tik}</span></div>`;
   }
@@ -901,9 +937,10 @@ function sohbetCiz(zorla = false) {
   for (const img of $$("[data-resim]", k)) dosyaAdresi(img.dataset.resim).then((a) => { img.src = a; img.onclick = (e) => { e.stopPropagation(); resimGoster(a); }; }).catch(() => {});
   for (const a of $$("[data-ses]", k)) dosyaAdresi(a.dataset.ses).then((u) => { a.src = u; }).catch(() => {});
   $$("[data-dosya]", k).forEach((a) => a.onclick = (e) => { e.preventDefault(); dosyaAc(a.dataset.dosya); });
+  ozelMesajBagla(k);
   $$("[data-git]", k).forEach((a) => a.onclick = (e) => { e.stopPropagation(); const hedef = $(`[data-mid="${a.dataset.git}"]`, k); if (hedef) { hedef.scrollIntoView({ block: "center", behavior: "smooth" }); hedef.classList.add("parla"); setTimeout(() => hedef.classList.remove("parla"), 1600); } });
   $("#sb-eski") && ($("#sb-eski").onclick = async () => {
-    try { const { mesajlar, yildizlar } = await api("sohbet_liste", { once_id: SB.mesajlar[0].id }); yildizGuncelle(mesajlar, yildizlar); SB.dahaVar = mesajlar.length >= 60; const y = document.body.scrollHeight;
+    try { const { mesajlar, yildizlar, oylar } = await api("sohbet_liste", { once_id: SB.mesajlar[0].id }); yildizGuncelle(mesajlar, yildizlar); oyGuncelle(mesajlar, oylar); SB.dahaVar = mesajlar.length >= 60; const y = document.body.scrollHeight;
       SB.mesajlar = [...mesajlar, ...SB.mesajlar]; sohbetCiz(true); window.scrollTo(0, document.body.scrollHeight - y); } catch (e) { hata(e); }
   });
   $$(".sb-balon:not([data-mid^='g'])", k).forEach(balonEtkilesim);
@@ -961,6 +998,167 @@ function yanitCubugu(baslik, metin, renk = "var(--altin)") {
   $("#sb-yanit-kapat").onclick = () => { if (SB.duzen) { const m = $("#mesaj"); m.value = ""; m.oninput(); } yanitBirak(); };
 }
 function yanitBirak() { SB.yanit = null; SB.duzen = null; const c = $("#sb-yanit-on"); if (c) { c.hidden = true; c.innerHTML = ""; } $("#mesaj")?.oninput?.(); }
+
+// ---------- Ataç menüsünün özel mesajları: Konum, Kişi, Anket, Etkinlik (WhatsApp gibi) ----------
+const telWa = (t) => { let d = String(t || "").replace(/\D/g, ""); if (d.startsWith("0")) d = "90" + d.slice(1); else if (d.length === 10 && d.startsWith("5")) d = "90" + d; return d; };
+const basHarf = (ad) => String(ad || "?").replace(/^(Av\.|Stj\.)\s*/g, "").split(/\s+/).slice(0, 2).map((s) => s[0] || "").join("").toLocaleUpperCase("tr");
+function oyGuncelle(mesajlar = [], oylar = []) {
+  if (!SB.oylar) SB.oylar = new Map();
+  for (const m of mesajlar) if (m.tur === "anket" || m.tur === "etkinlik") SB.oylar.set(m.id, []);
+  for (const o of oylar) SB.oylar.get(o.mesaj_id)?.push([o.kisi_id, o.secenek]);
+}
+// OpenStreetMap'ten 3x3 parça: konum ortada, üstünde iğne
+function haritaHtml(enlem, boylam, z = 16) {
+  const n = 2 ** z * 256, r = (enlem * Math.PI) / 180;
+  const px = ((boylam + 180) / 360) * n, py = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
+  const tx = Math.floor(px / 256), ty = Math.floor(py / 256);
+  let p = "";
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++)
+    p += `<img src="https://tile.openstreetmap.org/${z}/${tx + dx}/${ty + dy}.png" alt="" loading="lazy" style="left:calc(50% + ${Math.round((tx + dx) * 256 - px)}px);top:calc(50% + ${Math.round((ty + dy) * 256 - py)}px)">`;
+  return `<span class="sb-harita">${p}<span class="sb-igne">${EK_MENU[2][3]}</span><small>© OpenStreetMap</small></span>`;
+}
+function ozelMesajHtml(x) {
+  const v = x.veri;
+  if (x.tur === "konum") {
+    const adres = `https://www.google.com/maps/search/?api=1&query=${v.enlem},${v.boylam}`;
+    return `<a class="sb-konum" href="${adres}" target="_blank" rel="noopener">${haritaHtml(v.enlem, v.boylam)}
+      <span class="sb-konum-alt"><b>📍 Konum</b><small>${v.hassasiyet ? `±${v.hassasiyet} m · ` : ""}Haritada açmak için dokunun</small></span></a>`;
+  }
+  if (x.tur === "kisi") {
+    const n = telWa(v.tel);
+    return `<span class="sb-kisi"><span class="sb-kisi-ust"><span class="sb-kisi-av">${h(basHarf(v.ad))}</span><span><b>${h(v.ad)}</b><small>${h(v.tel)}</small></span></span>
+      <span class="sb-kisi-tuslar"><a href="tel:${h(v.tel.replace(/[^\d+]/g, ""))}">Ara</a><a href="https://wa.me/${n}" target="_blank" rel="noopener">Mesaj</a><a href="#" data-vcf="${x.id}">Kaydet</a></span></span>`;
+  }
+  const oylar = SB.oylar?.get(x.id) || [];
+  if (x.tur === "anket") {
+    const say = v.secenekler.map((_, i) => oylar.filter((o) => o[1] === i).length);
+    const enCok = Math.max(1, ...say), kisiSay = new Set(oylar.map((o) => o[0])).size;
+    return `<span class="sb-anket"><span class="sb-anket-soru">${h(x.metin)}</span>
+      <small class="sb-anket-ipucu">${v.coklu ? "☑ Bir veya daha fazla seçenek seçin" : "◉ Bir seçenek seçin"}</small>
+      ${v.secenekler.map((s, i) => { const benim = oylar.some((o) => o[0] === S.kisi.id && o[1] === i);
+        return `<button class="sb-secenek ${benim ? "secili" : ""} ${v.coklu ? "coklu" : ""}" data-oy="${x.id}" data-sec="${i}">
+          <span class="sb-isaret"></span><span class="sb-sec-ad">${h(s)}</span><span class="sb-sec-say">${say[i] || ""}</span>
+          <span class="sb-cubuk"><i style="width:${(say[i] / enCok) * 100}%"></i></span></button>`; }).join("")}
+      <button class="sb-oylari-gor" data-oylar="${x.id}">${kisiSay ? `Oyları görüntüle · ${kisiSay} kişi` : "Henüz oy yok"}</button></span>`;
+  }
+  // etkinlik
+  const katilan = oylar.filter((o) => o[1] === 0).length, gelmeyen = oylar.filter((o) => o[1] === 1).length;
+  const benim = oylar.find((o) => o[0] === S.kisi.id)?.[1];
+  const d = new Date(v.tarih + "T12:00:00");
+  return `<span class="sb-etkinlik"><span class="sb-etk-ust"><span class="sb-etk-takvim"><small>${AYLAR[d.getMonth()].slice(0, 3).toLocaleUpperCase("tr")}</small><b>${d.getDate()}</b></span>
+      <span><b>${h(x.metin)}</b><small>${h(gunAdi(v.tarih))}${v.saat ? " · " + h(v.saat) : ""}</small>${v.yer ? `<small>📍 ${h(v.yer)}</small>` : ""}</span></span>
+    ${v.aciklama ? `<span class="sb-etk-aciklama">${h(v.aciklama)}</span>` : ""}
+    <span class="sb-etk-say" data-oylar="${x.id}">${katilan} katılıyor${gelmeyen ? ` · ${gelmeyen} katılamıyor` : ""}</span>
+    <span class="sb-etk-tuslar"><button class="${benim === 0 ? "secili" : ""}" data-oy="${x.id}" data-sec="0">✓ Katılıyorum</button><button class="${benim === 1 ? "secili" : ""}" data-oy="${x.id}" data-sec="1">✕ Katılamıyorum</button></span>
+    <a href="#" class="sb-etk-takvime" data-ics="${x.id}">📅 Telefon takvimine ekle</a></span>`;
+}
+function ozelMesajBagla(k) {
+  const bul = (id) => SB.mesajlar.find((m) => m.id === +id);
+  $$("[data-oy]", k).forEach((b) => b.onclick = async (e) => {
+    e.stopPropagation();
+    const id = +b.dataset.oy, sec = +b.dataset.sec;
+    navigator.vibrate?.(15);
+    try { const { oylar } = await api("sohbet_oy", { id, secenek: sec }); SB.oylar.set(id, oylar.map((o) => [o.kisi_id, o.secenek])); sohbetCiz(true); } catch (er) { hata(er); }
+  });
+  $$("[data-oylar]", k).forEach((b) => b.onclick = (e) => { e.stopPropagation(); oylariGoster(bul(b.dataset.oylar)); });
+  $$("[data-vcf]", k).forEach((a) => a.onclick = (e) => {
+    e.preventDefault(); const v = bul(a.dataset.vcf).veri;
+    indir(new Blob([`BEGIN:VCARD\r\nVERSION:3.0\r\nFN:${v.ad}\r\nTEL;TYPE=CELL:${v.tel}\r\nEND:VCARD\r\n`], { type: "text/vcard" }), v.ad.replace(/[^\p{L}\d ]/gu, "") + ".vcf");
+  });
+  $$("[data-ics]", k).forEach((a) => a.onclick = (e) => {
+    e.preventDefault(); const x = bul(a.dataset.ics), v = x.veri, g = v.tarih.replace(/-/g, "");
+    const zaman = v.saat ? `DTSTART:${g}T${v.saat.replace(":", "")}00\r\nDURATION:PT1H` : `DTSTART;VALUE=DATE:${g}`;
+    const kac = (s) => String(s || "").replace(/[\\,;]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+    indir(new Blob([`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Buro Asistani//TR\r\nBEGIN:VEVENT\r\nUID:etkinlik-${x.id}@buro\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}\r\n${zaman}\r\nSUMMARY:${kac(x.metin)}\r\nLOCATION:${kac(v.yer)}\r\nDESCRIPTION:${kac(v.aciklama)}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`], { type: "text/calendar" }), "etkinlik.ics");
+  });
+}
+function indir(blob, ad) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = ad; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+function oylariGoster(x) {
+  if (!x) return;
+  const oylar = SB.oylar?.get(x.id) || [];
+  const gruplar = x.tur === "anket" ? x.veri.secenekler : ["Katılıyorum", "Katılamıyorum"];
+  pencere(`<h2>${x.tur === "anket" ? "📊 Oylar" : "📅 Yanıtlar"}</h2><div class="sb-menu-onizleme">${h(x.metin)}</div>
+    ${gruplar.map((s, i) => { const kim = oylar.filter((o) => o[1] === i).map((o) => o[0]);
+      return `<div class="gun-baslik">${h(s)} · ${kim.length}</div>${kim.map((id) => `<div class="kart" style="cursor:default">${id === S.kisi.id ? "Siz" : h(kisiAd(id))}</div>`).join("") || `<div class="alt">Kimse yok.</div>`}`; }).join("")}
+    <button class="dugme ikincil tam" data-kapat>Kapat</button>`);
+}
+async function ozelGonder(tur, metin, veri) {
+  const yanit_id = SB.yanit?.id; yanitBirak();
+  await api("sohbet_gonder", { tur, metin, veri, yanit_id });
+  await sohbetYenile(false, true);
+}
+function konumGonder() {
+  if (!navigator.geolocation) return toast("Bu telefon konum vermiyor.", true);
+  const p = pencere(`<h2>📍 Konum gönder</h2><div id="konum-on" class="sb-konum-on">${bos("⏳", "Konumunuz alınıyor…")}</div>
+    <div class="dugmeler"><button class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme yesil" id="konum-gonder" disabled>Mevcut konumu gönder</button></div>`);
+  let konum = null;
+  navigator.geolocation.getCurrentPosition((ps) => {
+    konum = { enlem: ps.coords.latitude, boylam: ps.coords.longitude, hassasiyet: ps.coords.accuracy };
+    $("#konum-on", p).innerHTML = haritaHtml(konum.enlem, konum.boylam) + `<div class="alt" style="margin-top:6px">Doğruluk: yaklaşık ${Math.round(konum.hassasiyet)} m</div>`;
+    $("#konum-gonder", p).disabled = false;
+  }, (e) => {
+    $("#konum-on", p).innerHTML = bos("⚠️", e.code === 1 ? "Konum izni verilmedi. Telefonun ayarlarından bu uygulamaya (Chrome'a) konum izni verin." : "Konum alınamadı. Telefonun konumu (GPS) açık mı?");
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+  $("#konum-gonder", p).onclick = async (e) => { await mesgul(e.target, async () => { try { await ozelGonder("konum", "", konum); p.remove(); } catch (er) { hata(er); } }); };
+}
+async function kisiGonder() {
+  const rehberVar = "contacts" in navigator && "select" in navigator.contacts;
+  const p = pencere(`<h2>👤 Kişi gönder</h2>
+    ${rehberVar ? `<button class="dugme tam" id="rehber-sec" style="margin-bottom:12px">📒 Telefon rehberinden seç</button>` : ""}
+    <div class="gun-baslik">Büro ekibi</div><div id="ekip-kisiler">${bos("⏳", "Yükleniyor…")}</div>
+    <div class="gun-baslik">Başka bir kişi</div>
+    <form id="f"><label class="alan"><span>Ad soyad</span><input name="ad" required maxlength="120"></label>
+    <label class="alan"><span>Telefon</span><input name="tel" type="tel" required maxlength="40" placeholder="05xx xxx xx xx"></label>
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme yesil">Gönder</button></div></form>`);
+  const gonder = async (ad, tel) => { try { await ozelGonder("kisi", ad, { ad, tel }); p.remove(); } catch (er) { hata(er); } };
+  $("#f", p).onsubmit = (e) => { e.preventDefault(); gonder(e.target.ad.value.trim(), e.target.tel.value.trim()); };
+  if (rehberVar) $("#rehber-sec", p).onclick = async () => {
+    try { const [c] = await navigator.contacts.select(["name", "tel"], { multiple: false }); if (c?.tel?.[0]) gonder(c.name?.[0] || c.tel[0], c.tel[0]); }
+    catch (er) { if (er?.name !== "AbortError") hata(er); }
+  };
+  try {
+    const { kisiler } = await api("rehber");
+    const telli = kisiler.filter((k) => k.telefon);
+    $("#ekip-kisiler", p).innerHTML = telli.map((k) => `<button class="sb-sonuc" data-kisi-tel="${h(k.telefon)}" data-kisi-ad="${h(k.ad)}"><span class="sb-sonuc-ust"><b>${h(k.ad)}</b><small>${h(k.telefon)}</small></span></button>`).join("")
+      || `<div class="alt">Telefonu kayıtlı çalışan yok.</div>`;
+    $$("[data-kisi-tel]", p).forEach((b) => b.onclick = () => gonder(b.dataset.kisiAd, b.dataset.kisiTel));
+  } catch { $("#ekip-kisiler", p).innerHTML = ""; }
+}
+function anketForm() {
+  const p = pencere(`<form id="f"><h2>📊 Anket oluştur</h2>
+    <label class="alan"><span>Soru</span><input name="soru" required maxlength="300" placeholder="Soru sorun"></label>
+    <div class="alan"><span>Seçenekler</span><div id="secenekler"></div></div>
+    <div class="secenekler" style="margin-bottom:14px"><label><input type="checkbox" name="coklu"><span>Birden fazla yanıta izin ver</span></label></div>
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme yesil" id="gonder">Gönder</button></div></form>`);
+  const k = $("#secenekler", p);
+  // WhatsApp gibi: son kutuya yazınca yenisi açılır (en çok 12)
+  const kutuEkle = () => {
+    const i = document.createElement("input"); i.maxLength = 100; i.placeholder = "+ Seçenek ekle"; i.className = "sb-anket-girdi";
+    i.oninput = () => { const t = $$("input", k); if (i === t.at(-1) && i.value.trim() && t.length < 12) kutuEkle(); };
+    k.append(i);
+  };
+  kutuEkle(); kutuEkle();
+  $("#f", p).onsubmit = async (e) => {
+    e.preventDefault();
+    const secenekler = $$("input", k).map((i) => i.value.trim()).filter(Boolean);
+    if (secenekler.length < 2) return toast("En az iki seçenek yazın.", true);
+    await mesgul($("#gonder", p), async () => { try { await ozelGonder("anket", e.target.soru.value.trim(), { secenekler, coklu: e.target.coklu.checked }); p.remove(); } catch (er) { hata(er); } });
+  };
+}
+function etkinlikForm() {
+  const b = bugun();
+  const p = pencere(`<form id="f"><h2>📅 Etkinlik oluştur</h2>
+    <label class="alan"><span>Etkinlik adı</span><input name="ad" required maxlength="200" placeholder="Örn. Büro toplantısı"></label>
+    <label class="alan"><span>Açıklama (isteğe bağlı)</span><textarea name="aciklama" rows="2" maxlength="1000"></textarea></label>
+    <div style="display:flex;gap:10px"><label class="alan" style="flex:1"><span>Tarih</span><input type="date" name="tarih" required min="${b}" value="${b}"></label>
+    <label class="alan" style="flex:1"><span>Saat</span><input type="time" name="saat"></label></div>
+    <label class="alan"><span>Yer (isteğe bağlı)</span><input name="yer" maxlength="200" placeholder="Örn. Büro toplantı odası"></label>
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme yesil" id="gonder">Gönder</button></div></form>`);
+  $("#f", p).onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target;
+    await mesgul($("#gonder", p), async () => { try { await ozelGonder("etkinlik", f.ad.value.trim(), { tarih: f.tarih.value, saat: f.saat.value, yer: f.yer.value.trim(), aciklama: f.aciklama.value.trim() }); p.remove(); } catch (er) { hata(er); } });
+  };
+}
 // ---------- Yıldızlı mesajlar, İlet, Sohbette ara (WhatsApp gibi) ----------
 function yildizGuncelle(mesajlar = [], yildizlar = []) {
   const y = new Set(yildizlar);
@@ -977,9 +1175,14 @@ async function yildizla(x) {
 async function mesajIlet(x) {
   const kim = kisiAd(x.kisi_id);
   try {
-    if (x.tur === "metin") {
-      if (navigator.share) return await navigator.share({ text: x.metin });
-      await navigator.clipboard.writeText(x.metin); return toast("Paylaşma desteklenmiyor; mesaj kopyalandı.");
+    if (!x.yol) {
+      const v = x.veri || {};
+      const metin = x.tur === "konum" ? `📍 Konum: https://www.google.com/maps/search/?api=1&query=${v.enlem},${v.boylam}`
+        : x.tur === "kisi" ? `👤 ${v.ad}: ${v.tel}`
+        : x.tur === "anket" ? `📊 ${x.metin}\n` + v.secenekler.map((s) => "• " + s).join("\n")
+        : x.tur === "etkinlik" ? `📅 ${x.metin}\n${trTarih(v.tarih)}${v.saat ? " " + v.saat : ""}${v.yer ? "\n📍 " + v.yer : ""}${v.aciklama ? "\n" + v.aciklama : ""}` : x.metin;
+      if (navigator.share) return await navigator.share({ text: metin });
+      await navigator.clipboard.writeText(metin); return toast("Paylaşma desteklenmiyor; mesaj kopyalandı.");
     }
     toast("Hazırlanıyor…");
     const adres = await dosyaAdresi(x.yol);
@@ -994,9 +1197,9 @@ async function mesajIlet(x) {
 // Bir mesaja git: yüklü değilse eski mesajları yükleyerek bulur, ortalar ve parlatır
 async function mesajaGit(id) {
   for (let i = 0; i < 40 && !SB.mesajlar.some((m) => m.id === id) && SB.mesajlar.length; i++) {
-    const { mesajlar, yildizlar } = await api("sohbet_liste", { once_id: SB.mesajlar[0].id });
+    const { mesajlar, yildizlar, oylar } = await api("sohbet_liste", { once_id: SB.mesajlar[0].id });
     if (!mesajlar.length) break;
-    yildizGuncelle(mesajlar, yildizlar); SB.dahaVar = mesajlar.length >= 60;
+    yildizGuncelle(mesajlar, yildizlar); oyGuncelle(mesajlar, oylar); SB.dahaVar = mesajlar.length >= 60;
     SB.mesajlar = [...mesajlar, ...SB.mesajlar];
   }
   sohbetCiz(true);
