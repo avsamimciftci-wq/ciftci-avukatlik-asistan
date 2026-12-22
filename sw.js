@@ -1,5 +1,5 @@
 // Bildirimleri gösterir ve uygulama kabuğunu önbellekte tutar.
-const SURUM = "ca-v47";
+const SURUM = "ca-v48";
 const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "logo.png", "logo-koyu-zemin.png", "icons/ikon-192.png", "icons/durusma.png", "icons/ekip.svg"];
 
 self.addEventListener("install", (e) => {
@@ -31,9 +31,9 @@ self.addEventListener("push", (e) => {
       badge: "icons/ikon-192.png",
       tag: (v.sayfa || "genel") + "-" + Date.now(),
       renotify: true,
-      requireInteraction: v.sayfa !== "sohbet",
+      requireInteraction: !String(v.sayfa || "").startsWith("sohbet"),
       silent: false, // her mesajda telefonun bildirim sesi çalar (her bildirimin etiketi ayrı olduğu için iPhone'da da)
-      vibrate: v.sayfa === "sohbet" ? [300, 120, 300, 120, 300] : [400, 150, 400],
+      vibrate: String(v.sayfa || "").startsWith("sohbet") ? [300, 120, 300, 120, 300] : [400, 150, 400],
       data: { sayfa: v.sayfa },
     });
     try { await self.navigator.setAppBadge?.((await self.registration.getNotifications()).length); } catch {}
