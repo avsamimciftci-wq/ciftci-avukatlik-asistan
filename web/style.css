@@ -698,3 +698,23 @@ body.ana-acik .kutu.r-takvim .ik { width: clamp(38px, 6dvh, 56px); height: clamp
   :root:not([data-theme="light"]) .kutu small { color: color-mix(in srgb, var(--rz) 80%, #fff); }
   :root:not([data-theme="light"]) .kutu .ik { background: rgba(255,255,255,.1); color: var(--rz); }
 }
+
+/* Pastel tonlar koyulaştırıldı (2026-12-22: "çok açık olmuş") */
+:root { --zemin: #e9e5dc; --cizgi: #d9d3c6; }
+.ust { background: #eadfc8; border-bottom-color: #d8c8a6; }
+.ust .geri, .ust-tus { background: #ddcfb2; }
+.r-takvim   { --r: #2f4f80; --rz: #b9cbe8; }
+.r-gorevler { --r: #276445; --rz: #b7dcc4; }
+.r-isler    { --r: #9a3f2b; --rz: #f2c2b2; }
+.r-sohbet   { --r: #1d6a5c; --rz: #aedcd1; }
+.r-personel { --r: #503f8a; --rz: #cfc4ee; }
+.r-buro     { --r: #74571f; --rz: #ead5a6; }
+.r-ayarlar  { --r: #3f4a59; --rz: #c9d1dc; }
+.kutu { border-color: color-mix(in srgb, var(--r) 22%, transparent) !important; box-shadow: 0 2px 6px rgba(40,45,60,.10); }
+.kutu small { color: color-mix(in srgb, var(--r) 85%, #333); }
+.bugun-kart { background: #dde6f4; border-color: #c3d1e8; border-left-color: #5f7fb3; }
+.bugun-kart.bugun-var { background: #f6d8cf; border-color: #ebbcae; border-left-color: #c4604a; }
+.gun-baslik.gs-bugun  { background: #f0c3b7; }
+.gun-baslik.gs-yarin  { background: #ead8b0; }
+.gun-baslik.gs-ileri  { background: #c9d7ee; }
+.gun-baslik.gs-gecmis { background: #dedad2; }
