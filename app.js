@@ -868,6 +868,19 @@ async function ozelUyariGuncelle() {
   const html = yeni.map((o) => `<a class="sb-ozel-serit" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b> size özel mesaj yazdı${o.okunmamis > 1 ? ` (${o.okunmamis})` : ""}</span><em>Aç ›</em></a>`).join("");
   if (k.dataset.imza !== html) { k.innerHTML = html; k.dataset.imza = html; k.hidden = !html; }
 }
+// Yalnız Kurucu Avukat: grubun ya da kendi özel yazışmasının tamamını herkesten kalıcı siler (ekli dosyalar dahil).
+// Geri alınamaz olduğu için iki kez sorulur.
+async function sohbetiTemizle(karsi) {
+  const ne = karsi ? `${karsi.ad} ile özel yazışmanızın tamamı` : "Ekip Sohbeti'ndeki bütün mesajlar";
+  if (!(await onayla(`${ne} sizden, yazanlardan ve programdan kalıcı olarak silinecek. Fotoğraf, belge ve sesli mesajlar da silinir.`, "Devam et"))) return;
+  if (!(await onayla("Bu işlem geri alınamaz. Silinsin mi?", "Evet, tamamen sil"))) return;
+  try {
+    const { silinen } = await sapi("sohbet_temizle");
+    SB.mesajlar = []; SB.bekleyen = []; SB.imza = ""; SB.dahaVar = false;
+    await sohbetYenile();
+    toast(`${silinen} mesaj tamamen silindi.`);
+  } catch (e) { hata(e); }
+}
 // Birebir yazışmada başlığa dokununca: kişinin resmi, telefonu, e-postası, WhatsApp ve Ara
 async function kisiBilgisi(id) {
   try {
@@ -923,8 +936,9 @@ async function sohbetEkrani(alt) {
     const p = pencere(`<div class="sb-menu">
       <button data-m="ara">🔍 Sohbette ara</button>
       <button data-m="yildiz">⭐ Yıldızlı mesajlar</button>
-      <button data-m="grup">${karsi ? "👤 Kişi bilgisi" : "👥 Grup bilgisi"}</button></div>`);
-    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ ara: sohbetAra, yildiz: yildizliMesajlar, grup: bilgi })[d.dataset.m](); });
+      <button data-m="grup">${karsi ? "👤 Kişi bilgisi" : "👥 Grup bilgisi"}</button>
+      ${benMi("kurucu") ? `<button data-m="temizle" class="tehlike-yazi">🗑️ ${karsi ? "Bu yazışmanın tamamını sil" : "Gruptaki tüm mesajları sil"}</button>` : ""}</div>`);
+    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ ara: sohbetAra, yildiz: yildizliMesajlar, grup: bilgi, temizle: () => sohbetiTemizle(karsi) })[d.dataset.m](); });
   };
   const m = $("#mesaj"), tus = $("#sb-tus");
   const tusGuncelle = () => { const dolu = !!m.value.trim() || !!SB.duzen; tus.innerHTML = kaydedici ? SB_IKON.dur : dolu ? SB_IKON.gonder : SB_IKON.mikrofon; tus.classList.toggle("kayit", !!kaydedici); tus.setAttribute("aria-label", dolu ? "Gönder" : "Sesli mesaj"); };
@@ -1005,7 +1019,9 @@ async function sohbetYenile(ilk = false, kendim = false) {
     const once = SB.mesajlar.at(-1)?.id ?? 0;
     // Son 60 mesaj sunucudan gelir (düzenleme/silme de böylece görünür); daha eski yüklenmişler korunur
     const enEski = r.mesajlar[0]?.id ?? Infinity;
-    SB.mesajlar = [...SB.mesajlar.filter((x) => x.id < enEski), ...r.mesajlar];
+    // Kurucu Avukat yazışmayı tamamen sildiyse telefondaki eski mesajlar da ekrandan kalkar
+    SB.mesajlar = r.bos ? [] : [...SB.mesajlar.filter((x) => x.id < enEski), ...r.mesajlar];
+    if (r.bos) SB.dahaVar = false;
     if (ilk) SB.dahaVar = r.mesajlar.length >= 60;
     const benimSon = ilk ? (r.okuma.find((o) => o.kisi_id === S.kisi.id)?.son_id ?? 0) : null;
     SB.okuma = new Map(r.okuma.map((o) => [o.kisi_id, o.son_id]));
@@ -1106,7 +1122,7 @@ function mesajMenusu(x) {
       ${x.tur === "metin" ? `<button data-is="kopya">📋 Kopyala</button>` : ""}
       ${duzenlenir ? `<button data-is="duzen">✏️ Düzenle</button>` : ""}
       ${benim ? `<button data-is="bilgi">ℹ️ Bilgi</button>` : ""}
-      ${benim || benMi("kurucu") ? `<button data-is="sil" class="tehlike-yazi">🗑️ Herkesten sil</button>` : ""}
+      ${benMi("kurucu") ? `<button data-is="sil" class="tehlike-yazi">🗑️ Tamamen sil (herkesten)</button>` : benim ? `<button data-is="sil" class="tehlike-yazi">🗑️ Herkesten sil</button>` : ""}
     </div>`);
   $$("[data-is]", p).forEach((d) => d.onclick = async () => {
     p.remove();
@@ -1118,8 +1134,13 @@ function mesajMenusu(x) {
     else if (is === "yildiz") yildizla(x);
     else if (is === "ilet") mesajIlet(x);
     else if (is === "sil") {
-      if (!(await onayla("Bu mesaj herkesten silinsin mi?", "Herkesten sil"))) return;
-      try { await sapi("sohbet_sil", { id: x.id }); await sohbetYenile(); } catch (e) { hata(e); }
+      const kurucu = benMi("kurucu");
+      if (!(await onayla(kurucu ? "Bu mesaj sizden, yazan kişiden ve programdan iz bırakmadan silinsin mi? Geri alınamaz." : "Bu mesaj herkesten silinsin mi?", kurucu ? "Tamamen sil" : "Herkesten sil"))) return;
+      try {
+        await sapi("sohbet_sil", { id: x.id });
+        if (kurucu) { SB.mesajlar = SB.mesajlar.filter((m) => m.id !== x.id); SB.imza = ""; }
+        await sohbetYenile();
+      } catch (e) { hata(e); }
     }
   });
 }
