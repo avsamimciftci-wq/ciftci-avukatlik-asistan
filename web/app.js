@@ -377,8 +377,8 @@ async function anaEkran() {
       ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", "Duruşma ve keşif programı", 0, false, "genis") : ""}
       ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, yeniGorev ? "yanip-son" : "")}
       ${benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true) : ""}
-      ${kutu("sohbet", "", "Ekip Sohbeti", s.sohbet ? "Okunmamış mesaj" : "Büro içi yazışma", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
-      ${kutu("personel", "", "Ekip Rehberi", "Telefon ve WhatsApp")}
+      ${/* Ekip Rehberi ayrı kutu değil: sohbetin başlığına dokununca ekip, telefon, WhatsApp ve e-posta açılır (Kurucu Avukat, 2026-12-22) */
+        kutu("sohbet", "", "Ekip Sohbeti", s.sohbet ? "Okunmamış mesaj" : "Yazışma · ekip telefon, WhatsApp, e-posta", s.sohbet ? "•" : 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
       ${kutu("buro", "", "Büro Bilgileri", "Adres, vekâlet, IBAN", 0, false, sonKutu ? "genis" : "")}
       ${benMi("kurucu") ? kutu("ayarlar", "", "Yönetim", "Kullanıcılar ve ayarlar") : ""}
     </div>`, { geri: false });
