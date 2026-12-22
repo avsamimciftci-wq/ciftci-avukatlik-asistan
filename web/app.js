@@ -318,6 +318,7 @@ const CALISAN_KADIN = (x, y, r) => {
       L${x + r * .7} ${a}C${x + r * .75} ${c + r * .5} ${x + r * .6} ${c} ${x} ${c}S${x - r * .75} ${c + r * .5} ${x - r * .7} ${a}z" fill="currentColor" stroke="#fff" stroke-width="1"/>
     <circle cx="${x}" cy="${y + .15}" r="${r * .9}" fill="currentColor" stroke="none"/>`;
 };
+const KALABALIK = '<span class="kalabalik"><i>👩‍💼</i><i>👨‍💼</i><i>🧑‍💼</i><i>👩‍💼</i><i>👨‍💼</i></span>';
 const IKON = {
   // Duruşma: adalet terazisi
   takvim: svg('<path d="M12 3v18M7.5 21h9M4 7h3.5c1.8 0 3.2-.8 4.5-1.8 1.3 1 2.7 1.8 4.5 1.8H20"/><path d="m2.5 15 3-7.5 3 7.5a3.4 3.4 0 0 1-6 0z"/><path d="m15.5 15 3-7.5 3 7.5a3.4 3.4 0 0 1-6 0z"/>'),
@@ -326,11 +327,11 @@ const IKON = {
   // Yaklaşan işler: takvim ve saat
   isler: svg('<path d="M20 9.5V6.5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h5"/><path d="M15.5 2.5v4M7.5 2.5v4M3 9.5h17"/><circle cx="17" cy="17" r="4.5"/><path d="M17 15v2.2l1.4.9"/>'),
   // Ekip Sohbeti: beyaz yaka kadın ve erkek çalışan, aralarında konuşma balonu
-  sohbet: svg32(CALISAN_KADIN(8.5, 17.5, 3.1) + CALISAN_ERKEK(23.5, 17.5, 3.1) +
-    '<path d="M12.5 1.8h7a2.2 2.2 0 0 1 2.2 2.2v3.6a2.2 2.2 0 0 1-2.2 2.2h-2.3L15 12V9.8h-2.5a2.2 2.2 0 0 1-2.2-2.2V4a2.2 2.2 0 0 1 2.2-2.2z"/><path d="M13.6 5.8h.01M16 5.8h.01M18.4 5.8h.01" stroke-width="2.4"/>'),
+  // Kurucu Avukatın istediği gibi: takım elbiseli kadın-erkek çalışan topluluğu (Sporkent TG Sohbeti simgesi gibi)
+  sohbet: `<span class="kalabalik-sar" aria-hidden="true">${KALABALIK}<em>💬</em></span>`,
   ekip: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2a5 5 0 0 1 5 4.8"/>'),
   // Ekip rehberi: beyaz yaka kadın ve erkek çalışan
-  personel: svg32(CALISAN_KADIN(9, 11, 3.9) + CALISAN_ERKEK(23, 11, 3.9)),
+  personel: `<span class="kalabalik-sar" aria-hidden="true">${KALABALIK}<em>📞</em></span>`,
   // Büro: adliye cephesi
   buro: svg('<path d="M3 21h18M5 18h14M6 18v-7M10 18v-7M14 18v-7M18 18v-7M3.5 8.5 12 3.5l8.5 5z"/>'),
   // Ayarlar: ayar çubukları
