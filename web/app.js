@@ -1745,7 +1745,7 @@ function ekipSatirlari(kisiler, { mesaj = true } = {}) {
       return `<div class="ek-satir">
         ${avatar(x, 46)}
         <div class="ek-bilgi"><b>${h(x.ad)}${x.id === S.kisi.id ? " <small>(siz)</small>" : ""}</b><span>${h(x.unvan || ROL_AD[x.rol])}${x.telefon ? " · " + h(telGoster(x.telefon)) : ""}</span>${eposta ? `<a class="ek-eposta" href="mailto:${h(eposta)}">✉️ ${h(eposta)}</a>` : ""}</div>
-        <div class="ek-tuslar ${mesaj && x.id !== S.kisi.id ? "uclu" : ""}">${tus("wa", `https://wa.me/${n}`, "WhatsApp")}${mesaj && x.id !== S.kisi.id ? `<a class="ek-tus msj" href="#sohbet-${x.id}" data-ozel="${x.id}" aria-label="Uygulama içinden özel mesaj · ${h(x.ad)}" title="Özel mesaj">${OZEL_LOGO}<span class="ek-tus-ad">Özel</span></a>` : ""}${tus("tel", `tel:+${n}`, "Ara")}</div>
+        <div class="ek-tuslar ${mesaj && x.id !== S.kisi.id ? "uclu" : ""}">${tus("wa", `https://wa.me/${n}`, "WhatsApp")}${mesaj && x.id !== S.kisi.id ? `<a class="ek-tus msj" href="#sohbet-${x.id}" data-ozel="${x.id}" aria-label="Uygulama içinden özel mesaj · ${h(x.ad)}" title="Özel mesaj">${OZEL_LOGO}</a>` : ""}${tus("tel", `tel:+${n}`, "Ara")}</div>
       </div>`;
     }).join("");
 }

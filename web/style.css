@@ -922,3 +922,7 @@ body.sohbet-ozel #sb-ara { display: none; }
 .sb-ozel-serit em { font-style: normal; font-weight: 800; color: #e7c97a; white-space: nowrap; }
 @keyframes serit-gel { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
 body:has(.perde) .sb-ozel-uyari { display: none; }
+/* ===== 2026-12-22 (9): Logolu özel mesaj tuşu daha açık renk, yazısız ===== */
+.ek-tus.msj { background: linear-gradient(180deg, #f3e3b5 0%, #e2c47e 100%); color: #5a4313; box-shadow: inset 0 0 0 1px #cfae63; }
+.ek-tus.msj .ozel-logo { width: 32px; height: 32px; border-radius: 8px; }
+.uyeler-tek.iki-satir .ek-tuslar.uclu .ek-tus.msj .ozel-logo { width: calc(30px * var(--t)); height: calc(30px * var(--t)); }
