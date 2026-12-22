@@ -899,6 +899,8 @@ async function sohbetEkrani(alt) {
   const karsi = ile ? rehberKisi(ile) : null;
   if (ile && (!karsi || ile === S.kisi.id || !S.kisiler.some((k) => k.id === ile))) return git("sohbet");
   SB.ile = ile;
+  // Yazışma değişince telefondaki önceki mesajlar bırakılır: grubun mesajları özel yazışmada (ya da tersi) görünmesin
+  Object.assign(SB, { mesajlar: [], okuma: new Map(), alintilar: new Map(), yildizlar: new Set(), yanit: null, duzen: null, ayrac: null, imza: "", dahaVar: false, bekleyen: [] });
   // WhatsApp grup başlığı gibi: grup simgesi, "Ekip Sohbeti", altında üyeler ya da "… yazıyor…"
   // Birebir yazışmada: kişinin resmi ve adı, altında unvanı ya da "yazıyor…"
   const grupAvatar = karsi ? `<span class="sb-kisi-avatar" id="sb-kisi-avatar">${avatar(karsi, 40)}</span>` : `<span class="sb-grup-avatar">${IKON.personel}</span>`;
