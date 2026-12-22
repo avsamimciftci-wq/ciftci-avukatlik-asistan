@@ -1368,11 +1368,12 @@ async function yildizliMesajlar() {
   } catch (e) { hata(e); }
 }
 function mesajBilgisi(x) {
-  const digerleri = S.kisiler.filter((p) => p.id !== S.kisi.id);
+  // Özel yazışmada yalnız karşıdaki kişi listelenir (mesajı başkası zaten göremez)
+  const digerleri = SB.ile ? S.kisiler.filter((p) => p.id === SB.ile) : S.kisiler.filter((p) => p.id !== S.kisi.id);
   const okuyan = digerleri.filter((p) => (SB.okuma.get(p.id) ?? 0) >= x.id), okumayan = digerleri.filter((p) => !okuyan.includes(p));
   pencere(`<h2>Mesaj bilgisi</h2><div class="sb-menu-onizleme">${h(mesajOzet(x)).slice(0, 200)}</div>
     <div class="gun-baslik"><span class="sb-tik okundu">✓✓</span> Okuyanlar (${okuyan.length})</div>${okuyan.map((p) => `<div class="kart" style="cursor:default">${h(p.ad)}</div>`).join("") || `<div class="alt">Henüz kimse okumadı.</div>`}
-    <div class="gun-baslik">Henüz okumayanlar (${okumayan.length})</div>${okumayan.map((p) => `<div class="kart" style="cursor:default">${h(p.ad)}</div>`).join("") || `<div class="alt">Herkes okudu.</div>`}
+    ${SB.ile && !okumayan.length ? "" : `<div class="gun-baslik">Henüz okumayanlar (${okumayan.length})</div>${okumayan.map((p) => `<div class="kart" style="cursor:default">${h(p.ad)}</div>`).join("") || `<div class="alt">Herkes okudu.</div>`}`}
     <button class="dugme ikincil tam" data-kapat>Kapat</button>`);
 }
 // Sohbet başlığına dokununca: personel listesi (fotoğraf, telefon, WhatsApp / Ara / SMS)
