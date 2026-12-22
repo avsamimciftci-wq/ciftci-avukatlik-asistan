@@ -676,7 +676,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
     // ----- Ekip (Kurucu Avukat) -----
     case "ekip_liste": {
       yetki(ben, ["kurucu"]);
-      const { data: k } = await db.from("kisiler").select("id, ad, unvan, rol, kod, telefon, aktif").order("aktif", { ascending: false }).order("id");
+      const { data: k } = await db.from("kisiler").select("id, ad, unvan, rol, kod, telefon, eposta, aktif").order("aktif", { ascending: false }).order("id");
       const { data: c } = await db.from("cihazlar").select("cihaz, kisi_id, aciklama, son_gorulme");
       const { data: a } = await db.from("abonelikler").select("cihaz, kisi_id");
       return { kisiler: k ?? [], cihazlar: c ?? [], bildirimli: [...new Set((a ?? []).map((x: any) => x.cihaz))] };
@@ -690,7 +690,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       return { vekalet: al("vekalet_bilgileri"), iban: al("iban_bilgileri") };
     }
     case "rehber": {
-      const { data } = await db.from("kisiler").select("id, ad, unvan, rol, telefon, foto").eq("aktif", true).order("id");
+      const { data } = await db.from("kisiler").select("id, ad, unvan, rol, telefon, eposta, foto").eq("aktif", true).order("id");
       const kisiler = data ?? [];
       const yollar = kisiler.map((k: any) => k.foto).filter(Boolean);
       const adres = new Map<string, string>();
@@ -716,7 +716,9 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const ad = temiz(g.ad, 100), rol = String(g.rol) as Rol;
       if (!ad) throw new Hata("Adı yazın.");
       if (!ROLLER.includes(rol)) throw new Hata("Görevini seçin.");
-      const v: Record<string, unknown> = { ad, unvan: temiz(g.unvan, 80), rol, telefon: temiz(g.telefon, 30) || null };
+      const eposta = temiz(g.eposta, 120).toLowerCase();
+      if (eposta && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eposta)) throw new Hata("E-posta adresi geçersiz.");
+      const v: Record<string, unknown> = { ad, unvan: temiz(g.unvan, 80), rol, telefon: temiz(g.telefon, 30) || null, eposta: eposta || null };
       if (g.foto !== undefined) v.foto = g.foto ? yolMu(g.foto) : null;
       if (g.id) {
         const id = idMi(g.id);
