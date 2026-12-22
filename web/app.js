@@ -10,7 +10,7 @@ const BURO = "Çiftçi Avukatlık Bürosu";
 const BURO_BILGI = {
   adres: "Remzi Oğuz Arık Mh. Atatürk Bulvarı No:199/1 (Sefaretler Apartmanı) Çankaya/ANKARA",
   harita: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Çiftçi Avukatlık Bürosu, Atatürk Bulvarı 199/1, Çankaya, Ankara"),
-  telefonlar: ["0312 466 93 96", "0312 229 82 37", "0312 229 82 39"],
+  telefonlar: ["0312 466 93 96"],
   site: "https://www.samimciftci.av.tr",
   baro: "Ankara Barosu",
 };
@@ -1496,12 +1496,10 @@ function buroEkrani() {
     <div class="gun-baslik">Adres</div>
     <div class="kart" style="cursor:default">${h(b.adres)}
       <div class="kucuk-tuslar"><a href="${b.harita}" target="_blank" rel="noopener">📍 Haritada aç</a></div></div>
-    <div class="gun-baslik">Büro telefonları</div>
+    <div class="gun-baslik">Büro telefonu</div>
     <div class="kart" style="cursor:default">
       ${b.telefonlar.map((t) => `<div class="satir-tel"><span>📞 ${h(t)}</span><a href="tel:${t.replace(/\s/g, "")}">Ara</a></div>`).join("")}</div>
-    <div id="buro-gizli"></div>
-    <div class="kucuk-tuslar" style="justify-content:center;margin:12px 0"><button data-kopya="${h(`${BURO}\n${b.adres}\nTel: ${b.telefonlar.join(" / ")}`)}">📋 İletişim bilgilerini kopyala</button>
-      <a href="${b.site}" target="_blank" rel="noopener">🌐 ${h(b.site.replace("https://www.", ""))}</a></div></div>`);
+    <div id="buro-gizli"></div></div>`);
   const kopyaBagla = (kok) => $$("[data-kopya]", kok).forEach((d) => d.onclick = async () => {
     try { await navigator.clipboard.writeText(d.dataset.kopya); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); }
   });
