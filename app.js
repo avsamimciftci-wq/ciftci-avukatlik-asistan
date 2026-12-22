@@ -560,7 +560,6 @@ window.takvimForm = takvimForm;
 async function islerEkrani() {
   if (!benMi(...TAKVIM_ROL)) return git("");
   sayfa("Yaklaşan İşler", `
-    <div class="bilgi">Son günü <b>bugün ve yarın</b> olan keşif, kesin süre ve diğer işler. Bilgiler her gün İcra Profesörü yedeğinden gelir; hatırlatma bir gün önce ve günü gelince herkese gider.</div>
     <div id="liste">${bos("⏳", "Yükleniyor…")}</div>`);
   try {
     const b = bugun(), yarin = gunEkle(b, 1);
@@ -602,7 +601,7 @@ async function gorevlerEkrani(alt) {
       const sure = t.son_tarih ? ` · Son gün: ${gunAdi(t.son_tarih)}` : "";
       return `<div class="kart gorev" data-id="${t.id}">
         <button class="isaret ${t.durum === "yapildi" ? "dolu" : ""}" data-isaret="${t.id}" aria-label="Yapıldı">${t.durum === "yapildi" ? "✓" : ""}</button>
-        <div class="govde"><div class="ust-satir">${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span>` : ""}${gecti ? `<span class="etiket e-gecikti">Gecikti</span>` : ""}<span class="baslik">${h(t.baslik)}</span>${t.resimler?.length ? `<span class="gr-sayi">📷 ${t.resimler.length}</span>` : ""}</div>
+        <div class="govde"><div class="ust-satir">${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span>` : ""}${gecti ? `<span class="etiket e-gecikti">Gecikti</span>` : ""}<span class="baslik">${h(t.baslik)}</span>${t.resimler?.length ? `<span class="gr-sayi">📷 ${t.resimler.length}</span>` : ""}${t.ekler?.length ? `<span class="gr-sayi">📎 ${t.ekler.length}</span>` : ""}</div>
         <div class="alt">${h(kim + sure)}${t.durum === "yapildi" && t.yapildi_at ? " · Yapıldı " + h(zamanYaz(t.yapildi_at)) : ""}</div></div></div>`;
     }).join("");
     $$("[data-id]").forEach((k) => k.onclick = (e) => {
@@ -631,11 +630,22 @@ function gorevDetay(t, sekme) {
     <dl>${satir("Açıklama", t.aciklama)}${satir("Veren", kisiAd(t.veren_id))}${satir("Kime", kisiAd(t.atanan_id))}${satir("Son gün", t.son_tarih ? trTarih(t.son_tarih) : "")}
     ${satir("Verildi", zamanYaz(t.created_at))}${t.durum === "yapildi" ? satir("Yapıldı", zamanYaz(t.yapildi_at)) + satir("Not", t.yapildi_not) : ""}</dl>
     ${t.resimler?.length ? `<div class="gorev-resimler buyuk">${t.resimler.map((y) => `<div class="gr-kutu"><img data-gr="${h(y)}" alt="Fotoğraf"></div>`).join("")}</div>` : ""}
+    ${(t.ekler || []).map((x, i) => x.tur === "dosya"
+      ? `<button class="gorev-ek-satir tiklanir" data-gdosya="${i}"><span class="gorev-ek-ik">📄</span><span class="gorev-ek-ad">${h(x.ad || "Belge")}</span><span class="gorev-ek-git">Aç</span></button>`
+      : x.tur === "kisi"
+      ? `<div class="gorev-ek-satir"><span class="gorev-ek-ik">👤</span><span class="gorev-ek-ad">${h(x.ad)}<small>${h(x.tel)}</small></span>
+          <a class="gorev-ek-git" href="tel:${h(String(x.tel).replace(/[^\d+]/g, ""))}">Ara</a><a class="gorev-ek-git" href="https://wa.me/${telWa(x.tel)}" target="_blank" rel="noopener">WhatsApp</a></div>`
+      : `<a class="sb-konum gorev-konum" href="https://www.google.com/maps/search/?api=1&query=${x.enlem},${x.boylam}" target="_blank" rel="noopener">${haritaHtml(x.enlem, x.boylam)}
+          <span class="sb-konum-alt"><b>📍 Konum</b><small>Haritada açmak için dokunun</small></span></a>`).join("")}
     <div class="dugmeler">
       ${t.durum === "acik" ? `<button class="dugme yesil" id="yap">Yapıldı</button>` : `<button class="dugme ikincil" id="yap">Geri al</button>`}
       ${t.veren_id === S.kisi.id || benMi("kurucu") ? `<button class="dugme tehlike" id="sil">Sil</button>` : ""}
     </div></div>`);
   for (const img of $$("[data-gr]", p)) dosyaAdresi(img.dataset.gr).then((a) => { img.src = a; img.onclick = () => resimGoster(a); }).catch(() => {});
+  $$("[data-gdosya]", p).forEach((b) => b.onclick = async () => {
+    const w = window.open("", "_blank");
+    try { const a = await dosyaAdresi(t.ekler[+b.dataset.gdosya].yol); if (w) w.location = a; else location.href = a; } catch (e) { w?.close(); hata(e); }
+  });
   $("#yap", p).onclick = () => { p.remove(); gorevIsaretle(t, sekme); };
   $("#sil", p) && ($("#sil", p).onclick = async () => {
     p.remove();
@@ -648,11 +658,13 @@ function gorevForm() {
   const p = pencere(`<form id="f"><h2>${veren ? "İş ver" : "Kendime not"}</h2>
     ${veren ? `<label class="alan"><span>Kime</span><select name="atanan_id" required><option value="">— Seçin —</option>${kisiSecenekleri(null)}</select></label>` : `<input type="hidden" name="atanan_id" value="${S.kisi.id}">`}
     <label class="alan"><span>İş</span><textarea name="is" rows="4" placeholder="Örn. 2026/45 E. dosyasından tensip zaptını al. Bilirkişi ücretini de sor."></textarea></label>
-    <div class="alan"><span>Fotoğraf (isteğe bağlı)</span>
-      <div class="foto-ekle"><button type="button" class="dugme ikincil" id="kamera">📷 Fotoğraf çek</button><button type="button" class="dugme ikincil" id="galeri">🖼️ Galeriden seç</button></div>
+    <div class="alan"><span>Ekle (isteğe bağlı)</span>
+      <div class="gorev-ek-izgara">${GOREV_EK.map(([k, ad, renk, ik]) => `<button type="button" class="sb-ek-tus" data-gek="${k}"><span class="sb-ek-ik" style="color:${renk}">${ik}</span><span>${ad}</span></button>`).join("")}</div>
       <div class="gorev-resimler" id="onizle"></div>
+      <div id="ek-liste"></div>
       <input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
-      <input type="file" id="galeri-dosya" accept="image/*" multiple hidden></div>
+      <input type="file" id="galeri-dosya" accept="image/*" multiple hidden>
+      <input type="file" id="belge-dosya" multiple hidden></div>
     <label class="alan"><span>Son gün</span><input type="date" name="son_tarih" min="${b}"></label>
     <div class="secenekler" style="margin:-6px 0 14px">${[["Bugün", b], ["Yarın", gunEkle(b, 1)], ["3 gün", gunEkle(b, 3)], ["1 hafta", gunEkle(b, 7)]].map(([a, g]) =>
       `<label><input type="radio" name="hizli" value="${g}"><span>${a}</span></label>`).join("")}</div>
@@ -674,12 +686,34 @@ function gorevForm() {
     }
     e.target.value = ""; onizle();
   };
-  $("#kamera", f).onclick = () => $("#kamera-dosya", f).click();
-  $("#galeri", f).onclick = () => $("#galeri-dosya", f).click();
+  // Belge, kişi ve konum ekleri (WhatsApp ataç menüsü gibi)
+  const ekler = [];
+  const ekCiz = () => {
+    $("#ek-liste", f).innerHTML = ekler.map((x, i) => `<div class="gorev-ek-satir"><span class="gorev-ek-ik">${x.tur === "dosya" ? "📄" : x.tur === "kisi" ? "👤" : "📍"}</span>
+      <span class="gorev-ek-ad">${h(x.tur === "dosya" ? x.dosya.name : x.tur === "kisi" ? `${x.ad} · ${x.tel}` : `Konum${x.hassasiyet ? ` (±${Math.round(x.hassasiyet)} m)` : ""}`)}</span>
+      <button type="button" data-ek-cikar="${i}" aria-label="Kaldır">×</button></div>`).join("");
+    $$("[data-ek-cikar]", f).forEach((b) => b.onclick = () => { ekler.splice(+b.dataset.ekCikar, 1); ekCiz(); });
+  };
+  const ekSiniri = () => { if (ekler.length >= 10) { toast("En çok 10 ek eklenebilir."); return false; } return true; };
+  $("#belge-dosya", f).onchange = (e) => {
+    for (const d of e.target.files) {
+      if (!ekSiniri()) break;
+      if (d.size > 20 * 1024 * 1024) { toast(`${d.name} 20 MB'tan büyük.`, true); continue; }
+      ekler.push({ tur: "dosya", dosya: d });
+    }
+    e.target.value = ""; ekCiz();
+  };
+  $$("[data-gek]", f).forEach((b) => b.onclick = () => ({
+    galeri: () => $("#galeri-dosya", f).click(),
+    kamera: () => $("#kamera-dosya", f).click(),
+    belge: () => $("#belge-dosya", f).click(),
+    kisi: () => ekSiniri() && kisiGonder(async (ad, tel) => { ekler.push({ tur: "kisi", ad, tel }); ekCiz(); }, "👤 Kişi ekle", "Ekle"),
+    konum: () => ekSiniri() && konumGonder(async (k) => { ekler.push({ tur: "konum", ...k }); ekCiz(); }, "Mevcut konumu ekle"),
+  })[b.dataset.gek]());
   $("#kamera-dosya", f).onchange = ekle; $("#galeri-dosya", f).onchange = ekle;
   f.onsubmit = async (e) => {
     e.preventDefault();
-    if (!String(f.is.value).trim() && !secilen.length) { toast("İşi yazın ya da fotoğraf ekleyin."); f.is.focus(); return; }
+    if (!String(f.is.value).trim() && !secilen.length && !ekler.length) { toast("İşi yazın ya da bir şey ekleyin."); f.is.focus(); return; }
     const v = formVeri(f); delete v.hizli;
     // Tek kutu: ilk satır işin başlığı olur (listede görünen), metnin tamamı da açıklamada kalır
     const metin = String(v.is || "").trim(); delete v.is;
@@ -690,6 +724,12 @@ function gorevForm() {
       try {
         v.resimler = [];
         for (const s of secilen) v.resimler.push(await fotoYukleBuyuk(s.dosya));
+        v.ekler = [];
+        for (const x of ekler) {
+          if (x.tur === "dosya") { const { yol } = await yukle(x.dosya); v.ekler.push({ tur: "dosya", yol, ad: x.dosya.name }); }
+          else if (x.tur === "kisi") v.ekler.push({ tur: "kisi", ad: x.ad, tel: x.tel });
+          else v.ekler.push({ tur: "konum", enlem: x.enlem, boylam: x.boylam, hassasiyet: x.hassasiyet });
+        }
         await api("gorev_ekle", v); p.remove(); toast(+v.atanan_id === S.kisi.id ? "Kaydedildi." : "İş gönderildi, bildirim gitti."); gorevlerEkrani(+v.atanan_id === S.kisi.id ? "" : "verdigim"); } catch (er) { hata(er); }
     });
   };
@@ -769,6 +809,8 @@ const EK_MENU = [
   ["anket", "Anket", "#ffb938", EK_SVG('<rect x="3" y="4.5" width="14" height="3.4" rx="1.7"/><rect x="3" y="10.3" width="18" height="3.4" rx="1.7"/><rect x="3" y="16.1" width="10" height="3.4" rx="1.7"/>')],
   ["etkinlik", "Etkinlik", "#ff2e74", EK_SVG('<path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2zM5 9v11h14V9zm2 2h4v4H7z"/>')],
 ];
+// Görev formundaki ekleme menüsü: sohbetteki ataç menüsünün iş vermeye uygun olanları
+const GOREV_EK = EK_MENU.filter(([k]) => ["galeri", "kamera", "belge", "kisi", "konum"].includes(k));
 const SB_IKON = {
   ek: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>',
   kamera: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
@@ -1105,10 +1147,11 @@ async function ozelGonder(tur, metin, veri) {
   await api("sohbet_gonder", { tur, metin, veri, yanit_id });
   await sohbetYenile(false, true);
 }
-function konumGonder() {
+// Konum ve kişi seçimi hem sohbette hem görev formunda kullanılır: secince(veri) çağrılır
+function konumGonder(secince = (konum) => ozelGonder("konum", "", konum), dugmeYazi = "Mevcut konumu gönder") {
   if (!navigator.geolocation) return toast("Bu telefon konum vermiyor.", true);
-  const p = pencere(`<h2>📍 Konum gönder</h2><div id="konum-on" class="sb-konum-on">${bos("⏳", "Konumunuz alınıyor…")}</div>
-    <div class="dugmeler"><button class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme yesil" id="konum-gonder" disabled>Mevcut konumu gönder</button></div>`);
+  const p = pencere(`<h2>📍 Konum ${dugmeYazi.includes("ekle") ? "ekle" : "gönder"}</h2><div id="konum-on" class="sb-konum-on">${bos("⏳", "Konumunuz alınıyor…")}</div>
+    <div class="dugmeler"><button class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme yesil" id="konum-gonder" disabled>${dugmeYazi}</button></div>`);
   let konum = null;
   navigator.geolocation.getCurrentPosition((ps) => {
     konum = { enlem: ps.coords.latitude, boylam: ps.coords.longitude, hassasiyet: ps.coords.accuracy };
@@ -1117,18 +1160,18 @@ function konumGonder() {
   }, (e) => {
     $("#konum-on", p).innerHTML = bos("⚠️", e.code === 1 ? "Konum izni verilmedi. Telefonun ayarlarından bu uygulamaya (Chrome'a) konum izni verin." : "Konum alınamadı. Telefonun konumu (GPS) açık mı?");
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
-  $("#konum-gonder", p).onclick = async (e) => { await mesgul(e.target, async () => { try { await ozelGonder("konum", "", konum); p.remove(); } catch (er) { hata(er); } }); };
+  $("#konum-gonder", p).onclick = async (e) => { await mesgul(e.target, async () => { try { await secince(konum); p.remove(); } catch (er) { hata(er); } }); };
 }
-async function kisiGonder() {
+async function kisiGonder(secince = (ad, tel) => ozelGonder("kisi", ad, { ad, tel }), baslik = "👤 Kişi gönder", dugmeYazi = "Gönder") {
   const rehberVar = "contacts" in navigator && "select" in navigator.contacts;
-  const p = pencere(`<h2>👤 Kişi gönder</h2>
+  const p = pencere(`<h2>${baslik}</h2>
     ${rehberVar ? `<button class="dugme tam" id="rehber-sec" style="margin-bottom:12px">📒 Telefon rehberinden seç</button>` : ""}
     <div class="gun-baslik">Büro ekibi</div><div id="ekip-kisiler">${bos("⏳", "Yükleniyor…")}</div>
     <div class="gun-baslik">Başka bir kişi</div>
     <form id="f"><label class="alan"><span>Ad soyad</span><input name="ad" required maxlength="120"></label>
     <label class="alan"><span>Telefon</span><input name="tel" type="tel" required maxlength="40" placeholder="05xx xxx xx xx"></label>
-    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme yesil">Gönder</button></div></form>`);
-  const gonder = async (ad, tel) => { try { await ozelGonder("kisi", ad, { ad, tel }); p.remove(); } catch (er) { hata(er); } };
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme yesil">${dugmeYazi}</button></div></form>`);
+  const gonder = async (ad, tel) => { try { await secince(ad, tel); p.remove(); } catch (er) { hata(er); } };
   $("#f", p).onsubmit = (e) => { e.preventDefault(); gonder(e.target.ad.value.trim(), e.target.tel.value.trim()); };
   if (rehberVar) $("#rehber-sec", p).onclick = async () => {
     try { const [c] = await navigator.contacts.select(["name", "tel"], { multiple: false }); if (c?.tel?.[0]) gonder(c.name?.[0] || c.tel[0], c.tel[0]); }
@@ -1496,7 +1539,7 @@ function kisiForm(k = {}) {
     await mesgul($("button:not([data-kapat])", f), async () => {
       try {
         const v = formVeri(f); delete v.foto_dosya;
-        if (f.foto_dosya.files[0]) v.foto = await fotoYukle(f.foto_dosya.files[0]);
+        if (f.foto_dosya.files[0]) { const foto = await fotoYukle(f.foto_dosya.files[0]); if (foto) v.foto = foto; }
         const r = await api("kisi_kaydet", { id: k.id, ...v });
         p.remove(); await ekipEkrani();
         if (!k.id) { toast("Kişi eklendi."); kodPaylas({ ...formVeri(f), ad: f.ad.value, telefon: f.telefon.value, kod: r.kod }); }
@@ -1610,16 +1653,72 @@ function rehberHtml(kisiler) {
       : "");
 }
 
-// Fotoğrafı telefonda küçültüp (en çok 480 px, JPEG) yükler; döndürdüğü yol kişiye kaydedilir
+// Ekip fotoğrafı: önce kırpma ekranı (sürükle, iki parmakla ya da çubukla büyüt), sonra 480x480 JPEG yüklenir.
+// Vazgeçilirse null döner.
 async function fotoYukle(dosya) {
   const resim = await createImageBitmap(dosya).catch(() => null);
   if (!resim) throw new Error("Fotoğraf açılamadı. JPG ya da PNG seçin.");
-  const o = Math.min(1, 480 / Math.max(resim.width, resim.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(resim.width * o); c.height = Math.round(resim.height * o);
-  c.getContext("2d").drawImage(resim, 0, 0, c.width, c.height);
-  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
+  const blob = await fotoKirp(resim);
+  if (!blob) return null;
   return (await yukle(new File([blob], "foto.jpg", { type: "image/jpeg" }))).yol;
+}
+function fotoKirp(resim) {
+  return new Promise((bitir) => {
+    const p = document.createElement("div");
+    p.className = "kirp";
+    p.innerHTML = `<div class="kirp-ust">Fotoğrafı sürükleyin, büyütmek için iki parmakla açın</div>
+      <div class="kirp-alan"><canvas></canvas><div class="kirp-cerceve"></div></div>
+      <div class="kirp-alt"><span>－</span><input type="range" min="1" max="5" step="0.01" value="1" aria-label="Büyüt"><span>＋</span></div>
+      <div class="kirp-tuslar"><button type="button" class="dugme ikincil" data-k="vazgec">Vazgeç</button><button type="button" class="dugme" data-k="tamam">Kırp ve kaydet</button></div>`;
+    document.body.append(p);
+    const alan = $(".kirp-alan", p), c = $("canvas", p), cx = c.getContext("2d"), cubuk = $("input", p);
+    const oran = window.devicePixelRatio || 1;
+    let K = 0, olcek = 1, enAz = 1, x = 0, y = 0; // K: kare kenarı (css px); x,y: resmin sol üstü
+    const kur = () => {
+      K = alan.clientWidth; c.width = c.height = K * oran; c.style.width = c.style.height = K + "px";
+      enAz = K / Math.min(resim.width, resim.height); olcek = enAz;
+      x = (K - resim.width * olcek) / 2; y = (K - resim.height * olcek) / 2; ciz();
+    };
+    const sinirla = () => {
+      const w = resim.width * olcek, hh = resim.height * olcek;
+      x = Math.min(0, Math.max(K - w, x)); y = Math.min(0, Math.max(K - hh, y));
+    };
+    const ciz = () => { sinirla(); cx.setTransform(oran, 0, 0, oran, 0, 0); cx.fillStyle = "#000"; cx.fillRect(0, 0, K, K); cx.drawImage(resim, x, y, resim.width * olcek, resim.height * olcek); };
+    const yakinlas = (yeni, ox = K / 2, oy = K / 2) => {
+      yeni = Math.max(enAz, Math.min(enAz * 5, yeni));
+      x = ox - (ox - x) * (yeni / olcek); y = oy - (oy - y) * (yeni / olcek); olcek = yeni;
+      cubuk.value = String(olcek / enAz); ciz();
+    };
+    // Dokunma: bir parmak sürükler, iki parmak büyütür
+    const parmak = new Map(); let onceki = null;
+    const konum = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    c.onpointerdown = (e) => { c.setPointerCapture(e.pointerId); parmak.set(e.pointerId, konum(e)); onceki = null; };
+    c.onpointermove = (e) => {
+      if (!parmak.has(e.pointerId)) return;
+      const [ax, ay] = parmak.get(e.pointerId), [bx, by] = konum(e);
+      parmak.set(e.pointerId, [bx, by]);
+      if (parmak.size === 1) { x += bx - ax; y += by - ay; ciz(); }
+      else if (parmak.size === 2) {
+        const [[p1x, p1y], [p2x, p2y]] = [...parmak.values()];
+        const mesafe = Math.hypot(p2x - p1x, p2y - p1y);
+        if (onceki) yakinlas(olcek * mesafe / onceki, (p1x + p2x) / 2, (p1y + p2y) / 2);
+        onceki = mesafe;
+      }
+    };
+    c.onpointerup = c.onpointercancel = (e) => { parmak.delete(e.pointerId); onceki = null; };
+    c.onwheel = (e) => { e.preventDefault(); const [ox, oy] = konum(e); yakinlas(olcek * (e.deltaY < 0 ? 1.1 : 0.9), ox, oy); };
+    cubuk.oninput = () => yakinlas(enAz * +cubuk.value);
+    const kapat = (sonuc) => { p.remove(); window.removeEventListener("resize", kur); bitir(sonuc); };
+    $("[data-k=vazgec]", p).onclick = () => kapat(null);
+    $("[data-k=tamam]", p).onclick = () => {
+      const o = document.createElement("canvas"); o.width = o.height = 480;
+      const k = 480 / K;
+      o.getContext("2d").drawImage(resim, x * k, y * k, resim.width * olcek * k, resim.height * olcek * k);
+      o.toBlob((b) => kapat(b), "image/jpeg", 0.88);
+    };
+    window.addEventListener("resize", kur);
+    requestAnimationFrame(kur);
+  });
 }
 
 // ---------- Ayarlar ----------
@@ -1667,8 +1766,7 @@ function ayarlarEkrani() {
   $("#foto-dosya").onchange = async (e) => {
     const d = e.target.files[0]; e.target.value = "";
     if (!d) return;
-    toast("Fotoğraf yükleniyor…");
-    try { await api("profil_guncelle", { foto: await fotoYukle(d) }); toast("Fotoğrafınız güncellendi."); ayarlarEkrani(); } catch (er) { hata(er); }
+    try { const foto = await fotoYukle(d); if (!foto) return; await api("profil_guncelle", { foto }); toast("Fotoğrafınız güncellendi."); ayarlarEkrani(); } catch (er) { hata(er); }
   };
   $("#tel-duz").onclick = () => {
     const p = pencere(`<form id="f"><h2>Cep telefonunuz</h2>
@@ -1692,8 +1790,7 @@ function ayarlarEkrani() {
   $("#ekip-foto").onchange = async (e) => {
     const d = e.target.files[0], id = +e.target.dataset.kisi; e.target.value = "";
     if (!d || !id) return;
-    toast("Fotoğraf yükleniyor…");
-    try { await api("kisi_foto", { id, foto: await fotoYukle(d) }); toast("Fotoğraf güncellendi."); fotoIzgara(); } catch (er) { hata(er); }
+    try { const foto = await fotoYukle(d); if (!foto) return; await api("kisi_foto", { id, foto }); toast("Fotoğraf güncellendi."); fotoIzgara(); } catch (er) { hata(er); }
   };
   fotoIzgara();
   $("#bildirim-ac") && ($("#bildirim-ac").onclick = async () => { await bildirimAc(); ayarlarEkrani(); });

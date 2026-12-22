@@ -130,9 +130,9 @@
         return { gorevler: l.sort((a, b) => (a.son_tarih || "9").localeCompare(b.son_tarih || "9")) };
       }
       case "gorev_ekle":
-        if (!v.baslik && !(v.resimler || []).length) H("İşi kısaca yazın.");
+        if (!v.baslik && !(v.resimler || []).length && !(v.ekler || []).length) H("İşi kısaca yazın.");
         if (!v.atanan_id) H("Kime verileceğini seçin.");
-        gorevler.push({ id: ++yeniId, baslik: v.baslik || "📷 Fotoğraflı iş", aciklama: v.aciklama || "", veren_id: ben.id, atanan_id: +v.atanan_id, son_tarih: v.son_tarih || null, oncelik: v.oncelik === "acil" ? "acil" : "normal", resimler: v.resimler || [], durum: "acik", yapildi_not: "", yapildi_at: null, created_at: new Date().toISOString() });
+        gorevler.push({ id: ++yeniId, baslik: v.baslik || "📷 Fotoğraflı iş", aciklama: v.aciklama || "", veren_id: ben.id, atanan_id: +v.atanan_id, son_tarih: v.son_tarih || null, oncelik: v.oncelik === "acil" ? "acil" : "normal", resimler: v.resimler || [], ekler: v.ekler || [], durum: "acik", yapildi_not: "", yapildi_at: null, created_at: new Date().toISOString() });
         return { tamam: true };
       case "gorev_yapildi": { const t = gorevler.find((x) => x.id === v.id); Object.assign(t, v.geri ? { durum: "acik", yapildi_at: null } : { durum: "yapildi", yapildi_not: v.not || "", yapildi_at: new Date().toISOString() }); return { tamam: true }; }
       case "gorev_sil": gorevler.splice(gorevler.findIndex((t) => t.id === v.id), 1); return { tamam: true };
