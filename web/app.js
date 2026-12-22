@@ -1689,6 +1689,12 @@ function kisiForm(k = {}) {
 window.kisiForm = kisiForm;
 
 // ---------- Büro bilgileri (müvekkile, adliyeye, tebligata verilecek bilgiler) ----------
+// WhatsApp'ta "kime göndereyim" listesini açar, metin hazır gelir
+const waPaylas = (metin) => "https://wa.me/?text=" + encodeURIComponent(metin);
+// Yan yana iki tuş: solda kopyala, sağda WhatsApp'tan gönder
+const ikiliTus = (kopya, etiket, gonderilecek = kopya) => `<div class="buro-eposta-tuslar">
+  <button class="vekalet-kopya" data-kopya="${h(kopya)}">${etiket}</button>
+  <a class="vekalet-kopya wa" href="${waPaylas(gonderilecek)}" target="_blank" rel="noopener">${ILETISIM_IKON.wa} WhatsApp</a></div>`;
 function buroEkrani() {
   const b = BURO_BILGI;
   // Tek ekrana sığar (Android, iPhone, küçük ekranlı telefonlar): yazı boyu ekrana göre kendiliğinden küçülür
@@ -1697,6 +1703,7 @@ function buroEkrani() {
     <div class="kart buro-iletisim" style="cursor:default"><div class="buro-adres">${h(b.adres)}</div>
       <div class="buro-tuslar">
         <a href="${b.harita}" target="_blank" rel="noopener">📍 Harita</a>
+        <a class="buro-wa" href="${waPaylas(`${b.adres}\n📍 ${b.harita}`)}" target="_blank" rel="noopener">${ILETISIM_IKON.wa} WhatsApp</a>
         ${b.telefonlar.map((t) => `<a href="tel:${t.replace(/\s/g, "")}">📞 ${h(t)}</a>`).join("")}
       </div></div>
     <div id="buro-gizli"></div></div>`);
@@ -1724,16 +1731,18 @@ function buroEkrani() {
       // Kurucu Avukatın istediği düzen: her avukat 3 satır, aralarında boş satır, en altta adres (kopyalanınca da aynen korunur)
       const tumu = vekalet.avukatlar.map((a) => `${a.ad}\nTC No: ${a.tc}\nBaro Sicil No: ${a.sicil}`).join("\n\n") + `\n\n${vekalet.adres}`;
       html += `<div class="gun-baslik">Vekâletname bilgileri</div>
-        <button class="kart vekalet-toplu" data-kopya="${h(tumu)}"><span class="vekalet-metin">${h(tumu)}</span>
-          <span class="vekalet-kopya">📋 Tümünü kopyala</span></button>`;
+        <div class="kart vekalet-toplu" style="cursor:default"><span class="vekalet-metin">${h(tumu)}</span>
+          ${ikiliTus(tumu, "📋 Tümünü kopyala")}</div>`;
     }
     // Büro e-postası ayrı bölüm: Vekâletname bilgileri ile IBAN arasında (Kurucu Avukat, 2026-12-22)
     html += `<div class="gun-baslik">Büro e-postası</div>
       <div class="kart buro-eposta-kart" style="cursor:default"><a class="buro-eposta-adres" href="mailto:${b.eposta}">✉️ ${h(b.eposta)}</a>
-        <div class="buro-eposta-tuslar"><a class="vekalet-kopya" href="mailto:${b.eposta}">✉️ E-posta yaz</a><button class="vekalet-kopya" data-kopya="${h(b.eposta)}">📋 Kopyala</button></div></div>`;
+        <div class="buro-eposta-tuslar uclu"><a class="vekalet-kopya" href="mailto:${b.eposta}">✉️ E-posta yaz</a><button class="vekalet-kopya" data-kopya="${h(b.eposta)}">📋 Kopyala</button>
+          <a class="vekalet-kopya wa" href="${waPaylas(b.eposta)}" target="_blank" rel="noopener">${ILETISIM_IKON.wa} WhatsApp</a></div></div>`;
     if (iban?.iban) html += `<div class="gun-baslik">IBAN</div>
-      <button class="kart vekalet-toplu" data-kopya="${h(iban.iban.replace(/\s/g, ""))}"><span class="iban">${h(iban.iban)}</span>
-        ${iban.sahibi ? `<span class="alt" style="display:block">${h(iban.sahibi)}</span>` : ""}<span class="vekalet-kopya">📋 IBAN'ı kopyala</span></button>`;
+      <div class="kart vekalet-toplu" style="cursor:default"><span class="iban">${h(iban.iban)}</span>
+        ${iban.sahibi ? `<span class="alt" style="display:block">${h(iban.sahibi)}</span>` : ""}
+        ${ikiliTus(iban.iban.replace(/\s/g, ""), "📋 IBAN'ı kopyala", (iban.sahibi ? iban.sahibi + "\n" : "") + "IBAN: " + iban.iban)}</div>`;
     k.innerHTML = html;
     kopyaBagla(k);
     sigdir();

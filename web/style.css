@@ -947,3 +947,14 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 /* (13) Mesaj kutusunda ataç yanındaki gri çizgi: kaydırma çubuğu gizlenir (uzun yazıda kaydırma yine çalışır) */
 .sb-kutu textarea { scrollbar-width: none; -ms-overflow-style: none; }
 .sb-kutu textarea::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* (14) Büro Bilgileri: her bölümde WhatsApp'tan gönder tuşu (yeşil) */
+.buro-eposta-tuslar.uclu { grid-template-columns: 1fr 1fr 1fr; }
+.buro-eposta-tuslar .vekalet-kopya { display: flex; align-items: center; justify-content: center; gap: .35em; white-space: nowrap; }
+.buro-eposta-tuslar .vekalet-kopya.wa, .buro-eposta-tuslar a.vekalet-kopya.wa { background: #25d366; color: #fff; }
+.buro-eposta-tuslar .vekalet-kopya svg { width: 1.15em; height: 1.15em; flex: none; }
+.vekalet-toplu > .buro-eposta-tuslar { margin-top: .5em; }
+.buro-tuslar a.buro-wa { display: inline-flex; align-items: center; gap: .3em; color: #fff; background: #25d366; }
+.buro-tuslar a.buro-wa svg { width: 1.1em; height: 1.1em; }
+.buro-eposta-tuslar.uclu { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3em; }
+.buro-eposta-tuslar.uclu .vekalet-kopya { font-size: .8em; padding: .7em .2em; gap: .25em; }
