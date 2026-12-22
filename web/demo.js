@@ -99,6 +99,7 @@
           sayilar: { gorev: acik.length, geciken: acik.filter((t) => t.son_tarih && t.son_tarih < bugun).length,
             bugun: takvim.filter((t) => t.tarih === bugun && t.durum === "bekliyor").length,
             duyuru: duyurular.filter((d) => !gorulme.has(d.id + ":" + ben.id)).length, sohbet: (okuma.get(ben.id) ?? 0) < sohbet.at(-1).id ? 1 : 0, sohbet_son: sohbet.at(-1).id,
+            gorev_son: acik.filter((t) => t.veren_id !== ben.id).reduce((m, t) => Math.max(m, t.id), 0),
             yakin: takvim.filter((t) => t.tur !== "durusma" && t.durum === "bekliyor" && t.tarih >= bugun && t.tarih <= g(1)).length } };
       }
       case "cikis": case "abone_ol": case "deneme_bildirim": return { tamam: true, gonderilen: 0 };

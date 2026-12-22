@@ -333,7 +333,7 @@ async function anaEkran() {
   const bugunkuler = ilkGun ? yakinDurusmalar.filter((x) => x.tarih === ilkGun) : [];
   if (r) { Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); sohbetSesKontrol(r.sayilar); }
   if (location.hash.slice(1).split("-")[0] !== "" && location.hash !== "#ana") return; // bu arada başka ekrana geçildi
-  const s = S.sayilar || {}, k = S.kisi;
+  const s = S.sayilar || {}, k = S.kisi, yeniGorev = yeniGorevVar();
   // Telefon ana ekranındaki uygulama simgesinde açık görev + bugün/yarın iş sayısı (Android ve iPhone)
   try { const n = (s.gorev || 0) + (benMi(...TAKVIM_ROL) ? s.yakin || 0 : 0); n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.(); } catch {}
   const saat = new Date().getHours();
@@ -352,7 +352,7 @@ async function anaEkran() {
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
       ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", "Duruşma ve keşif programı", 0, false, "genis") : ""}
-      ${kutu("gorevler", "", "Görevler", s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev)}
+      ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, yeniGorev ? "yanip-son" : "")}
       ${benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true) : ""}
       ${kutu("sohbet", "", "Ekip Sohbeti", s.sohbet ? "Okunmamış mesaj" : "Büro içi yazışma", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
       ${kutu("personel", "", "Ekip Rehberi", "Telefon ve WhatsApp")}
@@ -399,7 +399,19 @@ function sohbetSesKontrol(sayilar) {
   S.sohbetSon = sayilar?.sohbet_son ?? 0;
   const bildirimAcik = "Notification" in window && Notification.permission === "granted" && !DEMO;
   if (once !== undefined && S.sohbetSon > once && sayilar.sohbet && !bildirimAcik) uyariSesi();
+  // Yeni görev: uygulama açıkken her durumda sesli uyarı (Görevler tuşu da kırmızı yanıp söner)
+  const gOnce = S.gorevSon;
+  S.gorevSon = sayilar?.gorev_son ?? 0;
+  if (gOnce !== undefined && S.gorevSon > gOnce && yeniGorevVar()) uyariSesi();
 }
+// Görülen en yeni görev bu telefonda saklanır; ilk açılışta mevcut görevler "yeni" sayılmaz
+const GOREV_GORULEN = "ca_gorev_gorulen";
+function yeniGorevVar() {
+  const son = S.sayilar?.gorev_son ?? 0, gorulen = localStorage.getItem(GOREV_GORULEN);
+  if (gorulen === null) { localStorage.setItem(GOREV_GORULEN, String(son)); return false; }
+  return son > Number(gorulen);
+}
+function gorevGoruldu() { if (S.sayilar?.gorev_son) localStorage.setItem(GOREV_GORULEN, String(S.sayilar.gorev_son)); }
 
 // ---------- Takvim ----------
 let takvimSekme = "yaklasan", takvimKayitlar = [];
@@ -573,6 +585,7 @@ async function islerEkrani() {
 // ---------- Görevler ----------
 async function gorevlerEkrani(alt) {
   const sekme = alt || "hepsi";
+  gorevGoruldu();
   const sekmeler = [["hepsi", "Tüm büro"], ["bana", "Bana verilen"], ["verdigim", "Verdiğim"], ["yapilan", "Yapılanlar"]];
   sayfa("Görevler", `
     <div class="sekmeler">${sekmeler.map(([k, a]) => `<button class="sekme ${k === sekme ? "secili" : ""}" onclick="git('gorevler${k === "hepsi" ? "" : "-" + k}')">${a}</button>`).join("")}</div>

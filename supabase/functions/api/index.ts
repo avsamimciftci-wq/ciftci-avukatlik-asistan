@@ -97,10 +97,17 @@ async function bildir(hedef: Hedef, baslik: string, govde: string, ek: { sayfa?:
   const { data } = await q;
   const mesaj = JSON.stringify({ baslik, govde, sayfa: ek.sayfa });
   let basarili = 0;
+  const kayit: any[] = [];
   await Promise.all((data ?? []).map(async (a: any) => {
-    try { await webpush.sendNotification(a.abonelik, mesaj, { TTL: 86400, urgency: "high" }); basarili++; }
-    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await db.from("abonelikler").delete().eq("endpoint", a.endpoint); }
+    const sunucu = (() => { try { return new URL(a.endpoint).host; } catch { return "?"; } })();
+    try { await webpush.sendNotification(a.abonelik, mesaj, { TTL: 86400, urgency: "high" }); basarili++; kayit.push({ kisi_id: a.kisi_id, sunucu, durum: 201, baslik }); }
+    catch (e: any) {
+      kayit.push({ kisi_id: a.kisi_id, sunucu, durum: e?.statusCode ?? 0, hata: String(e?.body ?? e?.message ?? e).slice(0, 300), baslik });
+      if (e?.statusCode === 404 || e?.statusCode === 410) await db.from("abonelikler").delete().eq("endpoint", a.endpoint);
+    }
   }));
+  if (!kayit.length) kayit.push({ kisi_id: null, sunucu: "-", durum: -1, hata: "Gönderilecek abonelik bulunamadı", baslik });
+  await db.from("bildirim_kayit").insert(kayit).then(() => {}, () => {});
   return basarili;
 }
 
@@ -281,6 +288,15 @@ async function isle(g: any, ip: string): Promise<unknown> {
     const cron = Deno.env.get("CRON_ANAHTARI");
     if (!cron || !esitMi(temiz(g.cron, 200), cron)) throw new Hata("Yetkisiz.", 401);
     return eylem === "sabah_ozet" ? sabahOzet() : aksamHatirlat();
+  }
+  if (eylem === "bildirim_dene") {
+    // Yalnız bakım için: cron sırrıyla, verilen kişilere deneme bildirimi
+    const cron = Deno.env.get("CRON_ANAHTARI");
+    if (!cron || !esitMi(temiz(g.cron, 200), cron)) throw new Hata("Yetkisiz.", 401);
+    const kisiler = (Array.isArray(g.kisiler) ? g.kisiler : []).map(Number).filter((x: number) => x > 0);
+    const n = await bildir(kisiler.length ? kisiler : "hepsi", "🔔 Deneme bildirimi", "Bildirimler çalışıyor.", { sayfa: "ana" });
+    const { data } = await db.from("bildirim_kayit").select("*").order("id", { ascending: false }).limit(20);
+    return { basarili: n, kayit: data };
   }
   if (eylem === "takvim_aktar") {
     // İcra Profesörü sunucusundaki aktarım programı çağırır; ayrı sırla korunur
@@ -735,7 +751,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
 async function sayilar(ben: Kisi) {
   const bugun = trGun();
   const [g, d, s, o, y] = await Promise.all([
-    db.from("gorevler").select("id, son_tarih").eq("durum", "acik"), // bütün büronun açık işleri
+    db.from("gorevler").select("id, son_tarih, veren_id").eq("durum", "acik"), // bütün büronun açık işleri
     TAKVIM.includes(ben.rol) ? db.from("takvim").select("id").eq("tarih", bugun).eq("durum", "bekliyor") : Promise.resolve({ data: [] }),
     db.from("sohbet").select("id").order("id", { ascending: false }).limit(1),
     db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle(),
@@ -749,6 +765,8 @@ async function sayilar(ben: Kisi) {
   return {
     sayilar: {
       gorev: (g.data ?? []).length,
+      // Başkasının verdiği en yeni açık görev: uygulama "yeni görev" diye tuşu yakıp söndürür
+      gorev_son: (g.data ?? []).filter((x: any) => x.veren_id !== ben.id).reduce((m: number, x: any) => Math.max(m, x.id), 0),
       geciken: (g.data ?? []).filter((x: any) => x.son_tarih && x.son_tarih < bugun).length,
       bugun: (d.data ?? []).length,
       duyuru: (duy ?? []).filter((x: any) => !gordum.has(x.id)).length,

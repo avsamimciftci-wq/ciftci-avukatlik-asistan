@@ -730,3 +730,11 @@ body.ana-acik .kutu.r-takvim .ik { width: clamp(38px, 6dvh, 56px); height: clamp
 .kart.bugun-vurgu .saat, .kart.bugun-vurgu .baslik { color: #7a2840; }
 .gun-baslik.gs-bugun { background: #8c2f45; color: #fff; }
 .e-bugun { background: #8c2f45; }
+
+/* Yeni görev / yeni mesaj: tuş kırmızı yanıp söner (2026-12-22) */
+.kutu.yanip-son { animation: kutu-kirmizi 1s ease-in-out infinite !important; }
+@keyframes kutu-kirmizi {
+  0%, 100% { box-shadow: inset 0 0 0 400px rgba(226, 70, 60, 0), 0 0 0 0 rgba(200, 40, 40, 0); }
+  50% { box-shadow: inset 0 0 0 400px rgba(226, 70, 60, .9), 0 0 0 4px rgba(200, 40, 40, .45); }
+}
+.kutu.yanip-son small { font-weight: 700; }
