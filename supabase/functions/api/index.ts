@@ -398,14 +398,15 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const atanan = idMi(g.atanan_id);
       if (atanan !== ben.id) yetki(ben, GOREV_VEREN); // herkes kendine not alabilir
       const baslik = temiz(g.baslik, 200);
-      if (!baslik) throw new Hata("İşi kısaca yazın.");
-      const v = { baslik, aciklama: temiz(g.aciklama, 2000), veren_id: ben.id, atanan_id: atanan,
-        son_tarih: gunMu(g.son_tarih), oncelik: g.oncelik === "acil" ? "acil" : "normal" };
+      const resimler = (Array.isArray(g.resimler) ? g.resimler : []).map(yolMu).filter(Boolean).slice(0, 6) as string[];
+      if (!baslik && !resimler.length) throw new Hata("İşi kısaca yazın.");
+      const v = { baslik: baslik || "📷 Fotoğraflı iş", aciklama: temiz(g.aciklama, 2000), veren_id: ben.id, atanan_id: atanan,
+        son_tarih: gunMu(g.son_tarih), oncelik: g.oncelik === "acil" ? "acil" : "normal", resimler };
       const { data, error } = await db.from("gorevler").insert(v).select("id").single();
       if (error) throw error;
       const kime = (await kisiAdlari()).find((k: any) => k.id === atanan)?.ad ?? "";
       await bildir("hepsi", `${v.oncelik === "acil" ? "🔴 ACİL iş" : "📌 Yeni iş"} · ${ben.ad}${atanan !== ben.id && kime ? " → " + kime : ""}`,
-        baslik + (v.son_tarih ? ` (son gün ${trTarih(v.son_tarih)})` : ""), { sayfa: "gorevler", haric: ben.id });
+        v.baslik + (resimler.length ? ` · 📷 ${resimler.length} fotoğraf` : "") + (v.son_tarih ? ` (son gün ${trTarih(v.son_tarih)})` : ""), { sayfa: "gorevler", haric: ben.id });
       return { id: data.id };
     }
     case "gorev_yapildi": {
@@ -422,10 +423,11 @@ async function isle(g: any, ip: string): Promise<unknown> {
     }
     case "gorev_sil": {
       const id = idMi(g.id);
-      const { data: t } = await db.from("gorevler").select("veren_id").eq("id", id).maybeSingle();
+      const { data: t } = await db.from("gorevler").select("veren_id, resimler").eq("id", id).maybeSingle();
       if (!t) throw new Hata("İş bulunamadı.", 404);
       if (t.veren_id !== ben.id && ben.rol !== "kurucu") throw new Hata("İşi yalnızca veren silebilir.", 403);
       await db.from("gorevler").delete().eq("id", id);
+      await dosyaSil(...(t.resimler ?? []));
       return { tamam: true };
     }
 

@@ -584,7 +584,7 @@ async function gorevlerEkrani(alt) {
       const sure = t.son_tarih ? ` · Son gün: ${gunAdi(t.son_tarih)}` : "";
       return `<div class="kart gorev" data-id="${t.id}">
         <button class="isaret ${t.durum === "yapildi" ? "dolu" : ""}" data-isaret="${t.id}" aria-label="Yapıldı">${t.durum === "yapildi" ? "✓" : ""}</button>
-        <div class="govde"><div class="ust-satir">${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span>` : ""}${gecti ? `<span class="etiket e-gecikti">Gecikti</span>` : ""}<span class="baslik">${h(t.baslik)}</span></div>
+        <div class="govde"><div class="ust-satir">${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span>` : ""}${gecti ? `<span class="etiket e-gecikti">Gecikti</span>` : ""}<span class="baslik">${h(t.baslik)}</span>${t.resimler?.length ? `<span class="gr-sayi">📷 ${t.resimler.length}</span>` : ""}</div>
         <div class="alt">${h(kim + sure)}${t.durum === "yapildi" && t.yapildi_at ? " · Yapıldı " + h(zamanYaz(t.yapildi_at)) : ""}</div></div></div>`;
     }).join("");
     $$("[data-id]").forEach((k) => k.onclick = (e) => {
@@ -612,10 +612,12 @@ function gorevDetay(t, sekme) {
   const p = pencere(`<div class="detay"><h2>${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span> ` : ""}${h(t.baslik)}</h2>
     <dl>${satir("Açıklama", t.aciklama)}${satir("Veren", kisiAd(t.veren_id))}${satir("Kime", kisiAd(t.atanan_id))}${satir("Son gün", t.son_tarih ? trTarih(t.son_tarih) : "")}
     ${satir("Verildi", zamanYaz(t.created_at))}${t.durum === "yapildi" ? satir("Yapıldı", zamanYaz(t.yapildi_at)) + satir("Not", t.yapildi_not) : ""}</dl>
+    ${t.resimler?.length ? `<div class="gorev-resimler buyuk">${t.resimler.map((y) => `<div class="gr-kutu"><img data-gr="${h(y)}" alt="Fotoğraf"></div>`).join("")}</div>` : ""}
     <div class="dugmeler">
       ${t.durum === "acik" ? `<button class="dugme yesil" id="yap">Yapıldı</button>` : `<button class="dugme ikincil" id="yap">Geri al</button>`}
       ${t.veren_id === S.kisi.id || benMi("kurucu") ? `<button class="dugme tehlike" id="sil">Sil</button>` : ""}
     </div></div>`);
+  for (const img of $$("[data-gr]", p)) dosyaAdresi(img.dataset.gr).then((a) => { img.src = a; img.onclick = () => resimGoster(a); }).catch(() => {});
   $("#yap", p).onclick = () => { p.remove(); gorevIsaretle(t, sekme); };
   $("#sil", p) && ($("#sil", p).onclick = async () => {
     p.remove();
@@ -627,24 +629,50 @@ function gorevForm() {
   const veren = benMi(...GOREV_VEREN), b = bugun();
   const p = pencere(`<form id="f"><h2>${veren ? "İş ver" : "Kendime not"}</h2>
     ${veren ? `<label class="alan"><span>Kime</span><select name="atanan_id" required><option value="">— Seçin —</option>${kisiSecenekleri(null)}</select></label>` : `<input type="hidden" name="atanan_id" value="${S.kisi.id}">`}
-    <label class="alan"><span>İş</span><textarea name="is" required rows="4" placeholder="Örn. 2026/45 E. dosyasından tensip zaptını al. Bilirkişi ücretini de sor."></textarea></label>
+    <label class="alan"><span>İş</span><textarea name="is" rows="4" placeholder="Örn. 2026/45 E. dosyasından tensip zaptını al. Bilirkişi ücretini de sor."></textarea></label>
+    <div class="alan"><span>Fotoğraf (isteğe bağlı)</span>
+      <div class="foto-ekle"><button type="button" class="dugme ikincil" id="kamera">📷 Fotoğraf çek</button><button type="button" class="dugme ikincil" id="galeri">🖼️ Galeriden seç</button></div>
+      <div class="gorev-resimler" id="onizle"></div>
+      <input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
+      <input type="file" id="galeri-dosya" accept="image/*" multiple hidden></div>
     <label class="alan"><span>Son gün</span><input type="date" name="son_tarih" min="${b}"></label>
     <div class="secenekler" style="margin:-6px 0 14px">${[["Bugün", b], ["Yarın", gunEkle(b, 1)], ["3 gün", gunEkle(b, 3)], ["1 hafta", gunEkle(b, 7)]].map(([a, g]) =>
       `<label><input type="radio" name="hizli" value="${g}"><span>${a}</span></label>`).join("")}</div>
     <div class="secenekler" style="margin-bottom:14px"><label><input type="checkbox" name="oncelik" value="acil"><span>🔴 Acil</span></label></div>
-    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme">${veren ? "Gönder" : "Kaydet"}</button></div></form>`);
+    <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme" id="gonder">${veren ? "Gönder" : "Kaydet"}</button></div></form>`);
   const f = $("#f", p);
   $$("[name=hizli]", f).forEach((r) => r.onchange = () => { f.son_tarih.value = r.value; });
+  // Fotoğraflar: kamera ya da galeri, en çok 6; gönderirken yüklenir
+  const secilen = [];
+  const onizle = () => {
+    $("#onizle", f).innerHTML = secilen.map((d, i) => `<div class="gr-kutu"><img src="${d.url}" alt=""><button type="button" data-cikar="${i}" aria-label="Kaldır">×</button></div>`).join("");
+    $$("[data-cikar]", f).forEach((b) => b.onclick = () => { URL.revokeObjectURL(secilen[+b.dataset.cikar].url); secilen.splice(+b.dataset.cikar, 1); onizle(); });
+  };
+  const ekle = (e) => {
+    for (const d of e.target.files) {
+      if (!d.type.startsWith("image/")) continue;
+      if (secilen.length >= 6) { toast("En çok 6 fotoğraf eklenebilir."); break; }
+      secilen.push({ dosya: d, url: URL.createObjectURL(d) });
+    }
+    e.target.value = ""; onizle();
+  };
+  $("#kamera", f).onclick = () => $("#kamera-dosya", f).click();
+  $("#galeri", f).onclick = () => $("#galeri-dosya", f).click();
+  $("#kamera-dosya", f).onchange = ekle; $("#galeri-dosya", f).onchange = ekle;
   f.onsubmit = async (e) => {
     e.preventDefault();
+    if (!String(f.is.value).trim() && !secilen.length) { toast("İşi yazın ya da fotoğraf ekleyin."); f.is.focus(); return; }
     const v = formVeri(f); delete v.hizli;
     // Tek kutu: ilk satır işin başlığı olur (listede görünen), metnin tamamı da açıklamada kalır
     const metin = String(v.is || "").trim(); delete v.is;
     const ilk = metin.split("\n")[0].trim();
     v.baslik = ilk.length > 120 ? ilk.slice(0, 117).trimEnd() + "…" : ilk;
     v.aciklama = metin === v.baslik ? "" : metin;
-    await mesgul($("button:not([data-kapat])", f), async () => {
-      try { await api("gorev_ekle", v); p.remove(); toast(+v.atanan_id === S.kisi.id ? "Kaydedildi." : "İş gönderildi, bildirim gitti."); gorevlerEkrani(+v.atanan_id === S.kisi.id ? "" : "verdigim"); } catch (er) { hata(er); }
+    await mesgul($("#gonder", f), async () => {
+      try {
+        v.resimler = [];
+        for (const s of secilen) v.resimler.push(await fotoYukleBuyuk(s.dosya));
+        await api("gorev_ekle", v); p.remove(); toast(+v.atanan_id === S.kisi.id ? "Kaydedildi." : "İş gönderildi, bildirim gitti."); gorevlerEkrani(+v.atanan_id === S.kisi.id ? "" : "verdigim"); } catch (er) { hata(er); }
     });
   };
 }
@@ -1490,6 +1518,7 @@ function bildirimYenile() {
 
 // ---------- Açılış ----------
 temaUygula();
+let acilisSurumu = null, surumDenetleniyor = false; // sürüm denetimi (aşağıda); ilk çağrıdan önce tanımlı olmalı
 if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !DEMO) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
   navigator.serviceWorker.addEventListener("message", (e) => {
@@ -1504,7 +1533,6 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !DEM
 // ---------- Yeni sürüm denetimi ----------
 // Telefonda "kapatıp açmak" çoğu zaman uygulamayı yeniden yüklemez (arka planda kaldığı yerden sürer).
 // Uygulama her açılışta ve her ön plana gelişinde yayındaki sürüme bakar; yeni sürüm varsa kendini yeniler.
-let acilisSurumu = null, surumDenetleniyor = false;
 async function surumDenetle() {
   if (surumDenetleniyor) return;
   surumDenetleniyor = true;
