@@ -1330,7 +1330,7 @@ async function sohbetUyeleri() {
   try {
     const { kisiler } = await api("rehber");
     // Bütün personel kaydırmadan tek ekrana sığar (Android, iPhone, küçük telefonlar): sığmazsa satırlar küçülür
-    const p = pencere(`<div class="uyeler-tek"><h2>Çiftçi Avukatlık Ekibi <small>· ${kisiler.length} kişi</small></h2>
+    const p = pencere(`<div class="uyeler-tek ${kisiler.length <= 6 ? "iki-satir" : ""}"><h2>Çiftçi Avukatlık Ekibi <small>· ${kisiler.length} kişi</small></h2>
       <div class="ekip-liste">${ekipSatirlari(kisiler)}</div>
       <button class="dugme ikincil tam" data-kapat>Kapat</button></div>`);
     const kutu = $(".uyeler-tek", p), pen = kutu?.parentElement;
@@ -1339,8 +1339,13 @@ async function sohbetUyeleri() {
     let olcek = 1;
     const sigdir = () => {
       if (!kutu.isConnected) return window.removeEventListener("resize", sigdir);
+      // Az kişi varsa büyür (en çok 1.8 kat, tuşlara rahat basılır), çok kişi varsa küçülür: her durumda tam ekran
+      const liste = $(".ekip-liste", kutu);
+      const tasar = () => pen.scrollHeight > pen.clientHeight + 1 || liste.scrollHeight > liste.clientHeight + 1 ||
+        [...liste.children].some((s) => s.scrollHeight > s.clientHeight + 1);
       olcek = 1; kutu.style.setProperty("--o", 1);
-      while (pen.scrollHeight > pen.clientHeight + 1 && olcek > 0.6) { olcek -= 0.04; kutu.style.setProperty("--o", olcek.toFixed(2)); }
+      while (!tasar() && olcek < 1.8) { olcek += 0.05; kutu.style.setProperty("--o", olcek.toFixed(2)); }
+      while (tasar() && olcek > 0.6) { olcek -= 0.03; kutu.style.setProperty("--o", olcek.toFixed(2)); }
     };
     requestAnimationFrame(sigdir);
     window.addEventListener("resize", sigdir);
@@ -1663,8 +1668,8 @@ function ekipSatirlari(kisiler) {
   return kisiler.map((x) => {
       const n = telUluslararasi(x.telefon), eposta = x.eposta || kisiEposta(x.ad);
       const tus = (cls, href, ad, var_ = !!n) => var_
-        ? `<a class="ek-tus ${cls}" href="${href}" ${cls === "wa" ? 'target="_blank" rel="noopener"' : ""} aria-label="${ad} · ${h(x.ad)}" title="${ad}">${ILETISIM_IKON[cls]}</a>`
-        : `<span class="ek-tus pasif" title="${ad}: bilgi girilmemiş">${ILETISIM_IKON[cls]}</span>`;
+        ? `<a class="ek-tus ${cls}" href="${href}" ${cls === "wa" ? 'target="_blank" rel="noopener"' : ""} aria-label="${ad} · ${h(x.ad)}" title="${ad}">${ILETISIM_IKON[cls]}<span class="ek-tus-ad">${ad}</span></a>`
+        : `<span class="ek-tus pasif" title="${ad}: bilgi girilmemiş">${ILETISIM_IKON[cls]}<span class="ek-tus-ad">${ad}</span></span>`;
       return `<div class="ek-satir">
         ${avatar(x, 46)}
         <div class="ek-bilgi"><b>${h(x.ad)}${x.id === S.kisi.id ? " <small>(siz)</small>" : ""}</b><span>${h(x.unvan || ROL_AD[x.rol])}${x.telefon ? " · " + h(telGoster(x.telefon)) : ""}</span>${eposta ? `<a class="ek-eposta" href="mailto:${h(eposta)}">✉️ ${h(eposta)}</a>` : ""}</div>
