@@ -535,6 +535,11 @@ body.ana-acik .kutu.r-takvim .ik { width: clamp(46px, 8dvh, 72px); height: clamp
 
 /* ================= Ekip Sohbeti: WhatsApp ataç menüsü ve özel mesajlar (2026-12-22) ================= */
 .sb-simge.acik { color: var(--wa-yesil); }
+/* Büro Bilgileri: vekâletname ve IBAN tek dokunuşla toplu kopyalanır */
+.vekalet-toplu { display: block; width: 100%; text-align: left; font: inherit; color: var(--yazi); cursor: pointer; }
+.vekalet-toplu:active { background: var(--ana-acik); }
+.vekalet-metin { display: block; white-space: pre-line; line-height: 1.55; font-size: 15.5px; }
+.vekalet-kopya { display: block; margin-top: 10px; padding: 10px; border-radius: 12px; text-align: center; font-weight: 700; color: #fff; background: var(--altin); }
 body.sohbet-acik.ek-acik main { padding-bottom: 360px; }
 .sb-ek-panel { margin: 8px -8px calc(-8px - env(safe-area-inset-bottom)); padding: 8px 14px calc(18px + env(safe-area-inset-bottom));
   background: var(--sb-yazma); border-radius: 22px 22px 0 0; box-shadow: 0 -2px 10px rgba(0,0,0,.08); animation: sb-ek-ac .18s ease-out; }
