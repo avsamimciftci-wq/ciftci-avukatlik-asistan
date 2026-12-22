@@ -857,7 +857,7 @@ async function rehberAl(yenile = false) {
 }
 const rehberKisi = (id) => rehberOnbellek?.kisiler.find((k) => k.id === id) ?? S.kisiler.find((k) => k.id === id);
 // Çiftçi logolu özel mesaj tuşunun simgesi (uygulama simgesi)
-const OZEL_LOGO = '<img class="ozel-logo" src="icons/ikon-192.png" alt="">';
+const OZEL_LOGO = '<img class="ozel-logo" src="icons/ozel-logo.png" alt="">';
 // Grup sohbetinin üstünde: size özel yazılmış okunmamış mesaj varsa kim yazdıysa onun şeridi (dokununca özel yazışma açılır)
 let ozelZamanlayici = null;
 async function ozelUyariGuncelle() {
