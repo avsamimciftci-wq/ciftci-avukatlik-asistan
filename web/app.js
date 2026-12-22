@@ -375,10 +375,10 @@ async function anaEkran() {
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
       ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", "Duruşma ve keşif programı", 0, false, "genis") : ""}
+      ${/* Ekip Rehberi ayrı kutu değil: sohbetin başlığına dokununca ekip, telefon, WhatsApp ve e-posta açılır; Duruşma Takviminin hemen altında (Kurucu Avukat, 2026-12-22) */
+        kutu("sohbet", "", "Ekip Sohbeti", s.sohbet ? "Okunmamış mesaj" : "Yazışma · ekip telefon, WhatsApp, e-posta", s.sohbet ? "•" : 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
       ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, yeniGorev ? "yanip-son" : "")}
       ${benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true) : ""}
-      ${/* Ekip Rehberi ayrı kutu değil: sohbetin başlığına dokununca ekip, telefon, WhatsApp ve e-posta açılır (Kurucu Avukat, 2026-12-22) */
-        kutu("sohbet", "", "Ekip Sohbeti", s.sohbet ? "Okunmamış mesaj" : "Yazışma · ekip telefon, WhatsApp, e-posta", s.sohbet ? "•" : 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
       ${kutu("buro", "", "Büro Bilgileri", "Adres, vekâlet, IBAN", 0, false, sonKutu ? "genis" : "")}
       ${benMi("kurucu") ? kutu("ayarlar", "", "Yönetim", "Kullanıcılar ve ayarlar") : ""}
     </div>`, { geri: false });
@@ -1329,9 +1329,21 @@ function mesajBilgisi(x) {
 async function sohbetUyeleri() {
   try {
     const { kisiler } = await api("rehber");
-    pencere(`<h2>Çiftçi Avukatlık Ekibi</h2><div class="alt" style="margin:-8px 0 12px">Personel · ${kisiler.length} kişi</div>
-      ${rehberHtml(kisiler)}
-      <button class="dugme ikincil tam" data-kapat>Kapat</button>`);
+    // Bütün personel kaydırmadan tek ekrana sığar (Android, iPhone, küçük telefonlar): sığmazsa satırlar küçülür
+    const p = pencere(`<div class="uyeler-tek"><h2>Çiftçi Avukatlık Ekibi <small>· ${kisiler.length} kişi</small></h2>
+      <div class="ekip-liste">${ekipSatirlari(kisiler)}</div>
+      <button class="dugme ikincil tam" data-kapat>Kapat</button></div>`);
+    const kutu = $(".uyeler-tek", p), pen = kutu?.parentElement;
+    if (!kutu || !pen) return;
+    pen.classList.add("uyeler-pencere");
+    let olcek = 1;
+    const sigdir = () => {
+      if (!kutu.isConnected) return window.removeEventListener("resize", sigdir);
+      olcek = 1; kutu.style.setProperty("--o", 1);
+      while (pen.scrollHeight > pen.clientHeight + 1 && olcek > 0.6) { olcek -= 0.04; kutu.style.setProperty("--o", olcek.toFixed(2)); }
+    };
+    requestAnimationFrame(sigdir);
+    window.addEventListener("resize", sigdir);
   } catch (e) { hata(e); }
 }
 function resimGoster(adres) {
@@ -1640,7 +1652,12 @@ async function personelEkrani() {
     const { kisiler } = await api("rehber");
     const k = $("#ekip-liste");
     if (!k) return;
-    k.innerHTML = kisiler.map((x) => {
+    k.innerHTML = ekipSatirlari(kisiler);
+  } catch (e) { hata(e); }
+}
+// Her kişi tek satır: resim, ad/unvan/telefon/e-posta, sağda WhatsApp ve Ara (Ekip Rehberi ve sohbetteki ekip listesi)
+function ekipSatirlari(kisiler) {
+  return kisiler.map((x) => {
       const n = telUluslararasi(x.telefon), eposta = x.eposta || kisiEposta(x.ad);
       const tus = (cls, href, ad, var_ = !!n) => var_
         ? `<a class="ek-tus ${cls}" href="${href}" ${cls === "wa" ? 'target="_blank" rel="noopener"' : ""} aria-label="${ad} · ${h(x.ad)}" title="${ad}">${ILETISIM_IKON[cls]}</a>`
@@ -1651,7 +1668,6 @@ async function personelEkrani() {
         <div class="ek-tuslar">${tus("wa", `https://wa.me/${n}`, "WhatsApp")}${tus("tel", `tel:+${n}`, "Ara")}</div>
       </div>`;
     }).join("");
-  } catch (e) { hata(e); }
 }
 
 // ---------- Personel rehberi: fotoğraf, ad soyad, WhatsApp / Ara / SMS ----------
