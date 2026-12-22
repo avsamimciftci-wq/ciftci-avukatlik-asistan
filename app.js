@@ -207,7 +207,7 @@ window.addEventListener("hashchange", yonlendir);
 function girisEkrani(mesaj) {
   $("#uygulama").innerHTML = `
     <div class="giris">
-      <img class="logo" src="logo-koyu-zemin.png" alt="${BURO}">
+      <img class="logo" src="logo.png" alt="${BURO}">
       <div class="alt-baslik">BÜRO ASİSTANI</div>
       <form class="kutu-giris" id="giris-form">
         <p>Kurucu Avukatın size verdiği kişisel giriş kodunu yazın. Bu telefonda bir kez girmeniz yeterlidir.</p>
@@ -268,7 +268,7 @@ function bildirimKapisi() {
         ? "iPhone: Ayarlar › Bildirimler › <b>Çiftçi Avukatlık</b> › Bildirimlere İzin Ver."
         : "Android: adres çubuğundaki kilit/ayar simgesi › İzinler › <b>Bildirimler › İzin ver</b> (ya da Ayarlar › Uygulamalar › Chrome › Bildirimler)."}<br>Sonra aşağıdaki <b>Tekrar kontrol et</b>'e dokunun.`
       : `Aşağıdaki düğmeye dokunun ve çıkan soruda <b>İzin ver</b>'i seçin.`;
-  sayfa(`<img class="ust-logo ana-logo" src="logo-koyu-zemin.png" alt="${BURO}">`, `
+  sayfa(`<img class="ust-logo ana-logo" src="logo.png" alt="${BURO}">`, `
     <div class="kart" style="cursor:default;text-align:center;padding:24px 16px">
       <div style="font-size:48px">🔔</div>
       <h2 style="margin:8px 0">Bildirimleri açmanız gerekiyor</h2>
@@ -295,19 +295,24 @@ const sorumluAd = (x) => x.sorumlu_id ? kisiAd(x.sorumlu_id) : herkesin(x) ? "He
 const sorumluEtk = (x) => sorumluAd(x) ? `<span class="etiket kisi-etk">${h(sorumluAd(x))}</span>` : "";
 
 // ---------- Ana ekran ikonları (çizgi, 24x24) ----------
-const svg = (ic) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>`;
+// Pastel tema (2026-12-22): hepsi aynı çizgi kalınlığında, sade ve tutarlı simgeler
+const svg = (ic) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>`;
 const IKON = {
-  // Duruşma: Kurucu Avukatın seçtiği duruşma salonu simgesi (2026-12-06)
-  takvim: '<img class="ik-resim" src="icons/durusma.png" alt="">',
-  gorevler: svg('<rect x="4" y="3.5" width="16" height="18" rx="2.5"/><path d="M9 3.5V2.8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v.7"/><path d="m8 11 1.8 1.8L13 9.5M8 16.5h8"/>'),
-  isler: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4.2l2.8 1.8M9.5 2.5h5M19.5 5.5l1.5 1.5"/>'),
-  sohbet: svg('<path d="M20.5 12a8 8 0 0 1-11.7 7.1L3.5 20.5l1.4-4.8A8 8 0 1 1 20.5 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" stroke-width="2.6"/>'),
+  // Duruşma: adalet terazisi
+  takvim: svg('<path d="M12 3v18M7.5 21h9M4 7h3.5c1.8 0 3.2-.8 4.5-1.8 1.3 1 2.7 1.8 4.5 1.8H20"/><path d="m2.5 15 3-7.5 3 7.5a3.4 3.4 0 0 1-6 0z"/><path d="m15.5 15 3-7.5 3 7.5a3.4 3.4 0 0 1-6 0z"/>'),
+  // Görevler: onaylı liste
+  gorevler: svg('<rect x="4.5" y="3.5" width="15" height="18" rx="2.5"/><path d="M9 3.5V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v.5"/><path d="m8.5 10.5 1.5 1.5 2.8-2.8M8.5 16h7"/>'),
+  // Yaklaşan işler: takvim ve saat
+  isler: svg('<path d="M20 9.5V6.5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h5"/><path d="M15.5 2.5v4M7.5 2.5v4M3 9.5h17"/><circle cx="17" cy="17" r="4.5"/><path d="M17 15v2.2l1.4.9"/>'),
+  // Ekip Sohbeti: iki konuşma balonu
+  sohbet: svg('<path d="M14.5 9a2 2 0 0 1-2 2h-6l-3.5 3V4.5a2 2 0 0 1 2-2h7.5a2 2 0 0 1 2 2z"/><path d="M18 8.5h1.5a2 2 0 0 1 2 2V21l-3.5-3h-6a2 2 0 0 1-2-2v-1"/>'),
   ekip: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2a5 5 0 0 1 5 4.8"/>'),
-  // Ekip: Kurucu Avukatın seçtiği ekip simgesi (2026-12-06)
-  personel: '<img class="ik-resim" src="icons/ekip.svg" alt="">',
-  personelCizgi: svg('<path d="M4.4 12V8.4a3.9 3.9 0 0 1 7.8 0V12"/><circle cx="8.3" cy="8.3" r="2.4"/><path d="M1.8 21v-1a6.2 6.2 0 0 1 9.6-5.2"/><circle cx="16.2" cy="7.2" r="3"/><path d="M10.8 21v-1.4a5.4 5.4 0 0 1 10.8 0V21"/><path d="M14.7 14.5 16.2 16l1.5-1.5M16.2 16l-.8 3 .8 1 .8-1z"/>'),
-  buro: svg('<path d="M3 21h18M5 21V10M19 21V10M9.5 21v-7M14.5 21v-7M2.5 10 12 3.5 21.5 10z"/>'),
-  ayarlar: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  // Ekip rehberi: kişiler
+  personel: svg('<circle cx="9" cy="7.5" r="3.5"/><path d="M2.5 20.5v-1a5.5 5.5 0 0 1 5.5-5.5h2a5.5 5.5 0 0 1 5.5 5.5v1"/><path d="M15.5 4.2a3.5 3.5 0 0 1 0 6.6"/><path d="M18.5 14.3a5.5 5.5 0 0 1 3 4.9v1.3"/>'),
+  // Büro: adliye cephesi
+  buro: svg('<path d="M3 21h18M5 18h14M6 18v-7M10 18v-7M14 18v-7M18 18v-7M3.5 8.5 12 3.5l8.5 5z"/>'),
+  // Ayarlar: ayar çubukları
+  ayarlar: svg('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'),
 };
 
 // Selamlama: "Av. Samim ÇİFTÇİ" → "Av. Samim", "Stj. Av. Deniz YILDIZ" → "Deniz", "Sezai AKKAYA" → "Sezai"
@@ -342,17 +347,17 @@ async function anaEkran() {
     <div class="bk-liste">${bugunkuler.map((x) =>
       `<div class="satir"><b>${h(x.saat || "—")}</b> ${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · "))}${x.muvekkil ? ` <span class="bk-muv">· ${h(x.muvekkil)}</span>` : ""}</div>`).join("")}</div></div>`;
   const sonKutu = !benMi("kurucu"); // kurucu dışında Ayarlar yok: son satırı Büro Bilgileri doldurur
-  sayfa(`<img class="ust-logo ana-logo" src="logo-koyu-zemin.png" alt="${BURO}">`, `
+  sayfa(`<img class="ust-logo ana-logo" src="logo.png" alt="${BURO}">`, `
     <div class="selam"><b>${selam}, ${h(hitap(k.ad))}</b><span>${GUNLER[new Date().getDay()]}, ${new Date().getDate()} ${AYLAR[new Date().getMonth()]}</span></div>
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
-      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "⚖️", "Duruşma Takvimi", "Duruşmalar ve keşifler", 0, false, "genis") : ""}
-      ${kutu("gorevler", "📌", "Görevler", s.geciken ? `${s.geciken} iş gecikti` : s.gorev ? `${s.gorev} açık iş` : "Açık iş yok", s.gorev)}
-      ${benMi(...TAKVIM_ROL) ? kutu("isler", "⏰", "Yakın Tarihli İşler", s.yakin ? `Bugün-yarın ${s.yakin} iş` : "Bugün ve yarın", s.yakin, true) : ""}
-      ${kutu("sohbet", "💬", "Ekip Sohbeti", s.sohbet ? "Yeni mesaj var" : "Mesajlar", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
-      ${kutu("personel", "👥", "Ekip", "İletişim")}
-      ${kutu("buro", "🏛️", "Büro Bilgileri", "Adres, IBAN", 0, false, sonKutu ? "genis" : "")}
-      ${benMi("kurucu") ? kutu("ayarlar", "⚙️", "Ayarlar", "Kodlar, fotoğraflar") : ""}
+      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", "Duruşma ve keşif programı", 0, false, "genis") : ""}
+      ${kutu("gorevler", "", "Görevler", s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev)}
+      ${benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true) : ""}
+      ${kutu("sohbet", "", "Ekip Sohbeti", s.sohbet ? "Okunmamış mesaj" : "Büro içi yazışma", s.sohbet ? "•" : 0, false, s.sohbet ? "yanip-son" : "")}
+      ${kutu("personel", "", "Ekip Rehberi", "Telefon ve WhatsApp")}
+      ${kutu("buro", "", "Büro Bilgileri", "Adres, vekâlet, IBAN", 0, false, sonKutu ? "genis" : "")}
+      ${benMi("kurucu") ? kutu("ayarlar", "", "Yönetim", "Kullanıcılar ve ayarlar") : ""}
     </div>`, { geri: false });
   // Ana ekran tek ekrana sığar (Android ve iPhone): kalan yüksekliği kutular paylaşır
   document.body.classList.add("ana-acik");
@@ -542,7 +547,7 @@ window.takvimForm = takvimForm;
 // ---------- Yakın Tarihli İşler (keşif, kesin süre ve duruşma dışı işler) ----------
 async function islerEkrani() {
   if (!benMi(...TAKVIM_ROL)) return git("");
-  sayfa("Yakın Tarihli İşler", `
+  sayfa("Yaklaşan İşler", `
     <div class="bilgi">Son günü <b>bugün ve yarın</b> olan keşif, kesin süre ve diğer işler. Bilgiler her gün İcra Profesörü yedeğinden gelir; hatırlatma bir gün önce ve günü gelince herkese gider.</div>
     <div id="liste">${bos("⏳", "Yükleniyor…")}</div>`);
   try {
@@ -1533,7 +1538,7 @@ const ILETISIM_IKON = {
   ep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></svg>',
 };
 async function personelEkrani() {
-  sayfa("Ekip", `<div class="ekip-liste" id="ekip-liste">${bos("⏳", "Yükleniyor…")}</div>`);
+  sayfa("Ekip Rehberi", `<div class="ekip-liste" id="ekip-liste">${bos("⏳", "Yükleniyor…")}</div>`);
   document.body.classList.add("tek-ekran");
   const sigdir = () => { const m = $("#icerik"), u = $(".ust"); if (m && u && document.body.classList.contains("tek-ekran")) m.style.height = `calc(100dvh - ${Math.round(u.getBoundingClientRect().bottom + window.scrollY)}px)`; };
   sigdir(); window.onresize = sigdir;
@@ -1588,7 +1593,7 @@ function rehberHtml(kisiler) {
             ${tus("wa", `https://wa.me/${n}`, '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.2z"/></svg>', "WhatsApp")}
             ${tus("tel", `tel:+${n}`, '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>', "Ara")}
           </div></div></div>`;
-    }).join("") + (benMi("kurucu") ? `<div class="bilgi">Çalışanların fotoğraf ve telefonunu <b>Ayarlar ve Ekip › Ekip ve Kodlar › Düzenle</b>'den ekleyebilirsiniz.</div>`
+    }).join("") + (benMi("kurucu") ? `<div class="bilgi">Çalışanların fotoğraf ve telefonunu <b>Yönetim › Ekip ve Kodlar › Düzenle</b>'den ekleyebilirsiniz.</div>`
       : "");
 }
 
@@ -1609,7 +1614,7 @@ function ayarlarEkrani() {
   if (!benMi("kurucu")) return git(""); // Ayarlar yalnızca Kurucu Avukatta (2026-12-04)
   const izin = "Notification" in window ? Notification.permission : "yok";
   const tema = depo.al("ca_tema") || "oto";
-  sayfa("Ayarlar", `
+  sayfa("Yönetim", `
     <div class="kart kisi-kart" style="cursor:default" id="profil">
       <span id="profil-foto">${avatar({ ad: S.kisi.ad }, 72)}</span>
       <div class="kisi-bilgi"><div class="baslik">${h(S.kisi.ad)}</div><div class="alt">${h([...new Set([S.kisi.unvan, ROL_AD[S.kisi.rol]].filter(Boolean))].join(" · "))}</div>

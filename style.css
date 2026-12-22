@@ -605,3 +605,96 @@ body.sohbet-acik.ek-acik main { padding-bottom: 360px; }
 .sb-etk-tuslar button.secili { background: var(--wa-yesil); border-color: var(--wa-yesil); color: #fff; }
 .sb-etk-takvime { display: block; margin-top: 8px; font-size: 13.5px; color: var(--wa-yesil); text-decoration: none; text-align: center; }
 .sb-anket-girdi { display: block; width: 100%; margin-bottom: 8px; }
+
+/* ================= PASTEL TEMA (2026-12-22) =================
+   Açık fildişi zemin, her bölüm kendi pastel renginde; yazılar koyu arduvaz.
+   Önceki koyu/renkli kutu kurallarının üzerine yazar. Ekip Sohbeti ekranı WhatsApp renklerinde kalır. */
+:root {
+  --ana: #3a4656; --ana-acik: #eef0f3; --altin: #b08d57; --altin-acik: #f7f0e3;
+  --zemin: #f6f4f0; --kart: #ffffff; --yazi: #2b3340; --soluk: #6d7480; --cizgi: #e6e2da;
+  --kirmizi: #b5473a; --kirmizi-zemin: #fbe9e5; --turuncu: #a8622b; --turuncu-zemin: #fbefe0;
+  --mavi: #3b5b8c; --mavi-zemin: #e6edf8; --yesil: #2f7350; --yesil-zemin: #e3f1e7;
+  --mor: #5f4b9b; --mor-zemin: #ece8f8;
+  --golge: 0 1px 2px rgba(40, 45, 60, .05), 0 2px 8px rgba(40, 45, 60, .04);
+}
+/* Üst çubuk: açık fildişi, ince altın çizgi */
+.ust { background: #fbf8f1; color: var(--yazi); box-shadow: none; border-bottom: 1px solid #ece3d0; }
+.ust h1 { font-weight: 700; color: var(--yazi); }
+.ust .geri { background: #f1ece2; color: var(--yazi); }
+.ust .geri:active { background: #e8e1d3; }
+.ust-tus { background: #f1ece2; color: var(--yazi); }
+.ust-logo.ana-logo { filter: none; }
+body.ana-acik .ust-logo.ana-logo { height: clamp(40px, 6.5dvh, 58px); }
+/* Sohbet ekranı başlığı WhatsApp yeşili kalır */
+body.sohbet-acik .ust { color: #fff; border-bottom: 0; }
+body.sohbet-acik .ust h1 { color: #fff; }
+body.sohbet-acik .ust .geri { background: rgba(255,255,255,.16); color: #fff; }
+
+/* Ana ekran kutuları: pastel zemin, beyaz yuvarlak simge, koyu yazı */
+.r-takvim   { --r: #3b5b8c; --rz: #e6edf8; }
+.r-gorevler { --r: #2f7350; --rz: #e3f1e7; }
+.r-isler    { --r: #b0503a; --rz: #fbe8e1; }
+.r-sohbet   { --r: #237a6b; --rz: #dff2ee; }
+.r-personel { --r: #5f4b9b; --rz: #ece8f8; }
+.r-buro     { --r: #8a6a2c; --rz: #f6eedd; }
+.r-ayarlar  { --r: #4f5b6b; --rz: #eceff3; }
+.kutu { background: var(--rz, #f1f1f1) !important; border: 1px solid color-mix(in srgb, var(--r) 14%, transparent) !important; border-top: 1px solid color-mix(in srgb, var(--r) 14%, transparent) !important;
+  box-shadow: 0 1px 2px rgba(40,45,60,.04); }
+.kutu::after { display: none; }
+.kutu b { color: #26303c; font-weight: 700; letter-spacing: 0; }
+.kutu small { color: color-mix(in srgb, var(--r) 70%, #5b6270); font-weight: 500; }
+.kutu .ik, .kutu.r-takvim .ik, .kutu.r-personel .ik { color: var(--r); background: #fff; border-radius: 50%; overflow: visible;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--r) 18%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--r) 10%, transparent); }
+body.ana-acik .kutu.r-takvim .ik { width: clamp(38px, 6dvh, 56px); height: clamp(38px, 6dvh, 56px); }
+.kutu .rozet { background: var(--r); color: #fff; box-shadow: none; font-weight: 700; }
+.kutu:active { filter: brightness(.97); }
+.kutu.yanip-son { animation: kutu-nabiz-pastel 1.4s ease-in-out infinite; }
+.kutu.yanip-son small { color: var(--r); font-weight: 700; }
+@keyframes kutu-nabiz-pastel { 0%, 100% { box-shadow: 0 0 0 0 rgba(181, 71, 58, 0); } 50% { box-shadow: 0 0 0 5px rgba(181, 71, 58, .45); } }
+
+/* Duruşma özeti kartı */
+.bugun-kart { border: 1px solid #e3e8f2; border-left: 4px solid #8fa6cc; background: #f4f7fc; box-shadow: none; }
+.bugun-kart h3 { color: #3b5b8c; }
+.bugun-kart.bugun-var { border-color: #f1d3cc; border-left-color: #d9826f; background: #fdf1ee; }
+.bugun-kart.bugun-var h3 { color: #a5432f; }
+.bugun-kart .tum-takvim { color: #3b5b8c; }
+
+/* Düğmeler, sekmeler, seçenekler */
+.dugme { background: #3a4656; color: #fff; border-radius: 12px; }
+.dugme.ikincil { background: #eef0f3; color: #3a4656; }
+.dugme.yesil { background: #3d8a63; }
+.dugme.tehlike { background: #fbe9e5; color: #a5432f; }
+.yuzen { background: #b08d57; box-shadow: 0 6px 16px rgba(176,141,87,.35); }
+.sekme { border-color: #e3e0d9; }
+.sekme.secili, .secenekler input:checked + span { background: #3a4656; border-color: #3a4656; color: #fff; }
+.vekalet-kopya { background: #b08d57; }
+.kart { border-color: #ebe7df; }
+.bilgi { background: #f3f1ec; color: #5d6470; }
+.toast { background: #3a4656; }
+
+/* Takvim gün satırları: pastel tonlar */
+.gun-baslik.gs-bugun  { background: #f8ddd6; color: #9c3b29; box-shadow: none; }
+.gun-baslik.gs-yarin  { background: #f4e8cf; color: #7d5d20; }
+.gun-baslik.gs-ileri  { background: #e2e9f5; color: #34507d; }
+.gun-baslik.gs-gecmis { background: #eeece8; color: #8a8f98; }
+.gun-baslik.gs-bugun .not, .gun-baslik.gs-yarin .not, .gun-baslik.gs-ileri .not { color: inherit; opacity: .8; }
+.e-bugun { background: #d9826f; }
+.e-yakin { background: #c7a56a; }
+
+/* Ekip rehberi tuşları: yumuşak tonlar */
+.ek-tus.wa { background: #3fae74; }
+.ek-tus.tel { background: #5b7fb5; }
+
+/* Giriş ekranı */
+.giris { background: linear-gradient(170deg, #fbf8f1 0%, #f3ede1 55%, var(--zemin) 55.1%); }
+.giris .alt-baslik { color: #9a7b45; }
+
+/* Koyu mod: pastel kutular koyu zeminde kısık tonda */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ust { background: #1f1e1c; border-bottom-color: #34322e; color: #ece9e3; }
+  :root:not([data-theme="light"]) .ust h1, :root:not([data-theme="light"]) .ust .geri, :root:not([data-theme="light"]) .ust-tus { color: #ece9e3; background: rgba(255,255,255,.08); }
+  :root:not([data-theme="light"]) .kutu { background: color-mix(in srgb, var(--r) 22%, #1e1d1b) !important; }
+  :root:not([data-theme="light"]) .kutu b { color: #f1efe9; }
+  :root:not([data-theme="light"]) .kutu small { color: color-mix(in srgb, var(--rz) 80%, #fff); }
+  :root:not([data-theme="light"]) .kutu .ik { background: rgba(255,255,255,.1); color: var(--rz); }
+}
