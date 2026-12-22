@@ -815,3 +815,25 @@ body.buro-acik main { padding-top: 8px; padding-bottom: calc(8px + env(safe-area
 /* Ekip Rehberi: e-posta satırı */
 .ek-bilgi .ek-eposta { display: block; font-size: 12.5px; color: #3b5b8c; text-decoration: underline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ek-tus.ep { background: #c0612b; }
+
+/* ===== 2026-12-22 (5): Ekip Sohbeti / Ekip Rehberi: takım elbiseli çalışan topluluğu (emoji) ===== */
+.kalabalik-sar { position: relative; display: inline-block; line-height: 1; font-size: 26px; }
+.kalabalik { position: relative; display: block; width: 2.5em; height: 1.22em; line-height: 1; }
+.kalabalik i { position: absolute; font-style: normal; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+.kalabalik i:nth-child(1) { left: 0; top: 0; font-size: .72em; }
+.kalabalik i:nth-child(2) { left: .86em; top: -.06em; font-size: .78em; }
+.kalabalik i:nth-child(3) { left: 1.78em; top: 0; font-size: .72em; }
+.kalabalik i:nth-child(4) { left: .36em; top: .36em; font-size: .86em; }
+.kalabalik i:nth-child(5) { left: 1.3em; top: .36em; font-size: .86em; }
+.kalabalik-sar em { position: absolute; right: -.45em; top: -.4em; font-style: normal; font-size: .55em; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+/* Ana ekran kutusu: beyaz yuvarlak yerine büyük topluluk simgesi */
+.kutu.r-sohbet .ik, .kutu.r-personel .ik { background: none !important; box-shadow: none !important; width: auto !important; height: auto !important; border-radius: 0 !important; padding: 0 !important; overflow: visible; }
+body.ana-acik .kutu.r-sohbet .kalabalik-sar, body.ana-acik .kutu.r-personel .kalabalik-sar { font-size: clamp(26px, 4.6dvh, 40px); }
+/* Sohbet başlığındaki küçük grup resmi */
+.sb-grup-avatar .kalabalik-sar { font-size: 15px; }
+.sb-grup-avatar .kalabalik-sar em { display: none; }
+/* Simge üstte, yazı altta ortalı (gönderilen örnekteki gibi) */
+body.ana-acik .kutu.r-sohbet, body.ana-acik .kutu.r-personel { flex-direction: column !important; justify-content: center !important; align-items: center !important; text-align: center; gap: 8px !important; }
+body.ana-acik .kutu.r-sohbet .metin, body.ana-acik .kutu.r-personel .metin { align-items: center; text-align: center; }
+body.ana-acik .kutu.r-sohbet .metin b, body.ana-acik .kutu.r-personel .metin b { white-space: nowrap; }
+body.ana-acik .kutu.r-sohbet .kalabalik-sar, body.ana-acik .kutu.r-personel .kalabalik-sar { font-size: clamp(28px, 5dvh, 44px); }
