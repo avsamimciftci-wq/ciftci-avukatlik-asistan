@@ -297,6 +297,26 @@ const sorumluEtk = (x) => sorumluAd(x) ? `<span class="etiket kisi-etk">${h(soru
 // ---------- Ana ekran ikonları (çizgi, 24x24) ----------
 // Pastel tema (2026-12-22): hepsi aynı çizgi kalınlığında, sade ve tutarlı simgeler
 const svg = (ic) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>`;
+// 32x32 çizimler: (x, y) baş merkezi, r baş yarıçapı; gövde başın altından resmin altına iner
+const svg32 = (ic) => `<svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>`;
+// Erkek: takım elbise, beyaz gömlek yakası ve kravat (dolu siluet)
+const CALISAN_ERKEK = (x, y, r) => {
+  const o = y + r + 1.5, g = 7; // omuz yüksekliği, yarım omuz genişliği
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>
+    <path d="M${x - g} 32V${o + 3.2}a3.2 3.2 0 0 1 3.2-3.2h${2 * g - 6.4}a3.2 3.2 0 0 1 3.2 3.2V32z" fill="currentColor" stroke="#fff" stroke-width="1.1"/>
+    <path d="M${x - 2.5} ${o}L${x} ${o + 6.2}L${x + 2.5} ${o}z" fill="#fff" stroke="none"/>
+    <path d="M${x} ${o + .7}l-1 1.2 1 4.6 1-4.6z" fill="currentColor" stroke="none"/>`;
+};
+// Kadın: omuza inen saç, bluz yakası (dolu siluet)
+const CALISAN_KADIN = (x, y, r) => {
+  const o = y + r + 1.5, g = 6.4, a = y + r * 1.95, c = y + r * 0.85;
+  // Gövde, bluz yakası; sonra omuzlara dökülen saç (beyaz kenarla ayrılır) ve yüz
+  return `<path d="M${x - g} 32V${o + 3.2}a3.2 3.2 0 0 1 3.2-3.2h${2 * g - 6.4}a3.2 3.2 0 0 1 3.2 3.2V32z" fill="currentColor" stroke="none"/>
+    <path d="M${x - 2.4} ${o}q2.4 4.2 4.8 0z" fill="#fff" stroke="none"/>
+    <path d="M${x - r * 1.5} ${a}C${x - r * 1.75} ${y - r * .3} ${x - r * 1.35} ${y - r * 1.4} ${x} ${y - r * 1.4}S${x + r * 1.75} ${y - r * .3} ${x + r * 1.5} ${a}
+      L${x + r * .7} ${a}C${x + r * .75} ${c + r * .5} ${x + r * .6} ${c} ${x} ${c}S${x - r * .75} ${c + r * .5} ${x - r * .7} ${a}z" fill="currentColor" stroke="#fff" stroke-width="1"/>
+    <circle cx="${x}" cy="${y + .15}" r="${r * .9}" fill="currentColor" stroke="none"/>`;
+};
 const IKON = {
   // Duruşma: adalet terazisi
   takvim: svg('<path d="M12 3v18M7.5 21h9M4 7h3.5c1.8 0 3.2-.8 4.5-1.8 1.3 1 2.7 1.8 4.5 1.8H20"/><path d="m2.5 15 3-7.5 3 7.5a3.4 3.4 0 0 1-6 0z"/><path d="m15.5 15 3-7.5 3 7.5a3.4 3.4 0 0 1-6 0z"/>'),
@@ -304,11 +324,12 @@ const IKON = {
   gorevler: svg('<rect x="4.5" y="3.5" width="15" height="18" rx="2.5"/><path d="M9 3.5V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v.5"/><path d="m8.5 10.5 1.5 1.5 2.8-2.8M8.5 16h7"/>'),
   // Yaklaşan işler: takvim ve saat
   isler: svg('<path d="M20 9.5V6.5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h5"/><path d="M15.5 2.5v4M7.5 2.5v4M3 9.5h17"/><circle cx="17" cy="17" r="4.5"/><path d="M17 15v2.2l1.4.9"/>'),
-  // Ekip Sohbeti: iki konuşma balonu
-  sohbet: svg('<path d="M14.5 9a2 2 0 0 1-2 2h-6l-3.5 3V4.5a2 2 0 0 1 2-2h7.5a2 2 0 0 1 2 2z"/><path d="M18 8.5h1.5a2 2 0 0 1 2 2V21l-3.5-3h-6a2 2 0 0 1-2-2v-1"/>'),
+  // Ekip Sohbeti: beyaz yaka kadın ve erkek çalışan, aralarında konuşma balonu
+  sohbet: svg32(CALISAN_KADIN(8.5, 17.5, 3.1) + CALISAN_ERKEK(23.5, 17.5, 3.1) +
+    '<path d="M12.5 1.8h7a2.2 2.2 0 0 1 2.2 2.2v3.6a2.2 2.2 0 0 1-2.2 2.2h-2.3L15 12V9.8h-2.5a2.2 2.2 0 0 1-2.2-2.2V4a2.2 2.2 0 0 1 2.2-2.2z"/><path d="M13.6 5.8h.01M16 5.8h.01M18.4 5.8h.01" stroke-width="2.4"/>'),
   ekip: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2a5 5 0 0 1 5 4.8"/>'),
-  // Ekip rehberi: kişiler
-  personel: svg('<circle cx="9" cy="7.5" r="3.5"/><path d="M2.5 20.5v-1a5.5 5.5 0 0 1 5.5-5.5h2a5.5 5.5 0 0 1 5.5 5.5v1"/><path d="M15.5 4.2a3.5 3.5 0 0 1 0 6.6"/><path d="M18.5 14.3a5.5 5.5 0 0 1 3 4.9v1.3"/>'),
+  // Ekip rehberi: beyaz yaka kadın ve erkek çalışan
+  personel: svg32(CALISAN_KADIN(9, 11, 3.9) + CALISAN_ERKEK(23, 11, 3.9)),
   // Büro: adliye cephesi
   buro: svg('<path d="M3 21h18M5 18h14M6 18v-7M10 18v-7M14 18v-7M18 18v-7M3.5 8.5 12 3.5l8.5 5z"/>'),
   // Ayarlar: ayar çubukları
