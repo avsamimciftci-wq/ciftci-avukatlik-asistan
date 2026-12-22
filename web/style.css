@@ -851,3 +851,8 @@ body.ana-acik .kutu.r-sohbet .kalabalik-sar, body.ana-acik .kutu.r-personel .kal
 .uyeler-tek .ek-bilgi .ek-eposta { font-size: calc(12px * var(--o)); }
 .uyeler-tek .ek-tus { width: calc(46px * var(--o)); height: calc(46px * var(--o)); }
 .uyeler-tek .dugme.tam { margin-top: calc(10px * var(--o)); padding-top: calc(12px * var(--o)); padding-bottom: calc(12px * var(--o)); }
+/* Büro e-postası ayrı bölüm */
+.buro-eposta-adres { display: block; font-size: 1.05em; font-weight: 600; color: #3b5b8c; text-decoration: none; word-break: break-all; }
+.buro-eposta-tuslar { display: grid; grid-template-columns: 1fr 1fr; gap: .45em; margin-top: .5em; }
+.buro-eposta-tuslar .vekalet-kopya { display: block; margin-top: 0; text-align: center; text-decoration: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.buro-eposta-tuslar a.vekalet-kopya { background: #3b5b8c; color: #fff; }

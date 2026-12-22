@@ -1596,7 +1596,6 @@ function buroEkrani() {
       <div class="buro-tuslar">
         <a href="${b.harita}" target="_blank" rel="noopener">📍 Harita</a>
         ${b.telefonlar.map((t) => `<a href="tel:${t.replace(/\s/g, "")}">📞 ${h(t)}</a>`).join("")}
-        <a href="mailto:${b.eposta}" class="buro-eposta">✉️ ${h(b.eposta)}</a>
       </div></div>
     <div id="buro-gizli"></div></div>`);
   document.body.classList.add("buro-acik");
@@ -1626,6 +1625,10 @@ function buroEkrani() {
         <button class="kart vekalet-toplu" data-kopya="${h(tumu)}"><span class="vekalet-metin">${h(tumu)}</span>
           <span class="vekalet-kopya">📋 Tümünü kopyala</span></button>`;
     }
+    // Büro e-postası ayrı bölüm: Vekâletname bilgileri ile IBAN arasında (Kurucu Avukat, 2026-12-22)
+    html += `<div class="gun-baslik">Büro e-postası</div>
+      <div class="kart buro-eposta-kart" style="cursor:default"><a class="buro-eposta-adres" href="mailto:${b.eposta}">✉️ ${h(b.eposta)}</a>
+        <div class="buro-eposta-tuslar"><a class="vekalet-kopya" href="mailto:${b.eposta}">✉️ E-posta yaz</a><button class="vekalet-kopya" data-kopya="${h(b.eposta)}">📋 Kopyala</button></div></div>`;
     if (iban?.iban) html += `<div class="gun-baslik">IBAN</div>
       <button class="kart vekalet-toplu" data-kopya="${h(iban.iban.replace(/\s/g, ""))}"><span class="iban">${h(iban.iban)}</span>
         ${iban.sahibi ? `<span class="alt" style="display:block">${h(iban.sahibi)}</span>` : ""}<span class="vekalet-kopya">📋 IBAN'ı kopyala</span></button>`;
