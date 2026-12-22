@@ -59,7 +59,12 @@
     { id: 7, kisi_id: 1, metin: "Eline sağlık Deniz.", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "11:52"), yanit_id: 6 },
     { id: 8, kisi_id: 2, metin: "", tur: "dosya", yol: "#", dosya_adi: "Bilirkişi raporuna itiraz.pdf", created_at: zaman(0, "13:05") },
     { id: 9, kisi_id: 2, metin: "Taslak ekte, bakabilir misiniz?", tur: "metin", yol: null, dosya_adi: null, created_at: zaman(0, "13:05") },
+    { id: 10, kisi_id: 1, metin: "Yılbaşı yemeği hangi gün olsun?", tur: "anket", veri: { secenekler: ["29 Aralık Salı", "30 Aralık Çarşamba", "2 Ocak Cuma"], coklu: false }, created_at: zaman(0, "13:20") },
+    { id: 11, kisi_id: 8, metin: "Yılmaz İnşaat toplantısı", tur: "etkinlik", veri: { tarih: g(2), saat: "16:00", yer: "Büro toplantı odası", aciklama: "Sözleşme taslağı görüşülecek." }, created_at: zaman(0, "13:30") },
+    { id: 12, kisi_id: 6, metin: "", tur: "konum", veri: { enlem: 39.92077, boylam: 32.85411, hassasiyet: 12 }, created_at: zaman(0, "13:45") },
+    { id: 13, kisi_id: 8, metin: "Kerem Yılmaz", tur: "kisi", veri: { ad: "Kerem Yılmaz", tel: "0532 555 12 34" }, created_at: zaman(0, "13:50") },
   ];
+  let oylar = [[10, 2, 0], [10, 6, 0], [10, 8, 1], [11, 2, 0], [11, 3, 0], [11, 5, 1]]; // [mesaj, kişi, seçenek]
   const masraflar = [
     { id: 1, tur: "avans", tarih: g(-20), muvekkil: "Ali VURAL", esas_no: "2026/31 E.", aciklama: "Havale", tutar: 15000, yol: null, giren_id: 8, islendi: true, islendi_at: zaman(-19, "10:00") },
     { id: 2, tur: "masraf", tarih: g(-18), muvekkil: "Ali VURAL", esas_no: "2026/31 E.", aciklama: "Başvurma ve peşin harç", tutar: 4820.4, yol: null, giren_id: 6, islendi: true, islendi_at: zaman(-17, "10:00") },
@@ -135,11 +140,17 @@
       case "duyuru_gor": gorulme.add(v.id + ":" + ben.id); return { tamam: true };
       case "duyuru_gorenler": return { gorenler: [...gorulme].filter((x) => x.startsWith(v.id + ":")).map((x) => ({ kisi_id: +x.split(":")[1], at: zaman(0, "09:00") })) };
       case "duyuru_sil": duyurular.splice(duyurular.findIndex((d) => d.id === v.id), 1); return { tamam: true };
-      case "sohbet_liste": return { mesajlar: sohbet.filter((m) => !v.once_id || m.id < v.once_id).slice(-60).map((m) => ({ ...m })), okuma: [...okuma].map(([kisi_id, son_id]) => ({ kisi_id, son_id, yaziyor_at: kisi_id === 6 ? new Date().toISOString() : null })), alintilar: [], yildizlar: [...yildizlar] };
-      case "sohbet_gonder": sohbet.push({ id: ++yeniId, kisi_id: ben.id, metin: v.metin || "", tur: v.tur || "metin", yol: v.yol || null, dosya_adi: v.dosya_adi || null, yanit_id: v.yanit_id || null, created_at: new Date().toISOString() }); okuma.set(ben.id, yeniId); return { id: yeniId };
+      case "sohbet_liste": return { mesajlar: sohbet.filter((m) => !v.once_id || m.id < v.once_id).slice(-60).map((m) => ({ ...m })), okuma: [...okuma].map(([kisi_id, son_id]) => ({ kisi_id, son_id, yaziyor_at: kisi_id === 6 ? new Date().toISOString() : null })), alintilar: [], yildizlar: [...yildizlar], oylar: oylar.map(([mesaj_id, kisi_id, secenek]) => ({ mesaj_id, kisi_id, secenek })) };
+      case "sohbet_gonder": sohbet.push({ id: ++yeniId, kisi_id: ben.id, metin: v.tur === "kisi" ? v.veri.ad : v.metin || "", tur: v.tur || "metin", yol: v.yol || null, dosya_adi: v.dosya_adi || null, veri: v.veri || null, yanit_id: v.yanit_id || null, created_at: new Date().toISOString() }); okuma.set(ben.id, yeniId); return { id: yeniId };
+      case "sohbet_oy": {
+        const m = sohbet.find((x) => x.id === v.id), var_ = oylar.some((o) => o[0] === v.id && o[1] === ben.id && o[2] === v.secenek);
+        if (var_) oylar = oylar.filter((o) => !(o[0] === v.id && o[1] === ben.id && o[2] === v.secenek));
+        else { if (m.tur === "etkinlik" || !m.veri.coklu) oylar = oylar.filter((o) => !(o[0] === v.id && o[1] === ben.id)); oylar.push([v.id, ben.id, v.secenek]); }
+        return { oylar: oylar.filter((o) => o[0] === v.id).map(([mesaj_id, kisi_id, secenek]) => ({ mesaj_id, kisi_id, secenek })) };
+      }
       case "sohbet_duzenle": Object.assign(sohbet.find((m) => m.id === v.id), { metin: v.metin, duzenlendi_at: new Date().toISOString() }); return { tamam: true };
       case "sohbet_okundu": okuma.set(ben.id, v.son_id); return { tamam: true };
-      case "sohbet_sil": Object.assign(sohbet.find((m) => m.id === v.id), { metin: "", tur: "metin", yol: null }); return { tamam: true };
+      case "sohbet_sil": Object.assign(sohbet.find((m) => m.id === v.id), { metin: "", tur: "metin", yol: null, veri: null }); return { tamam: true };
       case "masraf_liste": {
         const hepsi = ["kurucu", "avukat", "muhasebe"].includes(ben.rol);
         const s = String(v.muvekkil || "").toLocaleLowerCase("tr");

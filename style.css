@@ -532,3 +532,71 @@ body.ana-acik .kutu.r-takvim .ik { width: clamp(46px, 8dvh, 72px); height: clamp
 .gr-kutu button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 18px; line-height: 1; }
 .gorev-resimler.buyuk { margin: 4px 0 14px; }
 .gr-sayi { margin-left: 6px; font-size: 14px; color: var(--soluk); white-space: nowrap; }
+
+/* ================= Ekip Sohbeti: WhatsApp ataç menüsü ve özel mesajlar (2026-12-22) ================= */
+.sb-simge.acik { color: var(--wa-yesil); }
+body.sohbet-acik.ek-acik main { padding-bottom: 360px; }
+.sb-ek-panel { margin: 8px -8px calc(-8px - env(safe-area-inset-bottom)); padding: 8px 14px calc(18px + env(safe-area-inset-bottom));
+  background: var(--sb-yazma); border-radius: 22px 22px 0 0; box-shadow: 0 -2px 10px rgba(0,0,0,.08); animation: sb-ek-ac .18s ease-out; }
+@keyframes sb-ek-ac { from { transform: translateY(30px); opacity: 0; } }
+.sb-ek-tutamak { display: block; width: 36px; height: 4px; border-radius: 2px; background: #c9cdd1; margin: 0 auto 14px; }
+.sb-ek-izgara { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 8px; max-width: 460px; margin: 0 auto; }
+.sb-ek-tus { display: flex; flex-direction: column; align-items: center; gap: 7px; background: none; border: 0; cursor: pointer; font: inherit; font-size: 15px; color: var(--yazi); padding: 0; }
+.sb-ek-ik { width: 100%; max-width: 78px; height: 42px; border-radius: 21px; border: 1px solid #dfe3e6; background: var(--sb-yazma); display: flex; align-items: center; justify-content: center; }
+.sb-ek-tus:active .sb-ek-ik { background: #f0f2f5; }
+
+.sb-balon.ozel { min-width: 250px; }
+/* Konum */
+.sb-balon.sb-konum { padding: 3px 3px 5px; }
+.sb-konum { display: block; text-decoration: none; color: inherit; }
+.sb-harita { position: relative; display: block; width: 100%; min-width: 244px; height: 150px; overflow: hidden; border-radius: 8px; background: #e8e4dc; }
+.sb-harita img { position: absolute; width: 256px; height: 256px; max-width: none; }
+.sb-igne { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); color: #e53935; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.sb-igne svg { width: 34px; height: 34px; display: block; }
+.sb-harita small { position: absolute; right: 4px; bottom: 2px; font-size: 9px; background: rgba(255,255,255,.75); color: #333; padding: 0 3px; border-radius: 3px; }
+.sb-konum-alt { display: block; padding: 6px 6px 0; }
+.sb-konum-alt b { display: block; font-size: 15px; }
+.sb-konum-alt small { display: block; font-size: 12.5px; opacity: .7; }
+.sb-konum-on .sb-harita { height: 200px; }
+/* Kişi */
+.sb-kisi { display: block; }
+.sb-kisi-ust { display: flex; gap: 10px; align-items: center; padding: 4px 2px 10px; border-bottom: 1px solid rgba(0,0,0,.1); }
+.sb-kisi-av { width: 44px; height: 44px; border-radius: 50%; background: #dfe5e7; color: #54656f; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+.sb-kisi-ust b { display: block; font-size: 16px; }
+.sb-kisi-ust small { display: block; font-size: 13.5px; opacity: .7; }
+.sb-kisi-tuslar { display: flex; }
+.sb-kisi-tuslar a { flex: 1; text-align: center; padding: 9px 0 2px; color: var(--wa-yesil); font-weight: 600; text-decoration: none; font-size: 15px; }
+.sb-kisi-tuslar a + a { border-left: 1px solid rgba(0,0,0,.1); }
+/* Anket */
+.sb-anket { display: block; min-width: 240px; }
+.sb-anket-soru { display: block; font-weight: 700; font-size: 16.5px; margin: 2px 0 2px; }
+.sb-anket-ipucu { display: block; font-size: 12.5px; opacity: .65; margin-bottom: 8px; }
+.sb-secenek { display: grid; grid-template-columns: 24px 1fr auto; grid-template-areas: "i a s" ". c c"; align-items: center; gap: 4px 8px; width: 100%;
+  background: none; border: 0; padding: 7px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.sb-isaret { grid-area: i; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #8696a0; }
+.sb-secenek.coklu .sb-isaret { border-radius: 5px; }
+.sb-secenek.secili .sb-isaret { border-color: var(--wa-yesil); background: var(--wa-yesil); box-shadow: inset 0 0 0 3px var(--sb-diger); }
+.sb-balon.benim .sb-secenek.secili .sb-isaret { box-shadow: inset 0 0 0 3px var(--sb-benim); }
+.sb-secenek.coklu.secili .sb-isaret { box-shadow: none; background: var(--wa-yesil) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 12 5 5 9-10' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E") center/14px no-repeat; }
+.sb-sec-ad { grid-area: a; font-size: 15.5px; }
+.sb-sec-say { grid-area: s; font-size: 14px; opacity: .75; }
+.sb-cubuk { grid-area: c; height: 6px; border-radius: 3px; background: rgba(0,0,0,.09); overflow: hidden; }
+.sb-cubuk i { display: block; height: 100%; background: var(--wa-yesil); border-radius: 3px; transition: width .3s; }
+.sb-oylari-gor, .sb-etk-say { display: block; width: 100%; margin-top: 6px; padding: 9px 0 3px; border: 0; border-top: 1px solid rgba(0,0,0,.1); background: none;
+  font: inherit; font-size: 15px; font-weight: 600; color: var(--wa-yesil); cursor: pointer; text-align: center; }
+/* Etkinlik */
+.sb-etkinlik { display: block; min-width: 240px; }
+.sb-etk-ust { display: flex; gap: 12px; align-items: center; }
+.sb-etk-takvim { width: 50px; flex: none; border-radius: 10px; overflow: hidden; text-align: center; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.sb-etk-takvim small { display: block; background: #ff2e74; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 0; }
+.sb-etk-takvim b { display: block; font-size: 21px; color: #111b21; padding: 2px 0 3px; }
+.sb-etk-ust > span:last-child b { display: block; font-size: 16.5px; }
+.sb-etk-ust > span:last-child small { display: block; font-size: 13.5px; opacity: .75; }
+.sb-etk-aciklama { display: block; margin-top: 8px; font-size: 14.5px; }
+.sb-etk-say { text-align: left; color: inherit; font-weight: 400; opacity: .8; font-size: 13.5px; }
+.sb-etk-tuslar { display: flex; gap: 8px; margin-top: 6px; }
+.sb-etk-tuslar button { flex: 1; border: 1px solid rgba(0,0,0,.15); background: rgba(255,255,255,.5); border-radius: 18px; padding: 8px 4px; font: inherit; font-size: 14.5px;
+  font-weight: 600; color: var(--wa-yesil); cursor: pointer; }
+.sb-etk-tuslar button.secili { background: var(--wa-yesil); border-color: var(--wa-yesil); color: #fff; }
+.sb-etk-takvime { display: block; margin-top: 8px; font-size: 13.5px; color: var(--wa-yesil); text-decoration: none; text-align: center; }
+.sb-anket-girdi { display: block; width: 100%; margin-bottom: 8px; }
