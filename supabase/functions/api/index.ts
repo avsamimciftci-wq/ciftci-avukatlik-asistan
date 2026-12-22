@@ -538,7 +538,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const { data: oylar } = oyluIdler.length
         ? await db.from("sohbet_oy").select("mesaj_id, kisi_id, secenek").in("mesaj_id", oyluIdler)
         : { data: [] as any[] };
-      return { mesajlar: (data ?? []).reverse(), okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id), oylar: oylar ?? [] };
+      return { mesajlar: (data ?? []).reverse(), bos: !data?.length && !g.once_id && !g.sonra_id, okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id), oylar: oylar ?? [] };
     }
     case "sohbet_oy": {
       // Anket: seçeneğe oy ver / geri al (tek seçimli ankette önceki oy kalkar). Etkinlik: 0 katılıyorum, 1 katılamıyorum.
@@ -677,10 +677,33 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const { data: m } = await db.from("sohbet").select("kisi_id, alici_id, yol").eq("id", id).maybeSingle();
       if (!m || !gorebilir(m, ben)) throw new Hata("Mesaj bulunamadı.", 404);
       if (m.kisi_id !== ben.id && ben.rol !== "kurucu") throw new Hata("Yalnızca kendi mesajınızı silebilirsiniz.", 403);
+      if (ben.rol === "kurucu") {
+        // Kurucu Avukat: mesaj iz bırakmadan silinir (herkesten, eki dahil); yıldız ve oylar bağlı olduğu için kendiliğinden gider
+        await db.from("sohbet").delete().eq("id", id);
+        await dosyaSil(m.yol);
+        return { tamam: true, tamamen: true };
+      }
       await db.from("sohbet").update({ metin: "", tur: "metin", yol: null, dosya_adi: null, veri: null }).eq("id", id);
       await db.from("sohbet_oy").delete().eq("mesaj_id", id);
       await dosyaSil(m.yol);
       return { tamam: true };
+    }
+    case "sohbet_temizle": {
+      // Yalnız Kurucu Avukat: ekip grubundaki bütün mesajları ya da kendi özel yazışmasının tamamını herkesten kalıcı siler.
+      // Başkalarının kendi aralarındaki özel yazışmalarına dokunamaz (göremediği gibi).
+      if (ben.rol !== "kurucu") throw new Hata("Bu işlem yalnız Kurucu Avukata açıktır.", 403);
+      const ile = await kanalIle(g, ben);
+      let silinen = 0;
+      // Parça parça: ekli dosyalar depodan da silinir
+      for (;;) {
+        const { data } = await kanalFiltre(db.from("sohbet").select("id, yol"), ben, ile).order("id").limit(500);
+        if (!data?.length) break;
+        await dosyaSil(...data.map((m: any) => m.yol));
+        const { error } = await db.from("sohbet").delete().in("id", data.map((m: any) => m.id));
+        if (error) throw error;
+        silinen += data.length;
+      }
+      return { tamam: true, silinen };
     }
 
     // ----- Masraf ve avans -----

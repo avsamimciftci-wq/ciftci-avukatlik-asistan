@@ -99,7 +99,7 @@
     if (!ben) return { hata: "Oturum yok." };
     const bugun = g(0);
     const kanalda = (m, ile) => (m.kisi_id === ben.id && m.alici_id === ile) || (m.kisi_id === ile && m.alici_id === ben.id);
-    const grupSon = sohbet.filter((m) => !m.alici_id).at(-1).id;
+    const grupSon = sohbet.filter((m) => !m.alici_id).at(-1)?.id ?? 0;
     const ozelYeni = sohbet.filter((m) => m.alici_id === ben.id && m.id > (ozelOkuma.get(ben.id + ":" + m.kisi_id) ?? 0));
     switch (v.eylem) {
       case "ben": {
@@ -107,7 +107,7 @@
         return { kisi: ben, vapid: "", kisiler: kisiler.filter((k) => k.aktif).map(({ id, ad, unvan, rol }) => ({ id, ad, unvan, rol })),
           sayilar: { gorev: acik.length, geciken: acik.filter((t) => t.son_tarih && t.son_tarih < bugun).length,
             bugun: takvim.filter((t) => t.tarih === bugun && t.durum === "bekliyor").length,
-            duyuru: duyurular.filter((d) => !gorulme.has(d.id + ":" + ben.id)).length, sohbet: ((okuma.get(ben.id) ?? 0) < grupSon ? 1 : 0) + ozelYeni.length, ozel_yeni: ozelYeni.length, sohbet_son: Math.max(grupSon, ...sohbet.filter((m) => m.alici_id === ben.id).map((m) => m.id)),
+            duyuru: duyurular.filter((d) => !gorulme.has(d.id + ":" + ben.id)).length, sohbet: ((okuma.get(ben.id) ?? 0) < grupSon ? 1 : 0) + ozelYeni.length, ozel_yeni: ozelYeni.length, sohbet_son: Math.max(0, grupSon, ...sohbet.filter((m) => m.alici_id === ben.id).map((m) => m.id)),
             gorev_son: acik.filter((t) => t.veren_id !== ben.id).reduce((m, t) => Math.max(m, t.id), 0),
             yakin: takvim.filter((t) => t.tur !== "durusma" && t.durum === "bekliyor" && t.tarih >= bugun && t.tarih <= g(1)).length } };
       }
@@ -161,8 +161,8 @@
         }
         return { grup, ozel: [...ozel.values()] };
       }
-      case "sohbet_liste": if (v.ile) return { mesajlar: sohbet.filter((m) => kanalda(m, v.ile) && (!v.once_id || m.id < v.once_id)).slice(-60).map((m) => ({ ...m })), okuma: [[ben.id, v.ile], [v.ile, ben.id]].map(([a, b]) => ({ kisi_id: a, son_id: ozelOkuma.get(a + ":" + b) ?? 0, yaziyor_at: null })), alintilar: [], yildizlar: [...yildizlar], oylar: [] };
-        return { mesajlar: sohbet.filter((m) => !m.alici_id && (!v.once_id || m.id < v.once_id)).slice(-60).map((m) => ({ ...m })), okuma: [...okuma].map(([kisi_id, son_id]) => ({ kisi_id, son_id, yaziyor_at: kisi_id === 6 ? new Date().toISOString() : null })), alintilar: [], yildizlar: [...yildizlar], oylar: oylar.map(([mesaj_id, kisi_id, secenek]) => ({ mesaj_id, kisi_id, secenek })) };
+      case "sohbet_liste": if (v.ile) return { bos: !sohbet.some((m) => kanalda(m, v.ile)), mesajlar: sohbet.filter((m) => kanalda(m, v.ile) && (!v.once_id || m.id < v.once_id)).slice(-60).map((m) => ({ ...m })), okuma: [[ben.id, v.ile], [v.ile, ben.id]].map(([a, b]) => ({ kisi_id: a, son_id: ozelOkuma.get(a + ":" + b) ?? 0, yaziyor_at: null })), alintilar: [], yildizlar: [...yildizlar], oylar: [] };
+        return { bos: !sohbet.some((m) => !m.alici_id), mesajlar: sohbet.filter((m) => !m.alici_id && (!v.once_id || m.id < v.once_id)).slice(-60).map((m) => ({ ...m })), okuma: [...okuma].map(([kisi_id, son_id]) => ({ kisi_id, son_id, yaziyor_at: kisi_id === 6 ? new Date().toISOString() : null })), alintilar: [], yildizlar: [...yildizlar], oylar: oylar.map(([mesaj_id, kisi_id, secenek]) => ({ mesaj_id, kisi_id, secenek })) };
       case "sohbet_gonder": sohbet.push({ id: ++yeniId, kisi_id: ben.id, alici_id: v.ile || null, metin: v.tur === "kisi" ? v.veri.ad : v.metin || "", tur: v.tur || "metin", yol: v.yol || null, dosya_adi: v.dosya_adi || null, veri: v.veri || null, yanit_id: v.yanit_id || null, created_at: new Date().toISOString() }); if (v.ile) ozelOkuma.set(ben.id + ":" + v.ile, yeniId); else okuma.set(ben.id, yeniId); return { id: yeniId };
       case "sohbet_oy": {
         const m = sohbet.find((x) => x.id === v.id), var_ = oylar.some((o) => o[0] === v.id && o[1] === ben.id && o[2] === v.secenek);
@@ -172,7 +172,9 @@
       }
       case "sohbet_duzenle": Object.assign(sohbet.find((m) => m.id === v.id), { metin: v.metin, duzenlendi_at: new Date().toISOString() }); return { tamam: true };
       case "sohbet_okundu": if (v.ile) ozelOkuma.set(ben.id + ":" + v.ile, v.son_id); else okuma.set(ben.id, v.son_id); return { tamam: true };
-      case "sohbet_sil": Object.assign(sohbet.find((m) => m.id === v.id), { metin: "", tur: "metin", yol: null, veri: null }); return { tamam: true };
+      case "sohbet_sil": if (ben.rol === "kurucu") { sohbet.splice(sohbet.findIndex((m) => m.id === v.id), 1); return { tamam: true, tamamen: true }; }
+        Object.assign(sohbet.find((m) => m.id === v.id), { metin: "", tur: "metin", yol: null, veri: null }); return { tamam: true };
+      case "sohbet_temizle": { const once = sohbet.length; for (let i = sohbet.length - 1; i >= 0; i--) if (v.ile ? kanalda(sohbet[i], v.ile) : !sohbet[i].alici_id) sohbet.splice(i, 1); return { tamam: true, silinen: once - sohbet.length }; }
       case "masraf_liste": {
         const hepsi = ["kurucu", "avukat", "muhasebe"].includes(ben.rol);
         const s = String(v.muvekkil || "").toLocaleLowerCase("tr");
