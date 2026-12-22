@@ -8,8 +8,8 @@ const DEMO = ARAMA.has("demo") || !AYAR.supabaseUrl;
 const BURO = "Çiftçi Avukatlık Bürosu";
 // Büro bilgileri: www.samimciftci.av.tr (İletişim, Faaliyet Alanları sayfaları, Aralık 2026)
 const BURO_BILGI = {
-  adres: "Atatürk Bulvarı, Sefaretler Apartmanı No: 199/1 (Bayındır Hastanesi Yanı) Kavaklıdere / ANKARA",
-  harita: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Çiftçi Avukatlık Bürosu, Atatürk Bulvarı 199, Kavaklıdere, Ankara"),
+  adres: "Remzi Oğuz Arık Mh. Atatürk Bulvarı No:199/1 (Sefaretler Apartmanı) Çankaya/ANKARA",
+  harita: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Çiftçi Avukatlık Bürosu, Atatürk Bulvarı 199/1, Çankaya, Ankara"),
   telefonlar: ["0312 466 93 96", "0312 229 82 37", "0312 229 82 39"],
   site: "https://www.samimciftci.av.tr",
   baro: "Ankara Barosu",
@@ -1492,11 +1492,10 @@ window.kisiForm = kisiForm;
 // ---------- Büro bilgileri (müvekkile, adliyeye, tebligata verilecek bilgiler) ----------
 function buroEkrani() {
   const b = BURO_BILGI;
-  const kopyala = (metin) => `<button class="dugme ikincil" data-kopya="${h(metin)}">Kopyala</button>`;
   sayfa("Büro Bilgileri", `<div class="buro">
     <div class="gun-baslik">Adres</div>
     <div class="kart" style="cursor:default">${h(b.adres)}
-      <div class="kucuk-tuslar"><a href="${b.harita}" target="_blank" rel="noopener">📍 Haritada aç</a>${kopyala(b.adres).replace('class="dugme ikincil"', "")}</div></div>
+      <div class="kucuk-tuslar"><a href="${b.harita}" target="_blank" rel="noopener">📍 Haritada aç</a></div></div>
     <div class="gun-baslik">Büro telefonları</div>
     <div class="kart" style="cursor:default">
       ${b.telefonlar.map((t) => `<div class="satir-tel"><span>📞 ${h(t)}</span><a href="tel:${t.replace(/\s/g, "")}">Ara</a></div>`).join("")}</div>
@@ -1511,20 +1510,17 @@ function buroEkrani() {
   api("buro_gizli").then(({ vekalet, iban }) => {
     const k = $("#buro-gizli");
     if (!k) return;
-    const kop = (metin, yazi = "Kopyala") => `<button class="kopya-kucuk" data-kopya="${h(metin)}">${yazi}</button>`;
     let html = "";
     if (vekalet?.avukatlar?.length) {
-      const tumu = vekalet.avukatlar.map((a) => `${a.ad} · T.C. ${a.tc} · Baro Sicil No: ${a.sicil}`).join("\n") + `\nAdres: ${vekalet.adres}`;
-      html += `<div class="gun-baslik">Vekâletname bilgileri</div><div class="kart" style="cursor:default">
-        ${vekalet.avukatlar.map((a) => `<div class="vekil"><b>${h(a.ad)}</b>
-          <div class="satir-tel"><span>T.C. ${h(a.tc)}</span>${kop(a.tc)}</div>
-          <div class="satir-tel"><span>Baro Sicil No: ${h(a.sicil)}</span>${kop(a.sicil)}</div></div>`).join("")}
-        <div class="vekil"><b>Vekâletname adresi</b><div class="satir-tel"><span>${h(vekalet.adres)}</span>${kop(vekalet.adres)}</div></div>
-        <div class="kucuk-tuslar"><button data-kopya="${h(tumu)}">📋 Vekâletname bilgilerinin tümünü kopyala</button></div></div>`;
+      // Toplu metin: vekâletnameye yapıştırılacak hâliyle; tek dokunuşla tamamı kopyalanır
+      const tumu = vekalet.avukatlar.map((a) => `${a.ad} (T.C. Kimlik No: ${a.tc}, Baro Sicil No: ${a.sicil})`).join("\n") + `\nAdres: ${vekalet.adres}`;
+      html += `<div class="gun-baslik">Vekâletname bilgileri</div>
+        <button class="kart vekalet-toplu" data-kopya="${h(tumu)}"><span class="vekalet-metin">${h(tumu)}</span>
+          <span class="vekalet-kopya">📋 Tümünü kopyala</span></button>`;
     }
-    if (iban?.iban) html += `<div class="gun-baslik">IBAN</div><div class="kart" style="cursor:default">
-      <div class="satir-tel"><span class="iban">${h(iban.iban)}</span>${kop(iban.iban.replace(/\s/g, ""))}</div>
-      ${iban.sahibi ? `<div class="alt">${h(iban.sahibi)}</div>` : ""}</div>`;
+    if (iban?.iban) html += `<div class="gun-baslik">IBAN</div>
+      <button class="kart vekalet-toplu" data-kopya="${h(iban.iban.replace(/\s/g, ""))}"><span class="iban">${h(iban.iban)}</span>
+        ${iban.sahibi ? `<span class="alt" style="display:block">${h(iban.sahibi)}</span>` : ""}<span class="vekalet-kopya">📋 IBAN'ı kopyala</span></button>`;
     k.innerHTML = html;
     kopyaBagla(k);
   }).catch(() => {});
