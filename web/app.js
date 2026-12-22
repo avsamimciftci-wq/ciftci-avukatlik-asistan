@@ -1510,8 +1510,8 @@ function buroEkrani() {
     if (!k) return;
     let html = "";
     if (vekalet?.avukatlar?.length) {
-      // Toplu metin: vekâletnameye yapıştırılacak hâliyle; tek dokunuşla tamamı kopyalanır
-      const tumu = vekalet.avukatlar.map((a) => `${a.ad} (T.C. Kimlik No: ${a.tc}, Baro Sicil No: ${a.sicil})`).join("\n") + `\nAdres: ${vekalet.adres}`;
+      // Kurucu Avukatın istediği düzen: her avukat 3 satır, aralarında boş satır, en altta adres (kopyalanınca da aynen korunur)
+      const tumu = vekalet.avukatlar.map((a) => `${a.ad}\nTC No: ${a.tc}\nBaro Sicil No: ${a.sicil}`).join("\n\n") + `\n\n${vekalet.adres}`;
       html += `<div class="gun-baslik">Vekâletname bilgileri</div>
         <button class="kart vekalet-toplu" data-kopya="${h(tumu)}"><span class="vekalet-metin">${h(tumu)}</span>
           <span class="vekalet-kopya">📋 Tümünü kopyala</span></button>`;
