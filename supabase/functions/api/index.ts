@@ -415,14 +415,24 @@ async function isle(g: any, ip: string): Promise<unknown> {
       if (atanan !== ben.id) yetki(ben, GOREV_VEREN); // herkes kendine not alabilir
       const baslik = temiz(g.baslik, 200);
       const resimler = (Array.isArray(g.resimler) ? g.resimler : []).map(yolMu).filter(Boolean).slice(0, 6) as string[];
-      if (!baslik && !resimler.length) throw new Hata("İşi kısaca yazın.");
-      const v = { baslik: baslik || "📷 Fotoğraflı iş", aciklama: temiz(g.aciklama, 2000), veren_id: ben.id, atanan_id: atanan,
-        son_tarih: gunMu(g.son_tarih), oncelik: g.oncelik === "acil" ? "acil" : "normal", resimler };
+      // WhatsApp gibi ekler: belge, kişi, konum (en çok 10)
+      const ekler = (Array.isArray(g.ekler) ? g.ekler : []).slice(0, 10).map((x: any) => {
+        if (x?.tur === "dosya") { const yol = yolMu(x.yol); return yol ? { tur: "dosya", yol, ad: dosyaAdi(x.ad) ?? "Belge" } : null; }
+        if (x?.tur === "kisi") { const ad = temiz(x.ad, 120), tel = temiz(x.tel, 40).replace(/[^\d+ ()-]/g, ""); return ad && tel ? { tur: "kisi", ad, tel } : null; }
+        if (x?.tur === "konum") { const e = Number(x.enlem), b = Number(x.boylam);
+          return Math.abs(e) <= 90 && Math.abs(b) <= 180 && (e || b) ? { tur: "konum", enlem: +e.toFixed(6), boylam: +b.toFixed(6), hassasiyet: Math.round(Number(x.hassasiyet) || 0) || null } : null; }
+        return null;
+      }).filter(Boolean);
+      if (!baslik && !resimler.length && !ekler.length) throw new Hata("İşi kısaca yazın.");
+      const ilkEk: any = ekler[0];
+      const varsayilan = resimler.length ? "📷 Fotoğraflı iş" : ilkEk?.tur === "dosya" ? "📄 " + ilkEk.ad : ilkEk?.tur === "kisi" ? "👤 " + ilkEk.ad : ilkEk ? "📍 Konum" : "";
+      const v = { baslik: baslik || varsayilan, aciklama: temiz(g.aciklama, 2000), veren_id: ben.id, atanan_id: atanan,
+        son_tarih: gunMu(g.son_tarih), oncelik: g.oncelik === "acil" ? "acil" : "normal", resimler, ekler };
       const { data, error } = await db.from("gorevler").insert(v).select("id").single();
       if (error) throw error;
       const kime = (await kisiAdlari()).find((k: any) => k.id === atanan)?.ad ?? "";
       await bildir("hepsi", `${v.oncelik === "acil" ? "🔴 ACİL iş" : "📌 Yeni iş"} · ${ben.ad}${atanan !== ben.id && kime ? " → " + kime : ""}`,
-        v.baslik + (resimler.length ? ` · 📷 ${resimler.length} fotoğraf` : "") + (v.son_tarih ? ` (son gün ${trTarih(v.son_tarih)})` : ""), { sayfa: "gorevler", haric: ben.id });
+        v.baslik + (resimler.length ? ` · 📷 ${resimler.length} fotoğraf` : "") + (ekler.length ? ` · 📎 ${ekler.length} ek` : "") + (v.son_tarih ? ` (son gün ${trTarih(v.son_tarih)})` : ""), { sayfa: "gorevler", haric: ben.id });
       return { id: data.id };
     }
     case "gorev_yapildi": {
@@ -439,11 +449,11 @@ async function isle(g: any, ip: string): Promise<unknown> {
     }
     case "gorev_sil": {
       const id = idMi(g.id);
-      const { data: t } = await db.from("gorevler").select("veren_id, resimler").eq("id", id).maybeSingle();
+      const { data: t } = await db.from("gorevler").select("veren_id, resimler, ekler").eq("id", id).maybeSingle();
       if (!t) throw new Hata("İş bulunamadı.", 404);
       if (t.veren_id !== ben.id && ben.rol !== "kurucu") throw new Hata("İşi yalnızca veren silebilir.", 403);
       await db.from("gorevler").delete().eq("id", id);
-      await dosyaSil(...(t.resimler ?? []));
+      await dosyaSil(...(t.resimler ?? []), ...((t.ekler ?? []) as any[]).filter((x) => x?.tur === "dosya").map((x) => x.yol));
       return { tamam: true };
     }
 
@@ -570,10 +580,16 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const { data, error } = await db.from("sohbet").insert({ kisi_id: ben.id, metin, tur, yol, dosya_adi: yol ? dosyaAdi(g.dosya_adi) : null, yanit_id, veri }).select("id").single();
       if (error) throw error;
       await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: data.id, yaziyor_at: null });
-      const ozet = tur === "metin" ? metin.slice(0, 140) : ({ resim: "📷 Fotoğraf", dosya: "📎 " + (dosyaAdi(g.dosya_adi) ?? "Dosya"), ses: "🎤 Sesli mesaj",
-        konum: "📍 Konum", kisi: "👤 Kişi: " + metin, anket: "📊 Anket: " + metin.slice(0, 120),
-        etkinlik: `📅 Etkinlik: ${metin.slice(0, 100)} · ${trTarih(veri?.tarih)}${veri?.saat ? " " + veri.saat : ""}` } as Record<string, string>)[tur];
-      await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet", haric: ben.id });
+      // Özet yalnız mesajın kendi türü için hazırlanır (önceden hepsi birden hesaplanıyor, etkinlik dışı türlerde hata veriyordu)
+      const ozetler: Record<string, () => string> = {
+        metin: () => metin.slice(0, 140), resim: () => "📷 Fotoğraf", dosya: () => "📎 " + (dosyaAdi(g.dosya_adi) ?? "Dosya"),
+        ses: () => "🎤 Sesli mesaj", konum: () => "📍 Konum", kisi: () => "👤 Kişi: " + metin, anket: () => "📊 Anket: " + metin.slice(0, 120),
+        etkinlik: () => `📅 Etkinlik: ${metin.slice(0, 100)} · ${trTarih(veri?.tarih)}${veri?.saat ? " " + veri.saat : ""}`,
+      };
+      let ozet = "Yeni mesaj";
+      try { ozet = ozetler[tur]?.() ?? ozet; } catch { /* özet hazırlanamazsa genel metin */ }
+      // Mesaj kaydedildi; bildirim sorunu kullanıcıya hata olarak dönmesin
+      try { await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet", haric: ben.id }); } catch (e) { console.error("bildirim", e); }
       return { id: data.id };
     }
     // ----- WhatsApp gibi: yıldızlı mesajlar ve sohbette arama -----
