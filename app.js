@@ -1145,8 +1145,7 @@ function ozelMesajBagla(k) {
   });
   $$("[data-oylar]", k).forEach((b) => b.onclick = (e) => { e.stopPropagation(); oylariGoster(bul(b.dataset.oylar)); });
   $$("[data-vcf]", k).forEach((a) => a.onclick = (e) => {
-    e.preventDefault(); const v = bul(a.dataset.vcf).veri;
-    indir(new Blob([`BEGIN:VCARD\r\nVERSION:3.0\r\nFN:${v.ad}\r\nTEL;TYPE=CELL:${v.tel}\r\nEND:VCARD\r\n`], { type: "text/vcard" }), v.ad.replace(/[^\p{L}\d ]/gu, "") + ".vcf");
+    e.preventDefault(); kisiyiRehbereKaydet(bul(a.dataset.vcf).veri);
   });
   $$("[data-ics]", k).forEach((a) => a.onclick = (e) => {
     e.preventDefault(); const x = bul(a.dataset.ics), v = x.veri, g = v.tarih.replace(/-/g, "");
@@ -1326,6 +1325,22 @@ function mesajBilgisi(x) {
     <button class="dugme ikincil tam" data-kapat>Kapat</button>`);
 }
 // Sohbet başlığına dokununca: personel listesi (fotoğraf, telefon, WhatsApp / Ara / SMS)
+// Sohbetteki kişi kartı › Kaydet: dosya indirmeden telefonun "yeni kişi" ekranı ad ve numara dolu açılır
+// Android: rehber uygulamasının kişi ekleme ekranı (intent). iPhone: kişi kartı açılır, "Yeni Kişi Oluştur" ile kaydedilir.
+function kisiyiRehbereKaydet(v) {
+  const ad = String(v?.ad || "").trim(), tel = String(v?.tel || "").replace(/[^\d+]/g, "");
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua)) {
+    location.href = `intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;S.name=${encodeURIComponent(ad)};S.phone=${encodeURIComponent(tel)};i.phone_type=2;end`;
+    return;
+  }
+  const vcf = `BEGIN:VCARD\r\nVERSION:3.0\r\nN:${ad.replace(/[;,]/g, " ")};;;;\r\nFN:${ad}\r\nTEL;TYPE=CELL:${tel}\r\nEND:VCARD\r\n`;
+  if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+    location.href = URL.createObjectURL(new Blob([vcf], { type: "text/vcard" }));
+    return;
+  }
+  indir(new Blob([vcf], { type: "text/vcard" }), ad.replace(/[^\p{L}\d ]/gu, "") + ".vcf");
+}
 async function sohbetUyeleri() {
   try {
     const { kisiler } = await api("rehber");
