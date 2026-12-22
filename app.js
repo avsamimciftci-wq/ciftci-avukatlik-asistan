@@ -1712,9 +1712,8 @@ function buroEkrani() {
     <div class="gun-baslik">Adres ve iletişim</div>
     <div class="kart buro-iletisim" style="cursor:default"><div class="buro-adres">${h(b.adres)}</div>
       <div class="buro-tuslar">
-        <a href="${b.harita}" target="_blank" rel="noopener">📍 Harita</a>
+        ${b.telefonlar.map((t) => `<a class="buro-tel" href="tel:${t.replace(/\s/g, "")}">📞 ${h(t)}</a>`).join("")}
         <a class="buro-wa" href="${waPaylas(`${b.adres}\n📍 ${b.harita}`)}" target="_blank" rel="noopener">${ILETISIM_IKON.wa} WhatsApp</a>
-        ${b.telefonlar.map((t) => `<a href="tel:${t.replace(/\s/g, "")}">📞 ${h(t)}</a>`).join("")}
       </div></div>
     <div id="buro-gizli"></div></div>`);
   document.body.classList.add("buro-acik");
