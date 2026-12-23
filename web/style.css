@@ -994,3 +994,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .gorev-ek-git.ek-kaydet { border: 0; font: inherit; font-size: 14px; font-weight: 700; background: #1f7a3d; cursor: pointer; margin-left: 6px; }
 .gorev-ek-satir > button.ek-kaydet { width: auto; height: auto; border-radius: 14px; padding: 6px 12px; font-size: 14px; color: #fff; background: #1f7a3d; white-space: nowrap; }
 .gorev-ek-satir .gorev-ek-ad { min-width: 0; overflow-wrap: anywhere; }
+
+/* (19) Görev listesinde resimler küçük olarak doğrudan görünür (Kurucu Avukat, 2026-12-23) */
+.gorev-liste-resim { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+.gorev-liste-resim img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; background: #eee; flex: none; }
+.gorev-liste-resim span { font-weight: 700; color: var(--soluk); font-size: 14px; }

@@ -159,7 +159,8 @@ async function telefonaKaydet(kaynak, ad) {
     toast(/^image\//.test(blob.type) ? "📥 Kaydedildi · Galeri › Download" : "📥 İndirildi · İndirilenler klasörü");
   } catch (e) { hata(e); }
 }
-const yoldanKaydet = (yol, ad) => telefonaKaydet(dosyaAdresi(yol).then(dosyaBlob), ad);
+const resimDosyasiMi = (ad, tip = "") => /^image\//.test(tip) || /\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(String(ad || ""));
+const yoldanKaydet =(yol, ad) => telefonaKaydet(dosyaAdresi(yol).then(dosyaBlob), ad);
 
 // ---------- Küçük arayüz yardımcıları ----------
 function toast(m, hataMi = false) {
@@ -670,11 +671,15 @@ async function gorevlerEkrani(alt) {
         : sekme === "verdigim" ? "Kime: " + kisiAd(t.atanan_id) : `${kisiAd(t.veren_id)} → ${kisiAd(t.atanan_id)}`;
       const sure = t.son_tarih ? ` · Son gün: ${gunAdi(t.son_tarih)}` : "";
       const bugunSon = t.durum === "acik" && t.son_tarih === b; // son günü bugün: kart kırmızı yanıp söner
+      // Resimler listede de küçük olarak doğrudan görünür; belgeler yalnız 📎 sayısıyla (Kurucu Avukat, 2026-12-23)
+      const resimler = gorevResimleri(t), belgeSay = (t.ekler || []).length - (resimler.length - (t.resimler || []).length);
       return `<div class="kart gorev${bugunSon ? " son-gun-bugun" : ""}" data-id="${t.id}">
         <button class="isaret ${t.durum === "yapildi" ? "dolu" : ""}" data-isaret="${t.id}" aria-label="Yapıldı">${t.durum === "yapildi" ? "✓" : ""}</button>
-        <div class="govde"><div class="ust-satir">${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span>` : ""}${gecti ? `<span class="etiket e-gecikti">Gecikti</span>` : ""}${bugunSon ? `<span class="etiket e-acil">Son gün bugün</span>` : ""}<span class="baslik">${h(t.baslik)}</span>${t.resimler?.length ? `<span class="gr-sayi">📷 ${t.resimler.length}</span>` : ""}${t.ekler?.length ? `<span class="gr-sayi">📎 ${t.ekler.length}</span>` : ""}</div>
-        <div class="alt">${h(kim + sure)}${t.durum === "yapildi" && t.yapildi_at ? " · Yapıldı " + h(zamanYaz(t.yapildi_at)) : ""}</div></div></div>`;
+        <div class="govde"><div class="ust-satir">${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span>` : ""}${gecti ? `<span class="etiket e-gecikti">Gecikti</span>` : ""}${bugunSon ? `<span class="etiket e-acil">Son gün bugün</span>` : ""}<span class="baslik">${h(t.baslik)}</span>${belgeSay > 0 ? `<span class="gr-sayi">📎 ${belgeSay}</span>` : ""}</div>
+        <div class="alt">${h(kim + sure)}${t.durum === "yapildi" && t.yapildi_at ? " · Yapıldı " + h(zamanYaz(t.yapildi_at)) : ""}</div>
+        ${resimler.length ? `<div class="gorev-liste-resim">${resimler.slice(0, 4).map((y) => `<img data-lr="${h(y)}" alt="Fotoğraf">`).join("")}${resimler.length > 4 ? `<span>+${resimler.length - 4}</span>` : ""}</div>` : ""}</div></div>`;
     }).join("");
+    for (const img of $$("[data-lr]")) dosyaAdresi(img.dataset.lr).then((a) => { img.src = a; }).catch(() => img.remove());
     $$("[data-id]").forEach((k) => k.onclick = (e) => {
       const t = gorevler.find((x) => x.id === +k.dataset.id);
       if (e.target.closest("[data-isaret]")) return gorevIsaretle(t, sekme);
@@ -695,13 +700,17 @@ async function gorevIsaretle(t, sekme) {
     try { await api("gorev_yapildi", { id: t.id, not: e.target.not.value }); p.remove(); toast("Yapıldı olarak işaretlendi."); gorevlerEkrani(sekme); } catch (er) { hata(er); }
   };
 }
+const resimEkMi = (x) => x?.tur === "dosya" && resimDosyasiMi(x.ad || x.yol);
+const gorevResimleri = (t) => [...(t.resimler || []), ...(t.ekler || []).filter(resimEkMi).map((x) => x.yol)];
 function gorevDetay(t, sekme) {
   const satir = (a, d) => d ? `<dt>${a}</dt><dd>${h(d)}</dd>` : "";
+  // Belge olarak eklenmiş resimler de fotoğraflarla birlikte doğrudan görünür; PDF vb. belgeler satır olarak kalır
+  const tumResimler = gorevResimleri(t);
   const p = pencere(`<div class="detay"><h2>${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span> ` : ""}${h(t.baslik)}</h2>
     <dl>${satir("Açıklama", t.aciklama)}${satir("Veren", kisiAd(t.veren_id))}${satir("Kime", kisiAd(t.atanan_id))}${satir("Son gün", t.son_tarih ? trTarih(t.son_tarih) : "")}
     ${satir("Verildi", zamanYaz(t.created_at))}${t.durum === "yapildi" ? satir("Yapıldı", zamanYaz(t.yapildi_at)) + satir("Not", t.yapildi_not) : ""}</dl>
-    ${t.resimler?.length ? `<div class="gorev-resimler buyuk">${t.resimler.map((y) => `<div class="gr-kutu"><img data-gr="${h(y)}" alt="Fotoğraf"></div>`).join("")}</div>` : ""}
-    ${(t.ekler || []).map((x, i) => x.tur === "dosya"
+    ${tumResimler.length ? `<div class="gorev-resimler buyuk">${tumResimler.map((y) => `<div class="gr-kutu"><img data-gr="${h(y)}" alt="Fotoğraf"></div>`).join("")}</div>` : ""}
+    ${(t.ekler || []).map((x, i) => resimEkMi(x) ? "" : x.tur === "dosya"
       ? `<div class="gorev-ek-satir tiklanir" data-gdosya="${i}"><span class="gorev-ek-ik">📄</span><span class="gorev-ek-ad">${h(x.ad || "Belge")}</span><span class="gorev-ek-git">Aç</span><button type="button" class="gorev-ek-git ek-kaydet" data-gindir="${i}">📥 Kaydet</button></div>`
       : x.tur === "kisi"
       ? `<div class="gorev-ek-satir"><span class="gorev-ek-ik">👤</span><span class="gorev-ek-ad">${h(x.ad)}<small>${h(x.tel)}</small></span>
@@ -771,9 +780,11 @@ function gorevForm() {
     for (const d of e.target.files) {
       if (!ekSiniri()) break;
       if (d.size > 20 * 1024 * 1024) { toast(`${d.name} 20 MB'tan büyük.`, true); continue; }
+      // Belge diye seçilen resim fotoğraflara gider: görevde doğrudan görünür (Kurucu Avukat, 2026-12-23)
+      if (resimDosyasiMi(d.name, d.type) && secilen.length < 6) { secilen.push({ dosya: d, url: URL.createObjectURL(d) }); continue; }
       ekler.push({ tur: "dosya", dosya: d });
     }
-    e.target.value = ""; ekCiz();
+    e.target.value = ""; ekCiz(); onizle();
   };
   $$("[data-gek]", f).forEach((b) => b.onclick = () => ({
     galeri: () => $("#galeri-dosya", f).click(),
