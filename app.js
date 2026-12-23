@@ -358,13 +358,11 @@ async function anaEkran() {
   if (r) { Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); sohbetSesKontrol(r.sayilar); }
   if (location.hash.slice(1).split("-")[0] !== "" && location.hash !== "#ana") return; // bu arada başka ekrana geçildi
   const s = S.sayilar || {}, k = S.kisi, yeniGorev = yeniGorevVar();
-  // Sabah özeti (09:00) ve akşam hatırlatması (16:30) gelince ilgili kutu, o ekran açılana kadar kırmızı yanıp söner
-  // (Yaklaşan İşler her iki hatırlatmada; Duruşma Takvimi yalnız sabah, bugünkü duruşmalar için)
-  // Takvim yalnız bugünkü duruşmalar için yanar (sabah 09:00 özetinden sonra); yarınki duruşmalar için yanmaz (Kurucu Avukat, 2026-12-23)
-  const sabah = new Date(); sabah.setHours(9, 0, 0, 0);
-  const takvimYan = benMi(...TAKVIM_ROL) && Date.now() >= sabah.getTime() && Number(localStorage.getItem("ca_gordu_takvim") || 0) < sabah.getTime()
-    && yakinDurusmalar.some((x) => x.tarih === bugun());
-  const islerYan = benMi(...TAKVIM_ROL) && hatirlatmaGorulmedi("isler") && (s.yakin || 0) > 0;
+  // Sabah özetinden (09:00) sonra, bugün olan iş varsa ilgili kutu o ekran açılana kadar kırmızı yanıp söner:
+  // Takvim bugünkü duruşmalar, Yaklaşan İşler ve Görevler son günü bugün olan işler için; yarınkiler için yanmaz (Kurucu Avukat, 2026-12-23)
+  const takvimYan = benMi(...TAKVIM_ROL) && sabahtanGorulmedi("takvim") && yakinDurusmalar.some((x) => x.tarih === bugun());
+  const islerYan = benMi(...TAKVIM_ROL) && sabahtanGorulmedi("isler") && (s.yakin_bugun || 0) > 0;
+  const gorevYan = yeniGorev || (sabahtanGorulmedi("gorevler") && (s.gorev_bugun || 0) > 0);
   // Telefon ana ekranındaki uygulama simgesinde açık görev + bugün/yarın iş sayısı (Android ve iPhone)
   try { const n = (s.gorev || 0) + (benMi(...TAKVIM_ROL) ? s.yakin || 0 : 0); n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.(); } catch {}
   const saat = new Date().getHours();
@@ -385,8 +383,8 @@ async function anaEkran() {
       ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", takvimYan ? "Bugün duruşma var" : "Duruşma ve keşif programı", 0, false, "genis" + (takvimYan ? " yanip-son" : "")) : ""}
       ${/* Ekip Rehberi ayrı kutu değil: sohbetin başlığına dokununca ekip, telefon, WhatsApp ve e-posta açılır; Duruşma Takviminin hemen altında (Kurucu Avukat, 2026-12-22) */
         kutu("sohbet", "", "Ekip Sohbeti", s.ozel_yeni ? `${s.ozel_yeni} özel mesaj` + (s.sohbet > s.ozel_yeni ? " · grupta yeni mesaj" : "") : s.sohbet ? "Okunmamış mesaj" : "Yazışma · ekip telefon, WhatsApp, e-posta", s.sohbet || 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
-      ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, yeniGorev ? "yanip-son" : "")}
-      ${benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true, islerYan ? "yanip-son" : "") : ""}
+      ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : gorevYan ? `${s.gorev_bugun} görevin son günü bugün` : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, gorevYan ? "yanip-son" : "")}
+      ${benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", islerYan ? `${s.yakin_bugun} işin son günü bugün` : s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true, islerYan ? "yanip-son" : "") : ""}
       ${kutu("buro", "", "Büro Bilgileri", "Adres, vekâlet, IBAN", 0, false, sonKutu ? "genis" : "")}
       ${benMi("kurucu") ? kutu("ayarlar", "", "Yönetim", "Kullanıcılar ve ayarlar") : ""}
     </div>`, { geri: false });
@@ -442,13 +440,11 @@ function yeniGorevVar() {
   if (gorulen === null) { localStorage.setItem(GOREV_GORULEN, String(son)); return false; }
   return son > Number(gorulen);
 }
-// En son hatırlatma saati: bugün 16:30, bugün 09:00 ya da dün 16:30 (Türkiye saati; telefon saati)
-function hatirlatmaZamani() {
-  const n = new Date(), t = (g, s, d) => { const x = new Date(n); x.setDate(x.getDate() - g); x.setHours(s, d, 0, 0); return x; };
-  const a = t(0, 16, 30), s = t(0, 9, 0);
-  return n >= a ? a : n >= s ? s : t(1, 16, 30);
+// Bugün 09:00'dan (sabah özeti) sonra bu ekran henüz açılmadıysa true
+function sabahtanGorulmedi(ekran) {
+  const sabah = new Date(); sabah.setHours(9, 0, 0, 0);
+  return Date.now() >= sabah.getTime() && Number(localStorage.getItem("ca_gordu_" + ekran) || 0) < sabah.getTime();
 }
-const hatirlatmaGorulmedi = (ekran) => Number(localStorage.getItem("ca_gordu_" + ekran) || 0) < hatirlatmaZamani().getTime();
 const hatirlatmaGoruldu = (ekran) => localStorage.setItem("ca_gordu_" + ekran, String(Date.now()));
 function gorevGoruldu() { if (S.sayilar?.gorev_son) localStorage.setItem(GOREV_GORULEN, String(S.sayilar.gorev_son)); }
 
@@ -618,6 +614,7 @@ async function islerEkrani() {
       etk.className = "etiket " + (x.tarih === b ? "e-acil" : "e-yakin");
       etk.textContent = x.tarih === b ? "Son gün bugün" : "Son gün yarın";
       k.querySelector(".ust-satir").prepend(etk);
+      if (x.tarih === b) k.classList.add("son-gun-bugun");
       if (x.tarih === yarin) { k.classList.remove("soluk"); k.classList.add("yakin-vurgu"); }
     });
   } catch (e) { hata(e); }
@@ -627,7 +624,7 @@ async function islerEkrani() {
 // ---------- Görevler ----------
 async function gorevlerEkrani(alt) {
   const sekme = alt || "hepsi";
-  gorevGoruldu();
+  gorevGoruldu(); hatirlatmaGoruldu("gorevler");
   const sekmeler = [["hepsi", "Tüm büro"], ["bana", "Bana verilen"], ["verdigim", "Verdiğim"], ["yapilan", "Yapılanlar"]];
   sayfa("Görevler", `
     <div class="sekmeler">${sekmeler.map(([k, a]) => `<button class="sekme ${k === sekme ? "secili" : ""}" onclick="git('gorevler${k === "hepsi" ? "" : "-" + k}')">${a}</button>`).join("")}</div>
@@ -642,9 +639,10 @@ async function gorevlerEkrani(alt) {
       const kim = sekme === "bana" ? (t.veren_id && t.veren_id !== S.kisi.id ? "Veren: " + kisiAd(t.veren_id) : "Kendi notunuz")
         : sekme === "verdigim" ? "Kime: " + kisiAd(t.atanan_id) : `${kisiAd(t.veren_id)} → ${kisiAd(t.atanan_id)}`;
       const sure = t.son_tarih ? ` · Son gün: ${gunAdi(t.son_tarih)}` : "";
-      return `<div class="kart gorev" data-id="${t.id}">
+      const bugunSon = t.durum === "acik" && t.son_tarih === b; // son günü bugün: kart kırmızı yanıp söner
+      return `<div class="kart gorev${bugunSon ? " son-gun-bugun" : ""}" data-id="${t.id}">
         <button class="isaret ${t.durum === "yapildi" ? "dolu" : ""}" data-isaret="${t.id}" aria-label="Yapıldı">${t.durum === "yapildi" ? "✓" : ""}</button>
-        <div class="govde"><div class="ust-satir">${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span>` : ""}${gecti ? `<span class="etiket e-gecikti">Gecikti</span>` : ""}<span class="baslik">${h(t.baslik)}</span>${t.resimler?.length ? `<span class="gr-sayi">📷 ${t.resimler.length}</span>` : ""}${t.ekler?.length ? `<span class="gr-sayi">📎 ${t.ekler.length}</span>` : ""}</div>
+        <div class="govde"><div class="ust-satir">${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span>` : ""}${gecti ? `<span class="etiket e-gecikti">Gecikti</span>` : ""}${bugunSon ? `<span class="etiket e-acil">Son gün bugün</span>` : ""}<span class="baslik">${h(t.baslik)}</span>${t.resimler?.length ? `<span class="gr-sayi">📷 ${t.resimler.length}</span>` : ""}${t.ekler?.length ? `<span class="gr-sayi">📎 ${t.ekler.length}</span>` : ""}</div>
         <div class="alt">${h(kim + sure)}${t.durum === "yapildi" && t.yapildi_at ? " · Yapıldı " + h(zamanYaz(t.yapildi_at)) : ""}</div></div></div>`;
     }).join("");
     $$("[data-id]").forEach((k) => k.onclick = (e) => {
