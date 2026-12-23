@@ -1004,3 +1004,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .gorev-gun { margin-top: 6px; flex-wrap: wrap; }
 .gorev-kim { color: #1f5fa8; font-weight: 600; }
 .kart.son-gun-bugun .gorev-kim { font-weight: 700; }
+/* (21) Acil · Yarın · 3 gün · 1 hafta: dört eşit, simetrik tuş */
+.secenekler.gorev-gun { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.gorev-gun label { display: block; min-width: 0; }
+.gorev-gun span { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 44px; padding: 0 4px; white-space: nowrap; box-sizing: border-box; }
