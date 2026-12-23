@@ -999,3 +999,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .gorev-liste-resim { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
 .gorev-liste-resim img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; background: #eee; flex: none; }
 .gorev-liste-resim span { font-weight: 700; color: var(--soluk); font-size: 14px; }
+
+/* (20) Görev formu: gün tuşları ve Acil tek satırda; listede "kim → kime" mavi (Kurucu Avukat, 2026-12-23) */
+.gorev-gun { margin-top: 6px; flex-wrap: wrap; }
+.gorev-kim { color: #1f5fa8; font-weight: 600; }
+.kart.son-gun-bugun .gorev-kim { font-weight: 700; }
