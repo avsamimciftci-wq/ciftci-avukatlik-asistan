@@ -93,6 +93,31 @@ gider avansı, beyan/cevap süresi vb.) okunacak, son gün hesaplanacak ve süre
 3. Son gün: tefhim/duruşmada verilen süreler duruşma tarihinden; tebliğden işleyenler tebliğ tarihinden (yoksa konuya
    "tebliğ tarihine göre kontrol edin" yazılır). HMK 92-93 (tatil/hafta sonu → sonraki iş günü) ve adli tatil (20 Tem–31 Ağu → 7 Eyl).
 
+## ACİL (2026-12-23, OMEN'den devir): Meşe'de duran duruşmalar aktarımda "silindi" sayılıyor
+**Belirti:** Gölbaşı(Ankara) 2. Sulh Hukuk 2024/72 duruşması (24.12.2026 09:35) Meşe ekranında görünüyor, ama Büro Asistanı'nda
+`durum='iptal'`, `sonuc="İcra Profesörü'nde silindi."` idi. Kimse iptal etmedi; aktarım yaptı.
+**Bulgular (Supabase `takvim`):**
+- 4.12 14:28 ilk aktarım 235 kayıt (duruşma kimlikleri d:6834–d:7332). 5.12 13:48–14:35 (kurulum denemeleri) aynı duruşmaların
+  çoğu **yeni iddurusmalar** ile geldi (d:7394+); eski 145 duruşma + 1 not (n:3164) "silindi" sayıldı. Sonra hiç iptal olmadı.
+- 145'in 116'sının aynı gün/saatte yeni kimlikli eşi var (sorun yok). **29'unun eşi yok**; bugünden sonrakiler (esas | mahkeme):
+  2024/1174 Muğla Asl. Tic. · 2024/72 Gölbaşı 2. Sulh · 2026/320 Ank. 41. İş · 2026/545 Eskişehir 3. Asl. · 2025/69 Ank. 12. Asl. ·
+  2025/253 Ank. Batı 7. İş · 2024/674 Ank. 23. Sulh · 2026/551 Ank. Batı 7. Asl. · 2022/224 Gölbaşı Sulh · 2025/354 Ank. Batı 4. Sulh ·
+  2025/473 Ank. 25. Asl. · 2026/13 Bodrum Satış Memurluğu (4 tarih) · 2026/4 Ank. 29. Asl. · 2026/195 Ank. Batı 3. İş ·
+  2025/1717 Ank. BAM 39. HD · 2024/681 Ank. 22. Sulh · 2025/565 Ank. 3. Asl. (Samsun 6. Sulh 2026/853, Gölbaşı 1. Sulh 2025/906,
+  Ank. 6. Sulh 2026/328'in yeni tarihi takvimde var — gerçekten ertelenmiş olabilir.)
+- Bunlar bugünkü yedekte `durusmalar` tablosunda yok (ne eski ne yeni kimlikle; 23.12 06:30 aktarımında gelmedi). Meşe onları
+  başka bir yerden gösteriyor olmalı (UYAP duruşma tablosu? başka dava kaydı? ajanda?).
+- Elle geri açılanlar (kaynak='buro', kaynak_id=null, gece aktarımı dokunmaz): id 4 (2024/72), id 128 (2026/320).
+**Yapılacak:**
+1. `aktarim\teshis_eksik_durusmalar.ps1`'i çalıştır (salt okunur; Masaüstü `teshis.txt`). Bu dosyaların yedekte hangi tabloda
+   durduğunu bul. Gerekirse `yedek_sema.ps1` ile tablo yapısına da bak.
+2. `icraprof_aktar.ps1`'i o kaynağı da okuyacak şekilde düzelt; `-Kuru` ile dene; eksik duruşmaların geldiğini doğrula; gerçek aktarım.
+3. Elle açılan id 4 ve 128'in aktarımla gelen eşi oluşunca bu iki elle kaydı sil (çift görünmesin). Eşi gelmeyen eski "silindi"
+   kayıtları temizlemeyi Kurucu Avukata sor.
+4. Önlem: aktarım ±30 gün içindeki bir duruşmayı "silindi" sayacaksa iptal etmeden önce Kurucu Avukata bildirim gönder
+   (ya da toplu silmede, ör. 10'dan fazlaysa, hiç iptal etme). Kurucu Avukatla konuş, sonra uygula.
+Kurucu Avukat: "iptal" kelimesini kullanma; "aktarımda bulunamadı" de. Yanıtlar Türkçe.
+
 ## Altyapı
 - Uygulama: https://avsamimciftci-wq.github.io/ciftci-avukatlik-asistan/
 - Supabase projesi: `ciftci-avukatlik` (Frankfurt). Supabase CLI komutlarında `--remote` gerekir; bu makinede `npx supabase login` ile bir kez giriş yapılmalı.
