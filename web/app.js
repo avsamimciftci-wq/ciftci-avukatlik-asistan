@@ -676,7 +676,7 @@ async function gorevlerEkrani(alt) {
       return `<div class="kart gorev${bugunSon ? " son-gun-bugun" : ""}" data-id="${t.id}">
         <button class="isaret ${t.durum === "yapildi" ? "dolu" : ""}" data-isaret="${t.id}" aria-label="Yapıldı">${t.durum === "yapildi" ? "✓" : ""}</button>
         <div class="govde"><div class="ust-satir">${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span>` : ""}${gecti ? `<span class="etiket e-gecikti">Gecikti</span>` : ""}${bugunSon ? `<span class="etiket e-acil">Son gün bugün</span>` : ""}<span class="baslik">${h(t.baslik)}</span>${belgeSay > 0 ? `<span class="gr-sayi">📎 ${belgeSay}</span>` : ""}</div>
-        <div class="alt">${h(kim + sure)}${t.durum === "yapildi" && t.yapildi_at ? " · Yapıldı " + h(zamanYaz(t.yapildi_at)) : ""}</div>
+        <div class="alt"><span class="gorev-kim">${h(kim)}</span>${h(sure)}${t.durum === "yapildi" && t.yapildi_at ? " · Yapıldı " + h(zamanYaz(t.yapildi_at)) : ""}</div>
         ${resimler.length ? `<div class="gorev-liste-resim">${resimler.slice(0, 4).map((y) => `<img data-lr="${h(y)}" alt="Fotoğraf">`).join("")}${resimler.length > 4 ? `<span>+${resimler.length - 4}</span>` : ""}</div>` : ""}</div></div>`;
     }).join("");
     for (const img of $$("[data-lr]")) dosyaAdresi(img.dataset.lr).then((a) => { img.src = a; }).catch(() => img.remove());
@@ -746,13 +746,17 @@ function gorevForm() {
       <input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
       <input type="file" id="galeri-dosya" accept="image/*" multiple hidden>
       <input type="file" id="belge-dosya" multiple hidden></div>
-    <label class="alan"><span>Son gün</span><input type="date" name="son_tarih" min="${b}"></label>
-    <div class="secenekler" style="margin:-6px 0 14px">${[["Bugün", b], ["Yarın", gunEkle(b, 1)], ["3 gün", gunEkle(b, 3)], ["1 hafta", gunEkle(b, 7)]].map(([a, g]) =>
-      `<label><input type="radio" name="hizli" value="${g}"><span>${a}</span></label>`).join("")}</div>
-    <div class="secenekler" style="margin-bottom:14px"><label><input type="checkbox" name="oncelik" value="acil"><span>🔴 Acil</span></label></div>
+    <!-- Tarih kutusu ve "Bugün" kaldırıldı: bugünkü iş için Acil (Kurucu Avukat, 2026-12-23) -->
+    <div class="alan"><span>Son gün (isteğe bağlı)</span><input type="hidden" name="son_tarih" value="">
+      <div class="secenekler gorev-gun">${[["Yarın", gunEkle(b, 1)], ["3 gün", gunEkle(b, 3)], ["1 hafta", gunEkle(b, 7)]].map(([a, g]) =>
+        `<label><input type="radio" name="hizli" value="${g}"><span>${a}</span></label>`).join("")}<label><input type="checkbox" name="oncelik" value="acil"><span>🔴 Acil</span></label></div></div>
     <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme" id="gonder">${veren ? "Gönder" : "Kaydet"}</button></div></form>`);
   const f = $("#f", p);
-  $$("[name=hizli]", f).forEach((r) => r.onchange = () => { f.son_tarih.value = r.value; });
+  // Gün seçimi: seçili güne yeniden dokununca kaldırılır (son gün yok)
+  $$("[name=hizli]", f).forEach((r) => {
+    r.closest("label").onpointerdown = () => { r.dataset.secili = r.checked ? "1" : ""; };
+    r.onclick = () => { if (r.dataset.secili) { r.checked = false; r.dataset.secili = ""; } f.son_tarih.value = r.checked ? r.value : ""; };
+  });
   // Fotoğraflar: kamera ya da galeri, en çok 6; gönderirken yüklenir
   const secilen = [];
   const onizle = () => {
@@ -798,6 +802,8 @@ function gorevForm() {
     e.preventDefault();
     if (!String(f.is.value).trim() && !secilen.length && !ekler.length) { toast("İşi yazın ya da bir şey ekleyin."); f.is.focus(); return; }
     const v = formVeri(f); delete v.hizli;
+    // Acil ve gün seçilmediyse son gün bugündür ("Bugün" tuşu yerine Acil — Kurucu Avukat, 2026-12-23)
+    if (v.oncelik === "acil" && !v.son_tarih) v.son_tarih = b;
     // Tek kutu: ilk satır işin başlığı olur (listede görünen), metnin tamamı da açıklamada kalır
     const metin = String(v.is || "").trim(); delete v.is;
     const ilk = metin.split("\n")[0].trim();
