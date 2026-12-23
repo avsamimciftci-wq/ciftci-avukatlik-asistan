@@ -748,8 +748,8 @@ function gorevForm() {
       <input type="file" id="belge-dosya" multiple hidden></div>
     <!-- Tarih kutusu ve "Bugün" kaldırıldı: bugünkü iş için Acil (Kurucu Avukat, 2026-12-23) -->
     <div class="alan"><span>Son gün (isteğe bağlı)</span><input type="hidden" name="son_tarih" value="">
-      <div class="secenekler gorev-gun">${[["Yarın", gunEkle(b, 1)], ["3 gün", gunEkle(b, 3)], ["1 hafta", gunEkle(b, 7)]].map(([a, g]) =>
-        `<label><input type="radio" name="hizli" value="${g}"><span>${a}</span></label>`).join("")}<label><input type="checkbox" name="oncelik" value="acil"><span>🔴 Acil</span></label></div></div>
+      <div class="secenekler gorev-gun"><label><input type="checkbox" name="oncelik" value="acil"><span>🔴 Acil</span></label>${[["Yarın", gunEkle(b, 1)], ["3 gün", gunEkle(b, 3)], ["1 hafta", gunEkle(b, 7)]].map(([a, g]) =>
+        `<label><input type="radio" name="hizli" value="${g}"><span>${a}</span></label>`).join("")}</div></div>
     <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme" id="gonder">${veren ? "Gönder" : "Kaydet"}</button></div></form>`);
   const f = $("#f", p);
   // Gün seçimi: seçili güne yeniden dokununca kaldırılır (son gün yok)
