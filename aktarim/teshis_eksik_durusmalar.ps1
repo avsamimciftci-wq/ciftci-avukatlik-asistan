@@ -1,4 +1,4 @@
-<#
+﻿<#
   Teşhis (yalnızca okur): Büro Asistanı'nda "İcra Profesörü'nde silindi" görünen ama Meşe'de duran duruşmalar
   en yeni yedekte nerede, hangi kimlikle duruyor?
   D:\MeseYedek içindeki en yeni tamamlanmış yedeği pg_restore akışıyla okur; veritabanına bağlanmaz, hiçbir yere yazmaz
