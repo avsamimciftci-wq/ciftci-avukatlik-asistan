@@ -358,7 +358,7 @@ async function anaEkran() {
   if (r) { Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); sohbetSesKontrol(r.sayilar); }
   if (location.hash.slice(1).split("-")[0] !== "" && location.hash !== "#ana") return; // bu arada başka ekrana geçildi
   const s = S.sayilar || {}, k = S.kisi, yeniGorev = yeniGorevVar();
-  // Sabah özeti (07:30) ve akşam hatırlatması (16:30) gelince ilgili kutu, o ekran açılana kadar kırmızı yanıp söner
+  // Sabah özeti (09:00) ve akşam hatırlatması (16:30) gelince ilgili kutu, o ekran açılana kadar kırmızı yanıp söner
   const aksamMi = hatirlatmaZamani().getHours() === 16;
   const takvimYan = benMi(...TAKVIM_ROL) && hatirlatmaGorulmedi("takvim") && yakinDurusmalar.some((x) => x.tarih === (aksamMi ? gunEkle(bugun(), 1) : bugun()));
   const islerYan = benMi(...TAKVIM_ROL) && hatirlatmaGorulmedi("isler") && (s.yakin || 0) > 0;
@@ -439,10 +439,10 @@ function yeniGorevVar() {
   if (gorulen === null) { localStorage.setItem(GOREV_GORULEN, String(son)); return false; }
   return son > Number(gorulen);
 }
-// En son hatırlatma saati: bugün 16:30, bugün 07:30 ya da dün 16:30 (Türkiye saati; telefon saati)
+// En son hatırlatma saati: bugün 16:30, bugün 09:00 ya da dün 16:30 (Türkiye saati; telefon saati)
 function hatirlatmaZamani() {
   const n = new Date(), t = (g, s, d) => { const x = new Date(n); x.setDate(x.getDate() - g); x.setHours(s, d, 0, 0); return x; };
-  const a = t(0, 16, 30), s = t(0, 7, 30);
+  const a = t(0, 16, 30), s = t(0, 9, 0);
   return n >= a ? a : n >= s ? s : t(1, 16, 30);
 }
 const hatirlatmaGorulmedi = (ekran) => Number(localStorage.getItem("ca_gordu_" + ekran) || 0) < hatirlatmaZamani().getTime();

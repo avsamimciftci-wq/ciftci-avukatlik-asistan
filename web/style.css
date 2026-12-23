@@ -734,10 +734,13 @@ body.ana-acik .kutu.r-takvim .ik { width: clamp(38px, 6dvh, 56px); height: clamp
 /* Yeni görev / yeni mesaj: tuş kırmızı yanıp söner (2026-12-22) */
 .kutu.yanip-son { animation: kutu-kirmizi 1s ease-in-out infinite !important; }
 @keyframes kutu-kirmizi {
-  0%, 100% { box-shadow: inset 0 0 0 400px rgba(226, 70, 60, 0), 0 0 0 0 rgba(200, 40, 40, 0); }
-  50% { box-shadow: inset 0 0 0 400px rgba(226, 70, 60, .9), 0 0 0 4px rgba(200, 40, 40, .45); }
+  0%, 100% { box-shadow: inset 0 0 0 400px rgba(210, 0, 0, 0), 0 0 0 0 rgba(210, 0, 0, 0); }
+  50% { box-shadow: inset 0 0 0 400px rgb(210, 0, 0), 0 0 0 4px rgba(210, 0, 0, .5); }
 }
 .kutu.yanip-son small { font-weight: 700; }
+/* Tam kırmızı (turuncuya kaçmasın): yazılar kırmızı anında beyaz (Kurucu Avukat, 2026-12-23) */
+.kutu.yanip-son .metin b, .kutu.yanip-son .metin small { animation: kutu-kirmizi-yazi 1s ease-in-out infinite; }
+@keyframes kutu-kirmizi-yazi { 50% { color: #fff; } }
 
 /* ===== 2026-12-22 (2): Geri tuşu, bugünkü duruşmalar, fotoğraf kırpma, görev ekleri ===== */
 /* Geri tuşu: dikkat çeken turuncu, %20 büyük */

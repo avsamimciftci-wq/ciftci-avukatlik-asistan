@@ -4,8 +4,8 @@
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
--- Her gün 07:30 (TR): bugünün duruşmaları, 3 gün içindeki kesin süreler, geciken işler
-select cron.schedule('sabah-ozet', '30 4 * * *', $$
+-- Her gün 09:00 (TR): bugünün duruşmaları, 3 gün içindeki kesin süreler, geciken işler
+select cron.schedule('sabah-ozet', '0 6 * * *', $$
   select net.http_post(
     url := 'https://<PROJE>.supabase.co/functions/v1/api',
     headers := '{"Content-Type": "application/json"}'::jsonb,

@@ -911,7 +911,7 @@ async function sayilar(ben: Kisi) {
 const bana = (_x: any, k: any) => TAKVIM.includes(k.rol);
 // Bildirim gövdesi uzarsa ilk satırlar + "… N kayıt daha"
 const satirlar = (l: string[], n = 8) => l.length > n ? [...l.slice(0, n), `… ${l.length - n} kayıt daha`].join("\n") : l.join("\n");
-// Sabah 07:30: herkese bugünkü duruşma ve işler; yarın son günü olan keşif, kesin süre ve diğer işler (en yakın 2 gün); geciken görevler
+// Sabah 09:00 (Kurucu Avukat, 2026-12-23; önce 07:30'du): herkese bugünkü duruşma ve işler; yarın son günü olan keşif, kesin süre ve diğer işler (en yakın 2 gün); geciken görevler
 const gunFarki = (a: string, b: string) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
 async function sabahOzet() {
   const bugun = trGun();
