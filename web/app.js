@@ -358,6 +358,10 @@ async function anaEkran() {
   if (r) { Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); sohbetSesKontrol(r.sayilar); }
   if (location.hash.slice(1).split("-")[0] !== "" && location.hash !== "#ana") return; // bu arada başka ekrana geçildi
   const s = S.sayilar || {}, k = S.kisi, yeniGorev = yeniGorevVar();
+  // Sabah özeti (07:30) ve akşam hatırlatması (16:30) gelince ilgili kutu, o ekran açılana kadar kırmızı yanıp söner
+  const aksamMi = hatirlatmaZamani().getHours() === 16;
+  const takvimYan = benMi(...TAKVIM_ROL) && hatirlatmaGorulmedi("takvim") && yakinDurusmalar.some((x) => x.tarih === (aksamMi ? gunEkle(bugun(), 1) : bugun()));
+  const islerYan = benMi(...TAKVIM_ROL) && hatirlatmaGorulmedi("isler") && (s.yakin || 0) > 0;
   // Telefon ana ekranındaki uygulama simgesinde açık görev + bugün/yarın iş sayısı (Android ve iPhone)
   try { const n = (s.gorev || 0) + (benMi(...TAKVIM_ROL) ? s.yakin || 0 : 0); n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.(); } catch {}
   const saat = new Date().getHours();
@@ -375,11 +379,11 @@ async function anaEkran() {
     <div class="selam"><b>${selam}, ${h(hitap(k.ad))}</b><span>${GUNLER[new Date().getDay()]}, ${new Date().getDate()} ${AYLAR[new Date().getMonth()]}</span></div>
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
-      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", "Duruşma ve keşif programı", 0, false, "genis") : ""}
+      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", takvimYan ? (aksamMi ? "Yarın duruşma var" : "Bugün duruşma var") : "Duruşma ve keşif programı", 0, false, "genis" + (takvimYan ? " yanip-son" : "")) : ""}
       ${/* Ekip Rehberi ayrı kutu değil: sohbetin başlığına dokununca ekip, telefon, WhatsApp ve e-posta açılır; Duruşma Takviminin hemen altında (Kurucu Avukat, 2026-12-22) */
         kutu("sohbet", "", "Ekip Sohbeti", s.ozel_yeni ? `${s.ozel_yeni} özel mesaj` + (s.sohbet > s.ozel_yeni ? " · grupta yeni mesaj" : "") : s.sohbet ? "Okunmamış mesaj" : "Yazışma · ekip telefon, WhatsApp, e-posta", s.sohbet || 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
       ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, yeniGorev ? "yanip-son" : "")}
-      ${benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true) : ""}
+      ${benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true, islerYan ? "yanip-son" : "") : ""}
       ${kutu("buro", "", "Büro Bilgileri", "Adres, vekâlet, IBAN", 0, false, sonKutu ? "genis" : "")}
       ${benMi("kurucu") ? kutu("ayarlar", "", "Yönetim", "Kullanıcılar ve ayarlar") : ""}
     </div>`, { geri: false });
@@ -435,12 +439,21 @@ function yeniGorevVar() {
   if (gorulen === null) { localStorage.setItem(GOREV_GORULEN, String(son)); return false; }
   return son > Number(gorulen);
 }
+// En son hatırlatma saati: bugün 16:30, bugün 07:30 ya da dün 16:30 (Türkiye saati; telefon saati)
+function hatirlatmaZamani() {
+  const n = new Date(), t = (g, s, d) => { const x = new Date(n); x.setDate(x.getDate() - g); x.setHours(s, d, 0, 0); return x; };
+  const a = t(0, 16, 30), s = t(0, 7, 30);
+  return n >= a ? a : n >= s ? s : t(1, 16, 30);
+}
+const hatirlatmaGorulmedi = (ekran) => Number(localStorage.getItem("ca_gordu_" + ekran) || 0) < hatirlatmaZamani().getTime();
+const hatirlatmaGoruldu = (ekran) => localStorage.setItem("ca_gordu_" + ekran, String(Date.now()));
 function gorevGoruldu() { if (S.sayilar?.gorev_son) localStorage.setItem(GOREV_GORULEN, String(S.sayilar.gorev_son)); }
 
 // ---------- Takvim ----------
 let takvimSekme = "yaklasan", takvimKayitlar = [];
 async function takvimEkrani() {
   if (!benMi(...TAKVIM_ROL)) return git("");
+  hatirlatmaGoruldu("takvim");
   const sekmeler = [["yaklasan", "Yaklaşan"], ["gecmis", "Geçmiş"], ["ara", "🔍 Ara"]];
   if (!sekmeler.some(([k]) => k === takvimSekme)) takvimSekme = "yaklasan";
   sayfa("Duruşma Takvimi", `
@@ -585,6 +598,7 @@ window.takvimForm = takvimForm;
 // ---------- Yakın Tarihli İşler (keşif, kesin süre ve duruşma dışı işler) ----------
 async function islerEkrani() {
   if (!benMi(...TAKVIM_ROL)) return git("");
+  hatirlatmaGoruldu("isler");
   sayfa("Yaklaşan İşler", `
     <div id="liste">${bos("⏳", "Yükleniyor…")}</div>`);
   try {
