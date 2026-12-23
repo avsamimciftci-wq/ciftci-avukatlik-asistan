@@ -976,3 +976,11 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 @keyframes kart-son-gun-yazi { 50% { color: #fff; } }
 .kart.son-gun-bugun .etiket { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .kart.son-gun-bugun { animation-duration: 2.4s; } }
+
+/* ===== 2026-12-23 (17): Bugün duruşma varsa en üstteki "Bugünkü duruşmalar" kartı kırmızı yanıp söner ===== */
+.bugun-kart.yanip-son { animation: bugun-kart-kirmizi 1s ease-in-out infinite; }
+@keyframes bugun-kart-kirmizi {
+  0%, 100% { box-shadow: inset 0 0 0 600px rgba(210, 0, 0, 0), 0 0 0 0 rgba(210, 0, 0, 0); }
+  50% { box-shadow: inset 0 0 0 600px rgb(210, 0, 0), 0 0 0 4px rgba(210, 0, 0, .5); }
+}
+@media (prefers-reduced-motion: reduce) { .bugun-kart.yanip-son { animation-duration: 2.4s; } }

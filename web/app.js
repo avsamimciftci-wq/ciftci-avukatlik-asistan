@@ -194,7 +194,7 @@ window.git = git;
 function yonlendir() {
   clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
   document.body.classList.remove("sohbet-acik", "sohbet-ozel", "ana-acik", "tek-ekran", "ek-acik", "buro-acik");
-  SB.ile = null; window.onscroll = null; window.onresize = null;
+  SB.ile = null; SB.ekranNo = (SB.ekranNo || 0) + 1; window.onscroll = null; window.onresize = null;
   const m = $("#icerik"); if (m) m.style.height = "";
   $$(".perde").forEach((p) => p.remove());
   if (!S.kisi) return;
@@ -360,7 +360,8 @@ async function anaEkran() {
   const s = S.sayilar || {}, k = S.kisi, yeniGorev = yeniGorevVar();
   // Bugün olan iş varsa (günün başından; 09:00 özetinden sonra yeniden) ilgili kutu o ekran açılana kadar kırmızı yanıp söner:
   // Takvim bugünkü duruşmalar, Yaklaşan İşler ve Görevler son günü bugün olan işler için; yarınkiler için yanmaz (Kurucu Avukat, 2026-12-23)
-  const takvimYan = benMi(...TAKVIM_ROL) && sabahtanGorulmedi("takvim") && yakinDurusmalar.some((x) => x.tarih === bugun());
+  // Bugün duruşma varsa Duruşma Takvimi kutusu değil, en üstteki "Bugünkü duruşmalar" kartı kırmızı yanıp söner (Kurucu Avukat, 2026-12-23)
+  const durusmaYan = benMi(...TAKVIM_ROL) && sabahtanGorulmedi("takvim") && ilkGun === bugun();
   const islerYan = benMi(...TAKVIM_ROL) && sabahtanGorulmedi("isler") && (s.yakin_bugun || 0) > 0;
   const gorevYan = yeniGorev || (sabahtanGorulmedi("gorevler") && (s.gorev_bugun || 0) > 0);
   // Telefon ana ekranındaki uygulama simgesinde açık görev + bugün/yarın iş sayısı (Android ve iPhone)
@@ -371,7 +372,7 @@ async function anaEkran() {
   const kutu = (hedef, ik, ad, alt, rozet = 0, altinMi = false, sinif = "") =>
     `<button class="kutu r-${hedef} ${sinif}" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${IKON[hedef] || ik}</span><span class="metin"><b>${ad}</b><small>${alt}</small></span></button>`;
   const gunYazi = ilkGun === bugun() ? "Bugünkü duruşmalar" : ilkGun ? `Sıradaki duruşmalar · ${gunAdi(ilkGun)}` : "";
-  const bugunKarti = `<div class="bugun-kart ${ilkGun === bugun() ? "bugun-var" : ""}" onclick="git('takvim')">
+  const bugunKarti = `<div class="bugun-kart ${ilkGun === bugun() ? "bugun-var" : ""}${durusmaYan ? " yanip-son" : ""}" onclick="git('takvim')">
     <h3><span>${ilkGun ? h(gunYazi) + ` · ${bugunkuler.length}` : "Yakın günlerde duruşma yok"}</span><span class="tum-takvim">Takvim ›</span></h3>
     <div class="bk-liste">${bugunkuler.map((x) =>
       `<div class="satir"><b>${h(x.saat || "—")}</b> ${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · "))}${x.muvekkil ? ` <span class="bk-muv">· ${h(x.muvekkil)}</span>` : ""}</div>`).join("")}</div></div>`;
@@ -380,7 +381,7 @@ async function anaEkran() {
     <div class="selam"><b>${selam}, ${h(hitap(k.ad))}</b><span>${GUNLER[new Date().getDay()]}, ${new Date().getDate()} ${AYLAR[new Date().getMonth()]}</span></div>
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
-      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", takvimYan ? "Bugün duruşma var" : "Duruşma ve keşif programı", 0, false, "genis" + (takvimYan ? " yanip-son" : "")) : ""}
+      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", "Duruşma ve keşif programı", 0, false, "genis") : ""}
       ${/* Ekip Rehberi ayrı kutu değil: sohbetin başlığına dokununca ekip, telefon, WhatsApp ve e-posta açılır; Duruşma Takviminin hemen altında (Kurucu Avukat, 2026-12-22) */
         kutu("sohbet", "", "Ekip Sohbeti", s.ozel_yeni ? `${s.ozel_yeni} özel mesaj` + (s.sohbet > s.ozel_yeni ? " · grupta yeni mesaj" : "") : s.sohbet ? "Okunmamış mesaj" : "Yazışma · ekip telefon, WhatsApp, e-posta", s.sohbet || 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
       ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : gorevYan ? `${s.gorev_bugun} görevin son günü bugün` : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, gorevYan ? "yanip-son" : "")}
@@ -914,7 +915,7 @@ async function sohbetEkrani(alt) {
   if (ile) await rehberAl().catch(() => null);
   const karsi = ile ? rehberKisi(ile) : null;
   if (ile && (!karsi || ile === S.kisi.id || !S.kisiler.some((k) => k.id === ile))) return git("sohbet");
-  SB.ile = ile;
+  SB.ile = ile; SB.ekranNo = (SB.ekranNo || 0) + 1; // her yazışma açılışı yeni numara: eski istek cevapları tanınıp atılır
   // Yazışma değişince telefondaki önceki mesajlar bırakılır: grubun mesajları özel yazışmada (ya da tersi) görünmesin
   Object.assign(SB, { mesajlar: [], okuma: new Map(), alintilar: new Map(), yildizlar: new Set(), yanit: null, duzen: null, ayrac: null, imza: "", dahaVar: false, bekleyen: [] });
   // WhatsApp grup başlığı gibi: grup simgesi, "Ekip Sohbeti", altında üyeler ya da "… yazıyor…"
@@ -1032,15 +1033,23 @@ function okunduIsaretle() {
   const son = SB.mesajlar.at(-1)?.id;
   if (son && (SB.okuma.get(S.kisi.id) ?? 0) < son && !document.hidden) { SB.okuma.set(S.kisi.id, son); sapi("sohbet_okundu", { son_id: son }).catch(() => {}); }
 }
+// Mesaj bu ekranın yazışmasına mı ait? Özel ekranda yalnız iki kişinin özel mesajları, grupta yalnız grup mesajları.
+// (Yazışma değişirken yolda kalan eski cevap ekrana karışmasın diye ikinci güvenlik; Kurucu Avukat, 2026-12-23)
+const kanalda = (m) => SB.ile
+  ? !!m.alici_id && ((m.kisi_id === S.kisi.id && m.alici_id === SB.ile) || (m.kisi_id === SB.ile && m.alici_id === S.kisi.id))
+  : !m.alici_id;
 async function sohbetYenile(ilk = false, kendim = false) {
   try {
+    const kanal = SB.ile, ekranNo = SB.ekranNo;
     const r = await sapi("sohbet_liste", {});
-    if (!$("#sohbet")) return;
+    // Cevap gelene kadar başka yazışmaya geçildiyse (grup ↔ özel) bu cevap atılır
+    if (!$("#sohbet") || SB.ile !== kanal || SB.ekranNo !== ekranNo) return;
+    r.mesajlar = r.mesajlar.filter(kanalda);
     const once = SB.mesajlar.at(-1)?.id ?? 0;
     // Son 60 mesaj sunucudan gelir (düzenleme/silme de böylece görünür); daha eski yüklenmişler korunur
     const enEski = r.mesajlar[0]?.id ?? Infinity;
     // Kurucu Avukat yazışmayı tamamen sildiyse telefondaki eski mesajlar da ekrandan kalkar
-    SB.mesajlar = r.bos ? [] : [...SB.mesajlar.filter((x) => x.id < enEski), ...r.mesajlar];
+    SB.mesajlar = r.bos ? [] : [...SB.mesajlar.filter((x) => x.id < enEski && kanalda(x)), ...r.mesajlar];
     if (r.bos) SB.dahaVar = false;
     if (ilk) SB.dahaVar = r.mesajlar.length >= 60;
     const benimSon = ilk ? (r.okuma.find((o) => o.kisi_id === S.kisi.id)?.son_id ?? 0) : null;
@@ -1110,7 +1119,7 @@ function sohbetCiz(zorla = false) {
   ozelMesajBagla(k);
   $$("[data-git]", k).forEach((a) => a.onclick = (e) => { e.stopPropagation(); const hedef = $(`[data-mid="${a.dataset.git}"]`, k); if (hedef) { hedef.scrollIntoView({ block: "center", behavior: "smooth" }); hedef.classList.add("parla"); setTimeout(() => hedef.classList.remove("parla"), 1600); } });
   $("#sb-eski") && ($("#sb-eski").onclick = async () => {
-    try { const { mesajlar, yildizlar, oylar } = await sapi("sohbet_liste", { once_id: SB.mesajlar[0].id }); yildizGuncelle(mesajlar, yildizlar); oyGuncelle(mesajlar, oylar); SB.dahaVar = mesajlar.length >= 60; const y = document.body.scrollHeight;
+    try { const ekranNo = SB.ekranNo; let { mesajlar, yildizlar, oylar } = await sapi("sohbet_liste", { once_id: SB.mesajlar[0].id }); if (SB.ekranNo !== ekranNo) return; mesajlar = mesajlar.filter(kanalda); yildizGuncelle(mesajlar, yildizlar); oyGuncelle(mesajlar, oylar); SB.dahaVar = mesajlar.length >= 60; const y = document.body.scrollHeight;
       SB.mesajlar = [...mesajlar, ...SB.mesajlar]; sohbetCiz(true); window.scrollTo(0, document.body.scrollHeight - y); } catch (e) { hata(e); }
   });
   $$(".sb-balon:not([data-mid^='g'])", k).forEach(balonEtkilesim);
@@ -1372,8 +1381,11 @@ async function mesajIlet(x) {
 // Bir mesaja git: yüklü değilse eski mesajları yükleyerek bulur, ortalar ve parlatır
 async function mesajaGit(id) {
   for (let i = 0; i < 40 && !SB.mesajlar.some((m) => m.id === id) && SB.mesajlar.length; i++) {
-    const { mesajlar, yildizlar, oylar } = await sapi("sohbet_liste", { once_id: SB.mesajlar[0].id });
+    const ekranNo = SB.ekranNo;
+    let { mesajlar, yildizlar, oylar } = await sapi("sohbet_liste", { once_id: SB.mesajlar[0].id });
+    if (SB.ekranNo !== ekranNo) return;
     if (!mesajlar.length) break;
+    mesajlar = mesajlar.filter(kanalda);
     yildizGuncelle(mesajlar, yildizlar); oyGuncelle(mesajlar, oylar); SB.dahaVar = mesajlar.length >= 60;
     SB.mesajlar = [...mesajlar, ...SB.mesajlar];
   }
