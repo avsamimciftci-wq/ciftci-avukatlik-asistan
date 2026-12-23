@@ -358,7 +358,7 @@ async function anaEkran() {
   if (r) { Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); sohbetSesKontrol(r.sayilar); }
   if (location.hash.slice(1).split("-")[0] !== "" && location.hash !== "#ana") return; // bu arada başka ekrana geçildi
   const s = S.sayilar || {}, k = S.kisi, yeniGorev = yeniGorevVar();
-  // Sabah özetinden (09:00) sonra, bugün olan iş varsa ilgili kutu o ekran açılana kadar kırmızı yanıp söner:
+  // Bugün olan iş varsa (günün başından; 09:00 özetinden sonra yeniden) ilgili kutu o ekran açılana kadar kırmızı yanıp söner:
   // Takvim bugünkü duruşmalar, Yaklaşan İşler ve Görevler son günü bugün olan işler için; yarınkiler için yanmaz (Kurucu Avukat, 2026-12-23)
   const takvimYan = benMi(...TAKVIM_ROL) && sabahtanGorulmedi("takvim") && yakinDurusmalar.some((x) => x.tarih === bugun());
   const islerYan = benMi(...TAKVIM_ROL) && sabahtanGorulmedi("isler") && (s.yakin_bugun || 0) > 0;
@@ -440,10 +440,11 @@ function yeniGorevVar() {
   if (gorulen === null) { localStorage.setItem(GOREV_GORULEN, String(son)); return false; }
   return son > Number(gorulen);
 }
-// Bugün 09:00'dan (sabah özeti) sonra bu ekran henüz açılmadıysa true
+// Bu ekran bugün henüz açılmadıysa true; 09:00 sabah özetinden önce açıldıysa özetten sonra yeniden true (Kurucu Avukat, 2026-12-23)
 function sabahtanGorulmedi(ekran) {
-  const sabah = new Date(); sabah.setHours(9, 0, 0, 0);
-  return Date.now() >= sabah.getTime() && Number(localStorage.getItem("ca_gordu_" + ekran) || 0) < sabah.getTime();
+  const n = new Date(), sinir = new Date(n);
+  sinir.setHours(n.getHours() >= 9 ? 9 : 0, 0, 0, 0);
+  return Number(localStorage.getItem("ca_gordu_" + ekran) || 0) < sinir.getTime();
 }
 const hatirlatmaGoruldu = (ekran) => localStorage.setItem("ca_gordu_" + ekran, String(Date.now()));
 function gorevGoruldu() { if (S.sayilar?.gorev_son) localStorage.setItem(GOREV_GORULEN, String(S.sayilar.gorev_son)); }
