@@ -359,8 +359,11 @@ async function anaEkran() {
   if (location.hash.slice(1).split("-")[0] !== "" && location.hash !== "#ana") return; // bu arada başka ekrana geçildi
   const s = S.sayilar || {}, k = S.kisi, yeniGorev = yeniGorevVar();
   // Sabah özeti (09:00) ve akşam hatırlatması (16:30) gelince ilgili kutu, o ekran açılana kadar kırmızı yanıp söner
-  const aksamMi = hatirlatmaZamani().getHours() === 16;
-  const takvimYan = benMi(...TAKVIM_ROL) && hatirlatmaGorulmedi("takvim") && yakinDurusmalar.some((x) => x.tarih === (aksamMi ? gunEkle(bugun(), 1) : bugun()));
+  // (Yaklaşan İşler her iki hatırlatmada; Duruşma Takvimi yalnız sabah, bugünkü duruşmalar için)
+  // Takvim yalnız bugünkü duruşmalar için yanar (sabah 09:00 özetinden sonra); yarınki duruşmalar için yanmaz (Kurucu Avukat, 2026-12-23)
+  const sabah = new Date(); sabah.setHours(9, 0, 0, 0);
+  const takvimYan = benMi(...TAKVIM_ROL) && Date.now() >= sabah.getTime() && Number(localStorage.getItem("ca_gordu_takvim") || 0) < sabah.getTime()
+    && yakinDurusmalar.some((x) => x.tarih === bugun());
   const islerYan = benMi(...TAKVIM_ROL) && hatirlatmaGorulmedi("isler") && (s.yakin || 0) > 0;
   // Telefon ana ekranındaki uygulama simgesinde açık görev + bugün/yarın iş sayısı (Android ve iPhone)
   try { const n = (s.gorev || 0) + (benMi(...TAKVIM_ROL) ? s.yakin || 0 : 0); n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.(); } catch {}
@@ -379,7 +382,7 @@ async function anaEkran() {
     <div class="selam"><b>${selam}, ${h(hitap(k.ad))}</b><span>${GUNLER[new Date().getDay()]}, ${new Date().getDate()} ${AYLAR[new Date().getMonth()]}</span></div>
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
-      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", takvimYan ? (aksamMi ? "Yarın duruşma var" : "Bugün duruşma var") : "Duruşma ve keşif programı", 0, false, "genis" + (takvimYan ? " yanip-son" : "")) : ""}
+      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", takvimYan ? "Bugün duruşma var" : "Duruşma ve keşif programı", 0, false, "genis" + (takvimYan ? " yanip-son" : "")) : ""}
       ${/* Ekip Rehberi ayrı kutu değil: sohbetin başlığına dokununca ekip, telefon, WhatsApp ve e-posta açılır; Duruşma Takviminin hemen altında (Kurucu Avukat, 2026-12-22) */
         kutu("sohbet", "", "Ekip Sohbeti", s.ozel_yeni ? `${s.ozel_yeni} özel mesaj` + (s.sohbet > s.ozel_yeni ? " · grupta yeni mesaj" : "") : s.sohbet ? "Okunmamış mesaj" : "Yazışma · ekip telefon, WhatsApp, e-posta", s.sohbet || 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
       ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, yeniGorev ? "yanip-son" : "")}
