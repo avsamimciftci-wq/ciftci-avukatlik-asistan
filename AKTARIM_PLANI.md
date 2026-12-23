@@ -118,6 +118,25 @@ gider avansı, beyan/cevap süresi vb.) okunacak, son gün hesaplanacak ve süre
    (ya da toplu silmede, ör. 10'dan fazlaysa, hiç iptal etme). Kurucu Avukatla konuş, sonra uygula.
 Kurucu Avukat: "iptal" kelimesini kullanma; "aktarımda bulunamadı" de. Yanıtlar Türkçe.
 
+### Sonuç (2026-12-23 17:21, ANAPC'de bakıldı)
+- **Neden:** kayıtlar başka tabloda değil. 23.12 00:16 yedeğinde 2024/72, 2026/320 ve 2026/545'in duruşması `durusmalar`da hiç yok;
+  15:56 yedeğinde yeni kimlikle var (d:7527, d:7526, d:7525). İki yedek arasında 7 duruşma eklenmiş, eksilen/değişen yok.
+  Aktarım doğru tabloyu okuyor, betik değiştirilmedi. 6834–7332 arası kimliklerin 157'si artık yedekte yok; neyin kaldırdığı
+  bilinmiyor (`loglar` tablosu duruşma silmeyi yazmıyor).
+- **Gerçek aktarım 17:21:** 268 gönderildi · eklenen 7, güncellenen 261, bulunamayan 0. Gündüz yapıldığı için yarına düşen yeni
+  kayıtların bildirimi herkese gitti (sunucu 07–21 arası böyle davranıyor).
+- id 4 ve 128 (elle açılanlar), aktarımla gelen eşleri (id 475 ve 474) oluşunca Kurucu Avukatın onayıyla silindi.
+- **Yarından sonrası için 17 duruşmanın Meşe'de karşılığı yok** (takvim id'leri): 84, 139, 63, 209, 119, 210, 103, 215,
+  216, 199, 132, 183, 134, 217, 218, 188, 163. Kurucu Avukatın onayıyla geri açıldı (`kaynak='buro'`, `kaynak_id=null`, not:
+  "UYAP'tan kontrol edin"); gece aktarımı bunlara dokunmaz. Meşe'ye yeniden girilirse çift görünür: elle açılanı silmeyi sor.
+  2026/853 ve 2025/906'nın yeni tarihi takvimde var.
+- Madde 4 (toplu/yakın tarihli kayıp için önlem) yapılmadı; Kurucu Avukatla konuşulacak.
+- **7 Aralık:** son yedekte o tarihli duruşma ve ajanda kaydı yok, yalnızca n:3191 notu var.
+- **Tutanak süreleri, keşif:** belgeler yedekte: `evraklaruyap` (tür, onay tarihi) + `evraklaruyapdosya.dosya` (içerik) +
+  `davalarevraklaruyap` (dava bağı). 1.10.2026'dan beri davalara bağlı: Duruşma Zaptı 7, Tensip Zaptı 5, Ara Karar Evrakı 4,
+  Talimat Tensip Zaptı 3, Ön İnceleme Zaptı 1. Duruşma sayısına göre az; zabıtların çoğu Meşe'ye inmiyor olabilir.
+  `durusmalar.arakarar` kısa (ort. 7 karakter), süre bilgisi yok. İçerik okunmadı.
+
 ## Altyapı
 - Uygulama: https://avsamimciftci-wq.github.io/ciftci-avukatlik-asistan/
 - Supabase projesi: `ciftci-avukatlik` (Frankfurt). Supabase CLI komutlarında `--remote` gerekir; bu makinede `npx supabase login` ile bir kez giriş yapılmalı.
