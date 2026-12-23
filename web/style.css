@@ -963,3 +963,11 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .buro-eposta-tuslar.uclu .vekalet-kopya { font-size: .8em; padding: .7em .2em; gap: .25em; }
 /* (15) Büro adres kartı: telefon tuşu mavi */
 .buro-tuslar a.buro-tel { color: #fff; background: #3b5b8c; }
+
+/* ===== 2026-12-23 (16): Son günü bugün olan görev ve iş kartları kırmızı yanıp söner ===== */
+.kart.son-gun-bugun { animation: kart-son-gun 1s ease-in-out infinite; }
+@keyframes kart-son-gun {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(210, 0, 0, .55); background-color: var(--kart, #fff); }
+  50% { box-shadow: 0 0 0 3px rgb(210, 0, 0); background-color: #ffd6d6; }
+}
+@media (prefers-reduced-motion: reduce) { .kart.son-gun-bugun { animation-duration: 2.4s; } }

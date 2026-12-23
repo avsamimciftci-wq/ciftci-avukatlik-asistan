@@ -876,7 +876,7 @@ async function sayilar(ben: Kisi) {
     db.from("sohbet").select("id").is("alici_id", null).order("id", { ascending: false }).limit(1),
     db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle(),
     // Yakın tarihli işler: duruşma dışındaki bekleyen kayıtlar, bugünden 7 gün sonrasına kadar
-    db.from("takvim").select("id").not("tur", "in", "(durusma,kesif)").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(1)), // en yakın 2 gün; duruşma ve keşif hariç
+    db.from("takvim").select("id, tarih").not("tur", "in", "(durusma,kesif)").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(1)), // en yakın 2 gün; duruşma ve keşif hariç
   ]);
   const { data: duy } = await db.from("duyurular").select("id").gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString());
   const { data: gor } = await db.from("duyuru_gorulme").select("duyuru_id").eq("kisi_id", ben.id);
@@ -902,6 +902,9 @@ async function sayilar(ben: Kisi) {
       ozel_yeni: ozelYeni,
       sohbet_son: Math.max(sonMesaj, ozelSon), // uygulama yeni mesaj geldiğini anlayıp ses çalsın diye
       yakin: (y.data ?? []).length,
+      // Son günü bugün olanlar: ana ekranda Görevler ve Yaklaşan İşler kırmızı yanıp söner (Kurucu Avukat, 2026-12-23)
+      gorev_bugun: (g.data ?? []).filter((x: any) => x.son_tarih === bugun).length,
+      yakin_bugun: (y.data ?? []).filter((x: any) => x.tarih === bugun).length,
     },
   };
 }
