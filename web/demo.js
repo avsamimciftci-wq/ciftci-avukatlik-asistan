@@ -33,6 +33,8 @@
     T("durusma", 8, "09:00", "Ankara 3. İş Mahkemesi", "2026/301 E.", "Hakan POLAT", "İşe iade", 5),
     T("kesif", 12, "11:00", "Polatlı 2. Asliye Hukuk", "2025/644 E.", "Ali VURAL", "Ortaklığın giderilmesi", 4),
     { ...T("durusma", 6, "10:20", "Ankara 9. İcra Hukuk", "2026/518 E.", "Kara Lojistik A.Ş.", "Şikâyet · duruşma", null), kaynak: "icraprof", kaynak_id: "d:1", ekleyen_id: null },
+    T("kesif", 0, "10:00", "Ankara 11. Asliye Hukuk", "2026/73 E.", "Ayten GÜL", "Mahallinde keşif", 4),
+    T("toplanti", 0, "10:30", "Ankara Arabuluculuk Bürosu", "2026/915", "Hakan POLAT", "Arabuluculuk", 5),
   ];
   const gorevler = [
     { id: 1, baslik: "2026/245 E. bilirkişi raporuna itiraz dilekçesini hazırla", aciklama: "Rapor UYAP'ta, 2 haftalık süre 10. günde.", veren_id: 1, atanan_id: 2, son_tarih: g(2), oncelik: "acil", durum: "acik", yapildi_not: "", yapildi_at: null, created_at: zaman(-2, "10:12") },

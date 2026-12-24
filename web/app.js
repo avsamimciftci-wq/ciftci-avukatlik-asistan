@@ -26,6 +26,18 @@ const TAKVIM_ROL = ["kurucu", "avukat", "stajyer", "sekreter", "muhasebe"];
 // Duruşma Takvimi yalnızca duruşma ve keşif gösterir; kesin süre, not ve diğer işler Yakın Tarihli İşler'dedir (2026-12-06)
 const DURUSMA_TUR = ["durusma", "kesif"];
 const durusmaMi = (x) => DURUSMA_TUR.includes(x.tur);
+// Arabuluculuk sunucuda "toplanti" türündedir, konusundan tanınır; takvimde kendi adı ve rengiyle görünür
+const gorTur = (x) => x.tur === "toplanti" && /arabuluculuk/i.test(x.konu || "") ? "arabuluculuk" : x.tur;
+const turAd = (x) => gorTur(x) === "arabuluculuk" ? "Arabuluculuk" : TUR_AD[x.tur];
+const takvimdeMi = (x) => durusmaMi(x) || gorTur(x) === "arabuluculuk";
+const turSinif = (x) => ["kesif", "arabuluculuk"].includes(gorTur(x)) ? " " + gorTur(x) : "";
+// Her günde önce duruşmalar, altında arabuluculuklar, en altta keşifler; günlerin sırası değişmez (Kurucu Avukat, 2026-12-24)
+function kesifSona(liste) {
+  const gunler = new Map();
+  for (const x of liste) { if (!gunler.has(x.tarih)) gunler.set(x.tarih, []); gunler.get(x.tarih).push(x); }
+  const sira = (x) => ({ arabuluculuk: 1, kesif: 2 })[gorTur(x)] || 0;
+  return [...gunler.values()].flatMap((g) => g.sort((a, b) => sira(a) - sira(b)));
+}
 const GOREV_VEREN = ["kurucu", "avukat", "sekreter"];
 const DUYURU_YAZAN = ["kurucu", "avukat", "sekreter"];
 const MASRAF_HEPSI = ["kurucu", "avukat", "muhasebe"];
@@ -380,10 +392,11 @@ async function anaEkran() {
   // En üstte her zaman duruşmalar: bugün varsa bugünküler, yoksa sıradaki duruşma günü
   const [r, yakinDurusmalar] = await Promise.all([
     api("ben").catch(() => null),
-    benMi(...TAKVIM_ROL) ? api("takvim_liste", { bas: bugun(), bit: gunEkle(bugun(), 45) }).then((x) => x.kayitlar.filter((y) => y.durum === "bekliyor" && y.tur === "durusma")).catch(() => []) : [],
+    benMi(...TAKVIM_ROL) ? api("takvim_liste", { bas: bugun(), bit: gunEkle(bugun(), 45) }).then((x) => x.kayitlar.filter((y) => y.durum === "bekliyor" && takvimdeMi(y))).catch(() => []) : [],
   ]);
   const ilkGun = yakinDurusmalar[0]?.tarih;
-  const bugunkuler = ilkGun ? yakinDurusmalar.filter((x) => x.tarih === ilkGun) : [];
+  const bugunkuler = ilkGun ? kesifSona(yakinDurusmalar.filter((x) => x.tarih === ilkGun)) : [];
+  const kesifSay = bugunkuler.filter((x) => x.tur === "kesif").length, arabSay = bugunkuler.filter((x) => gorTur(x) === "arabuluculuk").length, durusmaSay = bugunkuler.length - kesifSay - arabSay;
   if (r) { Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); sohbetSesKontrol(r.sayilar); }
   if (location.hash.slice(1).split("-")[0] !== "" && location.hash !== "#ana") return; // bu arada başka ekrana geçildi
   const s = S.sayilar || {}, k = S.kisi, yeniGorev = yeniGorevVar();
@@ -400,11 +413,13 @@ async function anaEkran() {
   // Her kutunun kendi rengi (r-*) ve çizgi ikonu var; renkler style.css'te
   const kutu = (hedef, ik, ad, alt, rozet = 0, altinMi = false, sinif = "") =>
     `<button class="kutu r-${hedef} ${sinif}" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${IKON[hedef] || ik}</span><span class="metin"><b>${ad}</b><small>${alt}</small></span></button>`;
-  const gunYazi = ilkGun === bugun() ? "Bugünkü duruşmalar" : ilkGun ? `Sıradaki duruşmalar · ${gunAdi(ilkGun)}` : "";
+  const neler = durusmaSay ? "duruşmalar" : !arabSay ? "keşifler" : !kesifSay ? "arabuluculuklar" : "işler";
+  const gunYazi = ilkGun === bugun() ? `Bugünkü ${neler}` : ilkGun ? `Sıradaki ${neler} · ${gunAdi(ilkGun)}` : "";
+  const sayiYazi = durusmaSay ? [durusmaSay, arabSay && `${arabSay} arabuluculuk`, kesifSay && `${kesifSay} keşif`].filter(Boolean).join(" + ") : bugunkuler.length;
   const bugunKarti = `<div class="bugun-kart ${ilkGun === bugun() ? "bugun-var" : ""}${durusmaYan ? " yanip-son" : ""}" onclick="git('takvim')">
-    <h3><span>${ilkGun ? h(gunYazi) + ` · ${bugunkuler.length}` : "Yakın günlerde duruşma yok"}</span><span class="tum-takvim">Takvim ›</span></h3>
+    <h3><span>${ilkGun ? h(gunYazi) + ` · ${sayiYazi}` : "Yakın günlerde duruşma yok"}</span><span class="tum-takvim">Takvim ›</span></h3>
     <div class="bk-liste">${bugunkuler.map((x) =>
-      `<div class="satir"><b>${h(x.saat || "—")}</b> ${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · "))}${x.muvekkil ? ` <span class="bk-muv">· ${h(x.muvekkil)}</span>` : ""}</div>`).join("")}</div></div>`;
+      `<div class="satir${turSinif(x)}"><b>${h(x.saat || "—")}</b> ${turSinif(x) ? `<span class="bk-tur">${turAd(x).toLocaleUpperCase("tr-TR")}</span> ` : ""}${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · "))}${x.muvekkil ? ` <span class="bk-muv">· ${h(x.muvekkil)}</span>` : ""}</div>`).join("")}</div></div>`;
   const sonKutu = !benMi("kurucu"); // kurucu dışında Ayarlar yok: son satırı Büro Bilgileri doldurur
   sayfa(`<img class="ust-logo ana-logo" src="logo.png" alt="${BURO}">`, `
     <div class="selam"><b>${selam}, ${h(hitap(k.ad))}</b><span>${GUNLER[new Date().getDay()]}, ${new Date().getDate()} ${AYLAR[new Date().getMonth()]}</span></div>
@@ -496,7 +511,7 @@ async function takvimEkrani() {
       $("#liste").innerHTML = bos("🔍", "En az iki harf yazın.");
       let z;
       $("#ara").oninput = (e) => { clearTimeout(z); z = setTimeout(async () => {
-        try { takvimKayitlar = (await api("takvim_ara", { metin: e.target.value })).kayitlar.filter(durusmaMi); takvimCiz(true); } catch (er) { hata(er); }
+        try { takvimKayitlar = (await api("takvim_ara", { metin: e.target.value })).kayitlar.filter(takvimdeMi); takvimKayitlar = kesifSona(takvimKayitlar); takvimCiz(true); } catch (er) { hata(er); }
       }, 350); };
       return;
     }
@@ -510,8 +525,8 @@ async function takvimEkrani() {
       kayitlar = [...eski, ...kayitlar];
     }
     // İcra Profesörü'nden kaldırılmış (iptal) eski kopyalar takvimi kalabalıklaştırmasın
-    kayitlar = kayitlar.filter((x) => durusmaMi(x) && !(x.durum === "iptal" && x.kaynak === "icraprof"));
-    takvimKayitlar = takvimSekme === "gecmis" ? kayitlar.reverse() : kayitlar;
+    kayitlar = kayitlar.filter((x) => takvimdeMi(x) && !(x.durum === "iptal" && x.kaynak === "icraprof"));
+    takvimKayitlar = kesifSona(takvimSekme === "gecmis" ? kayitlar.reverse() : kayitlar);
     takvimCiz();
   } catch (e) { hata(e); }
 }
@@ -523,8 +538,8 @@ function takvimKart(x) {
     : x.durum === "iptal" ? `<span class="etiket e-soluk">İptal</span>` : "";
   // Bugünün kaydı dikkat çeker; geçmiş ve ileri tarihliler, ertelenen ve iptal olanlar soluk görünür
   const bugunMu = x.tarih === bugun() && !["ertelendi", "iptal"].includes(x.durum);
-  return `<button class="kart ${bugunMu ? "bugun-vurgu" : "soluk"}" data-id="${x.id}">
-    <div class="ust-satir">${bugunMu ? `<span class="etiket e-bugun">BUGÜN</span>` : ""}${x.saat ? `<span class="saat">${h(x.saat)}</span>` : ""}<span class="etiket t-${x.tur}">${TUR_AD[x.tur]}</span>${durum}${x.kaynak === "icraprof" ? `<span class="etiket e-icraprof">İcra Prof.</span>` : ""}${sorumluEtk(x)}</div>
+  return `<button class="kart ${bugunMu ? "bugun-vurgu" : "soluk"}${turSinif(x)}" data-id="${x.id}">
+    <div class="ust-satir">${bugunMu ? `<span class="etiket e-bugun">BUGÜN</span>` : ""}${x.saat ? `<span class="saat">${h(x.saat)}</span>` : ""}<span class="etiket t-${gorTur(x)}">${turAd(x)}</span>${durum}${x.kaynak === "icraprof" ? `<span class="etiket e-icraprof">İcra Prof.</span>` : ""}${sorumluEtk(x)}</div>
     <div class="baslik">${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · ") || x.konu)}</div>
     <div class="alt">${h([x.muvekkil, x.mahkeme || x.esas_no ? x.konu : ""].filter(Boolean).join(" · "))}</div>
   </button>`;
@@ -553,7 +568,7 @@ function takvimDetay(x) {
   const satir = (a, d) => d ? `<dt>${a}</dt><dd>${h(d)}</dd>` : "";
   const sonraki = x.sonraki_id ? takvimKayitlar.find((y) => y.id === x.sonraki_id) : null;
   const p = pencere(`<div class="detay">
-    <h2><span class="etiket t-${x.tur}">${TUR_AD[x.tur]}</span> ${gunAdi(x.tarih)} ${x.saat ? h(x.saat) : ""}</h2>
+    <h2><span class="etiket t-${gorTur(x)}">${turAd(x)}</span> ${gunAdi(x.tarih)} ${x.saat ? h(x.saat) : ""}</h2>
     <dl>${satir("Tarih", trTarih(x.tarih) + (tatilNotu(x.tarih) ? " (" + tatilNotu(x.tarih) + ")" : ""))}${satir("Saat", x.saat)}${satir("Mahkeme", x.mahkeme)}${satir("Esas no", x.esas_no)}
       ${satir("Müvekkil", x.muvekkil)}${satir("Konu", x.konu)}${satir("Sorumlu", sorumluAd(x))}${satir("Not", x.notlar)}
       ${satir("Durum", { bekliyor: "Bekliyor", tamamlandi: "Tamamlandı", ertelendi: "Ertelendi", iptal: "İptal" }[x.durum])}${satir("Sonuç", x.sonuc)}

@@ -44,7 +44,7 @@ function Kisalt([string]$s, [int]$n) { if (-not $s) { return '' }; $s = ($s -rep
 
 # Okunacak tablolar ve YALNIZCA tutulacak sütunlar
 $ISTENEN = [ordered]@{
-  'public.durusmalar'          = 'iddurusmalar', 'iddavalar', 'tarih', 'saat', 'aciklama'
+  'public.durusmalar'          = 'iddurusmalar', 'iddavalar', 'tarih', 'saat', 'aciklama', 'arakarar'
   'public.ajanda'              = 'idajanda', 'tumgun', 'konu', 'yer', 'baslamatarihi', 'iddurusmalar', 'ekleyenkulid', 'idnotlar', 'idduyurular'
   'public.davalar'             = 'iddavalar', 'mahkemesi', 'dosyano'
   'public.davalarmuvekkiller'  = 'idmuvekkiller', 'iddavalar'
@@ -162,13 +162,15 @@ try {
     $dv = $dava[$x.iddavalar]; $acik = Kisalt $x.aciklama 300   # $d değil: PowerShell'de $d ile $D aynı değişkendir
     $kayitlar.Add([ordered]@{
       kaynak_id = "d:$($x.iddurusmalar)"
-      tur       = $(if ($acik -match 'keşif|kesif') { 'kesif' } else { 'durusma' })
+      # Meşe'de seçilen tür (Duruşma / Keşif / Ön İnceleme / Arabuluculuk…) 'arakarar' sütununda durur
+      tur       = $(if ($x.arakarar -match '^\s*ke[şs][iİıI]f' -or $acik -match 'ke[şs][iİıI]f') { 'kesif' } elseif ($x.arakarar -match '^\s*(arabuluculuk|toplant)') { 'toplanti' } else { 'durusma' })
       tarih     = $x.tarih
       saat      = $(if ($x.saat) { $x.saat.Substring(0, 5) } else { $null })
       mahkeme   = Kisalt $dv.mahkemesi 160
       esas_no   = Kisalt $dv.dosyano 60
       muvekkil  = Kisalt $davaMuv[$x.iddavalar] 160
-      konu      = $acik
+      # Uygulama arabuluculuğu konusundan tanıyıp ayrı renkte gösterir
+      konu      = $(if ($x.arakarar -match '^\s*arabuluculuk' -and $acik -notmatch 'arabuluculuk') { Kisalt ('Arabuluculuk' + $(if ($acik) { " · $acik" })) 300 } else { $acik })
       sorumlu   = Kisalt $davaKul[$x.iddavalar] 100
     })
   }

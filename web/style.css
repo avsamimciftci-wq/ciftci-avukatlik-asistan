@@ -1008,3 +1008,25 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .secenekler.gorev-gun { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .gorev-gun label { display: block; min-width: 0; }
 .gorev-gun span { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 44px; padding: 0 4px; white-space: nowrap; box-sizing: border-box; }
+
+/* ===== 2026-12-24 (22): Duruşma mavi, arabuluculuk mor, keşif yeşil; keşifler günün en altında (Kurucu Avukat) ===== */
+.t-kesif { background: #1f7a3d; color: #fff; }
+.kart.kesif { background: #dcf2e3; border: 2px solid #1f7a3d; border-left-width: 8px; }
+.kart.kesif.soluk { opacity: .75; }
+.kart.kesif .saat, .kart.kesif .baslik { color: #14562a; }
+.kart.kesif .alt { color: #3d5a47; }
+.kart.kesif.bugun-vurgu { box-shadow: 0 2px 10px rgba(31, 122, 61, .25); }
+.bugun-kart .satir.kesif, .bugun-kart.bugun-var .satir.kesif, body.ana-acik .bugun-kart .satir.kesif { background: #1f7a3d; color: #fff; border-top: 0; border-radius: 8px; padding: 5px 8px; margin-top: 4px; }
+.bugun-kart .satir.kesif b, .bugun-kart.bugun-var .satir.kesif b { color: #fff; }
+.bugun-kart .satir.kesif .bk-muv, .bugun-kart.bugun-var .satir.kesif .bk-muv { color: rgba(255,255,255,.88); }
+.t-arabuluculuk { background: #6b3fa0; color: #fff; }
+.kart.arabuluculuk { background: #ece2f8; border: 2px solid #6b3fa0; border-left-width: 8px; }
+.kart.arabuluculuk.soluk { opacity: .75; }
+.kart.arabuluculuk .saat, .kart.arabuluculuk .baslik { color: #4a2878; }
+.kart.arabuluculuk .alt { color: #594a6b; }
+.kart.arabuluculuk.bugun-vurgu { box-shadow: 0 2px 10px rgba(107, 63, 160, .25); }
+.bugun-kart .satir.arabuluculuk, .bugun-kart.bugun-var .satir.arabuluculuk, body.ana-acik .bugun-kart .satir.arabuluculuk { background: #6b3fa0; color: #fff; border-top: 0; border-radius: 8px; padding: 5px 8px; margin-top: 4px; }
+.bugun-kart .satir.arabuluculuk b, .bugun-kart.bugun-var .satir.arabuluculuk b { color: #fff; }
+.bugun-kart .satir.arabuluculuk .bk-muv, .bugun-kart.bugun-var .satir.arabuluculuk .bk-muv { color: rgba(255,255,255,.88); }
+.bk-tur { background: #fff; color: #14562a; font-size: .82em; font-weight: 800; border-radius: 6px; padding: 1px 6px; }
+.satir.arabuluculuk .bk-tur { color: #4a2878; }
