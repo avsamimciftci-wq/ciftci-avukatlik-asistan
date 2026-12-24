@@ -182,7 +182,7 @@ function toast(m, hataMi = false) {
   t.className = "toast" + (hataMi ? " hata" : "");
   t.textContent = m;
   document.body.append(t);
-  setTimeout(() => t.remove(), hataMi ? 4500 : 2500);
+  setTimeout(() => t.remove(), hataMi ? Math.max(4500, m.length * 70) : 2500);
 }
 const hata = (e) => toast(e?.message || String(e), true);
 
@@ -1572,8 +1572,10 @@ async function fotoYukleBuyuk(dosya) {
 let kaydedici = null;
 async function sesKaydi(guncelle = () => {}) {
   if (kaydedici) { kaydedici.stop(); return; }
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("Bu tarayıcı ses kaydını desteklemiyor. Chrome veya Edge ile açın.", true);
+  let akis = null;
   try {
-    const akis = await navigator.mediaDevices.getUserMedia({ audio: true });
+    akis = await navigator.mediaDevices.getUserMedia({ audio: true });
     const tur = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || "";
     const parcalar = [], basla = Date.now();
     kaydedici = new MediaRecorder(akis, tur ? { mimeType: tur } : undefined);
@@ -1592,7 +1594,19 @@ async function sesKaydi(guncelle = () => {}) {
     };
     kaydedici.start();
     guncelle();
-  } catch { toast("Mikrofona izin verilmedi.", true); }
+  } catch (e) {
+    akis?.getTracks().forEach((t) => t.stop());
+    kaydedici = null; guncelle();
+    const ad = e?.name || "";
+    const telefon = matchMedia("(pointer:coarse)").matches;
+    toast(
+      ad === "NotAllowedError" || ad === "SecurityError"
+        ? (telefon ? "Mikrofon izni kapalı. Telefonun Ayarlar › Uygulamalar › Chrome › İzinler › Mikrofon bölümünden ve sitede ⋮ › Site ayarları › Mikrofon'dan 'İzin ver' seçin."
+                   : "Mikrofon izni kapalı. Adres çubuğunun solundaki simgeye basıp Mikrofon'u 'İzin ver' yapın, sonra sayfayı yenileyin.")
+      : ad === "NotFoundError" || ad === "OverconstrainedError" ? "Bu cihazda mikrofon bulunamadı. Bilgisayarda mikrofon/kulaklık takılı olmalı."
+      : ad === "NotReadableError" || ad === "AbortError" ? "Mikrofon başka bir program tarafından kullanılıyor (telefon görüşmesi, Zoom, WhatsApp vb.). Onu kapatıp tekrar deneyin."
+      : "Ses kaydı başlatılamadı: " + (e?.message || ad || "bilinmeyen hata"), true);
+  }
 }
 
 // ---------- Masraf ve avans ----------
