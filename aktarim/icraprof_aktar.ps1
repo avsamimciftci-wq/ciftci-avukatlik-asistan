@@ -14,6 +14,7 @@
     n  hatırlatmalı notlar (icra/dava) g  görevler (duyurular, yapılmamış)
     t  icra takibi düşme tarihi       h  haciz düşme tarihi
     b  tebligat kesinleşme tarihi     y  taahhüt ödeme günü (ödenmemiş)
+    s  zabıt/tensip/karar/rapordan çıkarılan süre (sure_cikar.js, bu makinede okunur)
   Arşivdeki icra dosyalarının kayıtları gönderilmez. Tutar, borçlu/karşı taraf, T.C. no, adres gönderilmez.
 #>
 param([switch]$Kuru, [string]$Klasor = "$env:ProgramData\IcraProfAktarim",
@@ -29,8 +30,9 @@ function Yaz([string]$m) {
   Write-Output $s
   if (-not $Kuru) { Add-Content -Path $gunluk -Value $s -Encoding UTF8 }
 }
+# Yalnızca YAZAN bir program varsa açık sayılır; yedeği okuyan başka program eski yedeğe dönülmesine yol açmasın
 function Acik([string]$yol) {
-  try { $f = [IO.File]::Open($yol, 'Open', 'Read', 'None'); $f.Close(); return $false } catch { return $true }
+  try { $f = [IO.File]::Open($yol, 'Open', 'Read', 'Read'); $f.Close(); return $false } catch { return $true }
 }
 # COPY metin biçimindeki kaçışları çöz
 function Coz([string]$s) {
@@ -106,7 +108,7 @@ try {
     Where-Object { $_.LastWriteTime -lt (Get-Date).AddMinutes(-30) -and -not (Acik $_.FullName) } | Select-Object -First 1
   if (-not $yedek) { throw "$yedekKlasor içinde tamamlanmış yedek bulunamadı." }
   $yas = ((Get-Date) - $yedek.LastWriteTime).TotalDays
-  if ($yas -gt 2) { Yaz ("UYARI: En yeni yedek {0:N0} gün önce alınmış ({1}); İcra Profesörü'nün günlük yedek ayarını kontrol edin." -f $yas, $yedek.Name) }
+  if ($yas -gt 4) { Yaz ("UYARI: En yeni yedek {0:N0} gün önce alınmış ({1}); İcra Profesörü'nün 3 günlük yedek düzenini kontrol edin." -f $yas, $yedek.Name) }
 
   $D = Yedekten-Oku $yedek.FullName
 
@@ -229,12 +231,40 @@ try {
     if ($x.hatirlat -ne 't' -or $x.odendi -eq 't' -or (Arsivde $x.idtakipler) -or -not (Aralikta $x.tarih)) { continue }
     Ekle "y:$($x.idtaahutler)" 'diger' $x.tarih.Substring(0, 10) $null (Dosya $x.idtakipler $null) 'Taahhüt ödeme günü' ''
   }
+  # s: Zabıt, tensip, ara karar, karar ve raporlardan çıkarılan süreler (sure_cikar.js; belge metni gönderilmez)
+  $sureYol = Join-Path $Klasor 'sureler.json'; $node = 'C:\Program Files\nodejs\node.exe'
+  $sureBas = if ($ayar.sure_baslangic) { $ayar.sure_baslangic } else { '2026-12-23' }   # devreye alınmadan önce dolmuş süreler gönderilmez
+  $betik = Join-Path $PSScriptRoot 'sure_cikar.js'
+  if ((Test-Path $node) -and (Test-Path $betik)) {
+    $eskiTercih = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    $c = & $node $betik $yedek.FullName $sureYol 2>&1 | ForEach-Object { "$_" }; $kod = $LASTEXITCODE
+    $ErrorActionPreference = $eskiTercih
+    Yaz ("Süre taraması: " + $(if ($kod) { "UYARI, tamamlanamadı (önceki sonuçlar kullanıldı): " } else { '' }) + ($c -join ' '))
+  } else { Yaz 'UYARI: Süre taraması yapılamadı (Node ya da sure_cikar.js yok).' }
+  if (Test-Path $sureYol) {
+    $gorulenSure = @{}
+    foreach ($b in ((Get-Content $sureYol -Raw -Encoding UTF8 | ConvertFrom-Json).belgeler.PSObject.Properties | Sort-Object { [long]$_.Name })) {
+      $n = 0; $v = $b.Value
+      foreach ($q in @($v.sureler)) {
+        $n++; if (-not $q -or $n -gt 99) { continue }
+        if ($q.son -lt $sureBas -or -not (Aralikta $q.son)) { continue }
+        $tek = "$($v.dava)|$($q.konu)|$($q.son)|$($q.taraf)"; if ($gorulenSure[$tek]) { continue }; $gorulenSure[$tek] = 1
+        $ad = if ($q.konu -eq 'Verilen süre') { 'Verilen süre (konusuna belgeden bakın)' } else { $q.konu }
+        $kime = switch ($q.taraf) { 'davacı' { ', davacıya' } 'davalı' { ', davalıya' } 'taraflar' { ', taraflara' } default { '' } }
+        $not = if ($q.baslangic -eq 'teblig') { 'En erken son gün; tebliğ tarihine göre kontrol edin' } else { 'Kontrol edin' }
+        if ($q.adliTatil) { $not += '; adli tatil uzaması olabilir' }
+        if ($q.takvimEksik) { $not += '; bayram tatilleri hesaba katılmadı' }
+        $bt = ([datetime]::ParseExact($v.tarih, 'yyyy-MM-dd', $null)).ToString('dd.MM.yyyy')
+        Ekle ("s:{0}{1:00}" -f $b.Name, $n) 'kesin_sure' $q.son $null (Dosya $null "$($v.dava)") ("{0}: {1}{2}{3} · {4} {5} · {6}" -f $ad, $q.sure, $(if ($q.kesin) { ' kesin' } else { '' }), $kime, $v.belge, $bt, $not) ''
+      }
+    }
+  }
   $D = $null; [GC]::Collect()
 
   if ($Kuru) {
     Write-Output "Yedek: $($yedek.Name)   Aralık: $bas – $bit"
     $kayitlar | ForEach-Object { [pscustomobject]$_ } | Group-Object tur | ForEach-Object { Write-Output ("  {0,-12} {1}" -f $_.Name, $_.Count) }
-    $KAD = @{ d = 'duruşma'; a = 'ajanda'; n = 'hatırlatmalı not'; g = 'görev'; t = 'takip düşme'; h = 'haciz düşme'; b = 'tebligat kesinleşme'; y = 'taahhüt' }
+    $KAD = @{ d = 'duruşma'; a = 'ajanda'; n = 'hatırlatmalı not'; g = 'görev'; t = 'takip düşme'; h = 'haciz düşme'; b = 'tebligat kesinleşme'; y = 'taahhüt'; s = 'belgeden süre' }
     Write-Output "  Kaynak dağılımı:"
     $kayitlar | ForEach-Object { $_.kaynak_id.Substring(0, 1) } | Group-Object | Sort-Object Count -Descending |
       ForEach-Object { Write-Output ("    {0,-22} {1}" -f $KAD[$_.Name], $_.Count) }

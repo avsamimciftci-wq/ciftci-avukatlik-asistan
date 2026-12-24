@@ -137,7 +137,21 @@ Kurucu Avukat: "iptal" kelimesini kullanma; "aktarımda bulunamadı" de. Yanıtl
   Talimat Tensip Zaptı 3, Ön İnceleme Zaptı 1. Duruşma sayısına göre az; zabıtların çoğu Meşe'ye inmiyor olabilir.
   `durusmalar.arakarar` kısa (ort. 7 karakter), süre bilgisi yok. İçerik okunmadı.
 
+### Yedek saati (2026-12-23, Kurucu Avukatın isteği): 3 günde bir yedek, akşam 19.00
+- Meşe'de saat ayarı yok; `Sun\Diger\PostgreSqlBackup.txt`'te yalnızca `KacGundeBir` / `KacKayittaBir` var. Dosya saatlerine göre
+  sunucu ~20 dakikada bir bakıyor. `aktarim\yedek_saati.ps1` (görev "IcraProf Yedek Saati", 23.12'den başlayarak 3 günde bir 19:00) son yedek tarihini geri alıp
+  yedeği başlatır; geri dönüş: `yedek_saati.ps1 -GeriAl`. Günlük: ProgramData `yedek_saati.txt`.
+- Temizlik + aktarım artık 21:00 ve 06:30. Meşe'nin değiştirilen dosyayı gördüğü ilk akşam (23.12) doğrulanacak.
+
 ## Altyapı
 - Uygulama: https://avsamimciftci-wq.github.io/ciftci-avukatlik-asistan/
 - Supabase projesi: `ciftci-avukatlik` (Frankfurt). Supabase CLI komutlarında `--remote` gerekir; bu makinede `npx supabase login` ile bir kez giriş yapılmalı.
 - Yayın: `git commit-tree HEAD:web -p origin/gh-pages -m "<sürüm>"` → `git push origin <sha>:refs/heads/gh-pages`.
+
+## Belgelerden süre çıkarma (24.12.2026, kuruldu)
+- `sure_cikar.js` her aktarımda yalnız yeni zabıt, tensip, ara karar, karar ve bilirkişi raporlarını bu makinede okur; `sure_kurallari.js` son günü hesaplar. Sonuç `C:\ProgramData\IcraProfAktarim\sureler.json`; belge metni saklanmaz ve gönderilmez.
+- Takvime `s:<belge no><sıra>` kimliğiyle, `kesin_sure` türünde gider. 23.12.2026 öncesinde dolmuş süreler gönderilmez. Tebliğle başlayanlarda tarih en erken son gündür; tebliğ tarihine göre kontrol gerekir.
+- Süre taraması aksarsa duruşma aktarımı sürer, günlüğe UYARI yazılır.
+
+## Yedek saati düzeltmesi (24.12.2026)
+- `yedek_saati.ps1` işe yaramadı: Meşe sunucusu ayar dosyasını çalışırken okumuyor, yedek bitince hafızasındaki değerleri (1/1) geri yazıyor. Yedek 00.16 civarında başlıyor. Sıklık Meşe ekranından ayarlanacak (3 günde bir); eski "IcraProf Yedek Saati" görevi sonra kaldırılacak. Yukarıdaki 19.00 anlatımı geçersizdir.

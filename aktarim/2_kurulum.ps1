@@ -4,10 +4,10 @@
     powershell -ExecutionPolicy Bypass -File .\2_kurulum.ps1
   Yaptıkları:
     1. C:\ProgramData\IcraProfAktarim klasörünü açar (yalnızca SYSTEM ve Yöneticiler erişir),
-       yedek_temizle.ps1 ve icraprof_aktar.ps1'i oraya kopyalar.
+       yedek_saati.ps1, yedek_temizle.ps1 ve icraprof_aktar.ps1'i oraya kopyalar.
     2. ayar.json'daki AKTARIM_ANAHTARI'nı korur. Anahtar yoksa yalnızca -YeniAnahtar verilirse yenisini üretir
        (yeni anahtar Supabase'deki sırrı değiştirir; başka makinede kurulu aktarım varsa onu bozar).
-    3. Görev Zamanlayıcı'ya "IcraProf Yedek ve Takvim" görevini ekler: her gün 02:00 ve 06:30'da
+    3. Görev Zamanlayıcı'ya "IcraProf Yedek ve Takvim" görevini ekler: her gün 21:00 ve 06:30'da
        (SYSTEM hesabıyla, oturum açık olmasa da) önce eski yedekleri siler, sonra takvimi aktarır.
     4. AKTARIM_ANAHTARI sırrını Supabase'e tanımlar (-YeniAnahtar ya da -SirriYenile ile) ve ilk aktarımı yapar.
   Yeniden çalıştırılabilir.
@@ -42,7 +42,8 @@ if ($anahtarVar -and $YeniAnahtar) {
 
 New-Item -ItemType Directory -Force $hedef | Out-Null
 & icacls $hedef /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'icraprof_aktar.ps1'), (Join-Path $PSScriptRoot 'yedek_temizle.ps1') $hedef -Force
+Copy-Item (Join-Path $PSScriptRoot 'icraprof_aktar.ps1'), (Join-Path $PSScriptRoot 'yedek_temizle.ps1'), (Join-Path $PSScriptRoot 'yedek_saati.ps1'),
+  (Join-Path $PSScriptRoot 'sure_cikar.js'), (Join-Path $PSScriptRoot 'sure_kurallari.js') $hedef -Force
 
 $anahtar = if ($anahtarVar) { $eski.aktarim_anahtari } else {
   $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
@@ -66,14 +67,16 @@ $islemler = @(
   (New-ScheduledTaskAction -Execute $ps -Argument "$arg `"$hedef\yedek_temizle.ps1`""),
   (New-ScheduledTaskAction -Execute $ps -Argument "$arg `"$hedef\icraprof_aktar.ps1`"")
 )
-$tetikler = @((New-ScheduledTaskTrigger -Daily -At '02:00'), (New-ScheduledTaskTrigger -Daily -At '06:30'))
+$tetikler = @((New-ScheduledTaskTrigger -Daily -At '21:00'), (New-ScheduledTaskTrigger -Daily -At '06:30'))
 $kim = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 $ayarlar = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName 'IcraProf Yedek ve Takvim' -Action $islemler -Trigger $tetikler -Principal $kim -Settings $ayarlar `
   -Description 'Yeni İcra Profesörü yedeği sağlamsa öncekileri siler; ardından takvimi Büro Asistanına aktarır.' -Force | Out-Null
 
+# 'IcraProf Yedek Saati' görevi artık kurulmaz: Meşe sunucusu ayar dosyasını çalışırken okumuyor (24.12.2026). Yedek sıklığı Meşe ekranından ayarlanır.
+
 Write-Host ""
-Write-Host "Kurulum tamam. Görev: 'IcraProf Yedek ve Takvim' (her gün 02:00 ve 06:30)." -ForegroundColor Green
+Write-Host "Kurulum tamam. Görev: 'IcraProf Yedek ve Takvim' (her gün 21:00 ve 06:30)." -ForegroundColor Green
 Write-Host "Günlükler: $hedef\yedek_temizlik.txt ve $hedef\gunluk.txt"
 
 # Sunucu sırrı: bu kullanıcının Supabase girişiyle (npx supabase login yapılmış olmalı). Anahtar ekrana yazılmaz.

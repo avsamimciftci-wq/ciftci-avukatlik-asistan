@@ -1,0 +1,21 @@
+// Çalıştırma: node --test aktarim/sure_kurallari.test.js   (metinler uydurmadır)
+const test = require("node:test"), a = require("node:assert/strict"); const { sonGun, sureleriBul } = require("./sure_kurallari.js");
+const sg = (...x) => sonGun(...x).tarih, tek = (m, t) => { const r = sureleriBul(m, t); a.equal(r.length, 1, JSON.stringify(r)); return r[0]; };
+test("iki hafta aynı güne denk gelir", () => a.equal(sg("2026-12-23", 2, "hafta"), "2027-01-06"));
+test("ilk gün sayılmaz", () => a.equal(sg("2026-12-21", 7, "gün"), "2026-12-28"));
+test("hafta sonu pazartesiye uzar", () => a.equal(sg("2026-12-23", 3, "gün"), "2026-12-28"));
+test("yılbaşı cumaya denk gelirse pazartesiye uzar", () => a.equal(sg("2026-12-18", 2, "hafta"), "2027-01-04"));
+test("bayram", () => a.equal(sg("2026-05-13", 2, "hafta"), "2026-06-01"));
+test("ay sonu", () => a.equal(sg("2027-01-31", 1, "ay"), "2027-03-01"));
+test("adli tatil yalnızca işaretlenir", () => { const r = sonGun("2026-07-15", 2, "hafta"); a.equal(r.tarih, "2026-07-29"); a.ok(r.adliTatil); });
+test("delil, kesin, tefhim", () => { const r = tek("Davacı vekiline delillerini bildirmesi için 2 (iki) haftalık kesin süre verilmesine,", "zapt"); a.deepEqual([r.konu, r.miktar, r.birim, r.kesin, r.taraf, r.baslangic], ["Delil bildirme süresi", 2, "hafta", true, "davacı", "tefhim"]); });
+test("rapora itiraz zabıttan hesaplanmaz", () => a.equal(sureleriBul("Bilirkişi raporunun taraflara tebliğine, tebliğden itibaren iki hafta içinde itirazlarını bildirmelerine", "zapt").length, 0));
+test("istinaf", () => { const r = tek("Kararın tebliğ tarihinden itibaren iki hafta içinde istinaf yolu açık olmak üzere karar verildi.", "karar"); a.equal(r.konu, "İstinaf süresi"); a.equal(r.baslangic, "teblig"); });
+test("tanık", () => a.equal(tek("Tanık listesini sunmak üzere davalı vekiline bir hafta süre verilmesine", "zapt").konu, "Tanık bildirme süresi"));
+test("tensipte başlangıç tebliğ sayılır", () => a.equal(tek("Davacıya eksik gider avansını yatırması için iki haftalık kesin süre verilmesine", "tensip").baslangic, "teblig"));
+test("duruşmadan önceye dönük süre alınmaz", () => a.equal(sureleriBul("Duruşma gününden iki hafta içinde önce gelinmesine", "zapt").length, 0));
+test("tarih ve yaş süre sayılmaz", () => a.equal(sureleriBul("Dosya 2026/12 gün 12.10.2026 olup davacı 5 aylık hamiledir", "zapt").length, 0));
+test("iki ayrı süre", () => a.equal(sureleriBul("Davacıya delillerini sunması için iki hafta süre verilmesine. Davalıya tanık bildirmesi için 1 hafta kesin süre verilmesine.", "zapt").length, 2));
+test("numaralı ara kararlar karışmaz", () => { const r = sureleriBul("1-Davacıya tanık bildirmesi için iki hafta kesin süre verilmesine, 2-Davalıya gider avansını yatırması için 1 hafta süre verilmesine, 3-Bu nedenle duruşmanın bırakılmasına", "zapt"); a.deepEqual(r.map((x) => [x.konu, x.taraf, x.kesin]), [["Tanık bildirme süresi", "davacı", true], ["Gider / delil avansı yatırma süresi", "davalı", false]]); });
+test("süre kelimesi olmadan", () => a.equal(tek("Delillerini sunması için davalıya iki haftalık kesin mehil verilmesine", "zapt").kesin, true));
+test("cevaba cevap atlanır", () => a.equal(sureleriBul("Cevap dilekçesinin tebliğinden itibaren iki hafta içinde cevaba cevap dilekçesi verebileceğinin ihtarına", "tensip").length, 0));
