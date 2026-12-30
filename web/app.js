@@ -232,7 +232,43 @@ function git(hedef) {
   if (location.hash.slice(1) === hedef) yonlendir(); else location.hash = hedef;
 }
 window.git = git;
+// ---------- Uygulama her girişte ana ekranla açılır ----------
+// Bildirime dokunarak gelinmişse adresin sonunda "-b" vardır (sw.js koyar): o zaman bildirimin ekranı açılır
+let bildirimdenAn = 0, disariAn = 0, paylasimda = false;
+const yazilanlar = new Set(); // elle doldurulan form alanları
+const adresYaz = (ekran) => history.replaceState(null, "", location.pathname + location.search + (ekran ? "#" + ekran : ""));
+function bildirimIsareti() {
+  if (!location.hash.endsWith("-b")) return false;
+  bildirimdenAn = Date.now();
+  adresYaz(location.hash.slice(1, -2));
+  return true;
+}
+// Uygulamanın içinden açılan kamera, dosya seçme, arama, WhatsApp, harita vb.: dönünce aynı ekranda kalınır
+const disariCikiyor = () => { disariAn = Date.now(); };
+document.addEventListener("click", (e) => { if (e.target.closest?.('input[type=file], a[target=_blank], a[href^="tel:"], a[href^="mailto:"], a[href^="https://wa.me/"]')) disariCikiyor(); }, true);
+{ const ac = window.open; window.open = (...a) => { disariCikiyor(); return ac.apply(window, a); }; }
+if (navigator.share) {
+  const paylas = navigator.share.bind(navigator);
+  navigator.share = async (v) => { paylasimda = true; try { return await paylas(v); } finally { paylasimda = false; disariCikiyor(); } };
+}
+document.addEventListener("input", (e) => { if (e.target.id !== "mesaj" && e.target.closest?.("form, .perde, .sb-foto-on")) yazilanlar.add(e.target); }, true);
+function yarimIsVar() {
+  for (const a of yazilanlar) if (!a.isConnected) yazilanlar.delete(a);
+  return !!kayit || !!SB.duzen || !!$(".sb-foto-on") || [...yazilanlar].some((a) => a.value);
+}
+let gizlenmeAyri = false; // arka plana, uygulamanın içinden bir şey açıldığı için mi geçildi?
+function arkaPlanaGecti() { gizlenmeAyri = paylasimda || Date.now() - disariAn < 5000; }
+// Arka plandan dönüş: telefonda ana ekrana geçer. Geçtiyse true. Bilgisayarda pencere değiştirmek ekranı değiştirmez
+function donusteAnaEkran() {
+  const ayri = gizlenmeAyri; gizlenmeAyri = false;
+  if (ayri || !S.kisi || !matchMedia("(pointer:coarse)").matches) return false;
+  if (location.hash.endsWith("-b") || Date.now() - bildirimdenAn < 3000 || yarimIsVar()) return false;
+  if (["", "ana"].includes(location.hash.slice(1))) return false;
+  adresYaz(""); yonlendir();
+  return true;
+}
 function yonlendir() {
+  bildirimIsareti();
   clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
   document.body.classList.remove("sohbet-acik", "sohbet-ozel", "ana-acik", "tek-ekran", "ek-acik", "buro-acik", "sohbet-liste-acik");
   sesIptal(); sesDurdur(); // ekrandan çıkınca ses kaydı gönderilmeden bırakılır, çalan ses durur
@@ -1717,7 +1753,7 @@ async function kisiGonder(secince = (ad, tel) => ozelGonder("kisi", ad, { ad, te
   const gonder = async (ad, tel) => { try { await secince(ad, tel); p.remove(); } catch (er) { hata(er); } };
   $("#f", p).onsubmit = (e) => { e.preventDefault(); gonder(e.target.ad.value.trim(), e.target.tel.value.trim()); };
   if (rehberVar) $("#rehber-sec", p).onclick = async () => {
-    try { const [c] = await navigator.contacts.select(["name", "tel"], { multiple: false }); if (c?.tel?.[0]) gonder(c.name?.[0] || c.tel[0], c.tel[0]); }
+    try { disariCikiyor(); const [c] = await navigator.contacts.select(["name", "tel"], { multiple: false }); if (c?.tel?.[0]) gonder(c.name?.[0] || c.tel[0], c.tel[0]); }
     catch (er) { if (er?.name !== "AbortError") hata(er); }
   };
   try {
@@ -2545,9 +2581,10 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !DEM
     if (String(e.data.sayfa || "").startsWith("sohbet") && ekran === "sohbet") { if ($("#sohbet")) sohbetYenile(); else sohbetListeYenile().catch(() => {}); }
     else if (!ekran || ekran === "ana") anaEkran();
   });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { navigator.serviceWorker.controller?.postMessage({ tip: "temizle" }); surumDenetle(); onePlanaGeldi(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { navigator.serviceWorker.controller?.postMessage({ tip: "temizle" }); surumDenetle(); } });
   surumDenetle();
 }
+document.addEventListener("visibilitychange", () => { if (document.hidden) arkaPlanaGecti(); else if (!donusteAnaEkran() && !DEMO) onePlanaGeldi(); });
 // Uygulama öne gelince ekran beklemeden yenilenir: yeni mesaj sayısı ve yanıp sönen uyarılar hemen görünür
 function onePlanaGeldi() {
   if (!S.kisi) return;
@@ -2569,6 +2606,7 @@ async function surumDenetle() {
     if (s !== acilisSurumu) {
       const kayit = await navigator.serviceWorker?.getRegistration();
       await kayit?.update().catch(() => {});
+      if (location.hash.length > 1 && !location.hash.endsWith("-b")) adresYaz(location.hash.slice(1) + "-b"); // güncelleme, açık ekranı değiştirmesin
       location.reload();
     }
   } catch {} finally { surumDenetleniyor = false; }
@@ -2578,7 +2616,10 @@ if (DEMO) {
   s.src = "demo.js";
   s.onload = demoBaslat;
   document.head.append(s);
-} else baslat();
+} else {
+  if (!bildirimIsareti() && location.hash.length > 1) adresYaz(""); // önceki açılıştan kalan ekran değil, ana ekran
+  baslat();
+}
 
 // Ekran görüntüsü / tanıtım için: ?demo&rol=kurucu doğrudan girer
 async function demoBaslat() {
