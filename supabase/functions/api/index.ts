@@ -749,19 +749,6 @@ async function isle(g: any, ip: string): Promise<unknown> {
       for (const x of bk ?? []) if (x.kisi_id && x.kisi_id !== ben.id) al(x.kisi_id).iletildi_at ??= x.ulasti_at;
       return { gonderildi_at: m.created_at, kisiler };
     }
-    case "sohbet_durt": {
-      // Okunmamış özel mesaj için bildirimi yeniden gönderir (yalnız mesajı yazan; 2 dakikada bir)
-      const id = idMi(g.id);
-      const { data: m } = await db.from("sohbet").select("kisi_id, alici_id, metin, tur").eq("id", id).maybeSingle();
-      if (!m || m.kisi_id !== ben.id || !m.alici_id || (m.tur === "metin" && !m.metin)) throw new Hata("Mesaj bulunamadı.", 404);
-      const { data: o } = await db.from("ozel_okuma").select("son_id").eq("kisi_id", m.alici_id).eq("karsi_id", ben.id).maybeSingle();
-      if ((o?.son_id ?? 0) >= id) throw new Hata("Bu mesaj zaten okundu.");
-      const { data: s } = await db.from("bildirim_kayit").select("at").eq("mesaj_id", id).eq("durtme", true).order("id", { ascending: false }).limit(1);
-      if (s?.length && Date.now() - Date.parse(s[0].at) < 2 * 60000) throw new Hata("Az önce dürttünüz. 2 dakika sonra tekrar deneyin.");
-      const gonderilen = await bildir([m.alici_id], `🔔 ${ben.ad} sizi bekliyor`, "Okunmamış mesajınız var",
-        { sayfa: `sohbet-${ben.id}`, mesaj_id: id, durt: true });
-      return { gonderilen };
-    }
     // ----- WhatsApp gibi: yıldızlı mesajlar ve sohbette arama -----
     case "sohbet_yildiz": {
       const mesaj_id = idMi(g.id);

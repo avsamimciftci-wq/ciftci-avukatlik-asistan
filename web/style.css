@@ -276,10 +276,6 @@ body.sohbet-acik main { padding: 8px 10px 150px; }
 .sb-bilgi-satir b { flex: 1; min-width: 0; font-weight: 600; }
 .sb-bilgi-satir > span:last-child { color: var(--soluk); font-size: 15px; white-space: nowrap; }
 .sb-bilgi-tik { flex: none; width: 24px; } .sb-bilgi-tik .sb-tik { font-size: 16px; } .sb-bilgi-tik .sb-tik.okundu { color: #1d8fc4; }
-/* Okunmamış özel mesajın altında: bildirim durumu + Dürt */
-.sb-durt { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 6px 4px 10px auto; max-width: 92%; font-size: 12.5px; line-height: 1.35; color: var(--soluk); text-align: right; }
-.sb-durt button { flex: none; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 20px; background: #b45309; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.sb-durt button:disabled { opacity: .5; }
 .sb-silindi { font-style: italic; opacity: .65; }
 .sb-balon.resimli { padding: 3px 3px 5px; }
 .sb-resim { display: block; max-width: 100%; width: 260px; max-height: 340px; object-fit: cover; border-radius: 8px; cursor: pointer; background: rgba(0,0,0,.06); min-height: 120px; }
@@ -1117,7 +1113,7 @@ body.ana-acik .mesaj-serit ~ .kutular .kutu.r-sohbet .ik { display: none; }
 .sb-secim-alt { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--kart); box-shadow: 0 -2px 10px rgba(0,0,0,.12); }
 .sb-secim-alt button { width: 100%; min-height: 54px; border: 0; border-radius: 14px; background: #b3261e; color: #fff; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
 .sb-secim-alt button:disabled { opacity: .45; }
-body.sb-secim .sb-yazma, body.sb-secim .sb-asagi, body.sb-secim .sb-ozel-uyari, body.sb-secim .sb-durt { visibility: hidden; }
+body.sb-secim .sb-yazma, body.sb-secim .sb-asagi, body.sb-secim .sb-ozel-uyari, body.sb-secim .sb-gitmedi, body.sb-secim .sb-ekip { visibility: hidden; }
 body.sb-secim .sb-balon { cursor: pointer; }
 .sb-sec-daire { display: none; }
 body.sb-secim .sb-sec-daire { display: flex; align-items: center; justify-content: center; position: absolute; top: 50%; right: -42px; width: 26px; height: 26px; margin-top: -13px; box-sizing: border-box; border-radius: 50%; border: 2px solid #8696a0; background: #fff; color: #fff; font-size: 16px; font-weight: 800; line-height: 1; }
@@ -1125,50 +1121,10 @@ body.sb-secim .sb-balon.benim .sb-sec-daire { right: auto; left: -42px; }
 body.sb-secim .sb-balon.secili { box-shadow: 0 0 0 3px #00a884; }
 body.sb-secim .sb-balon.secili .sb-sec-daire { background: #00a884; border-color: #00a884; }
 
-/* ---------- Sohbetler listesi (WhatsApp ana ekranı gibi) ---------- */
-body.sohbet-liste-acik .ust { background: var(--wa-baslik); box-shadow: none; }
-body.sohbet-liste-acik .ust h1 { color: #fff; }
-.sbl { display: flex; align-items: center; gap: 12px; padding: 11px 14px; color: var(--yazi); text-decoration: none; min-height: 72px; box-sizing: border-box; }
-.sbl:active { background: rgba(0,0,0,.06); }
-.sbl-resim { position: relative; flex: none; display: inline-flex; }
-.sbl-resim .sb-grup-avatar { width: 50px; height: 50px; }
-.sbl-orta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.sbl-orta b { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sbl-orta small { font-size: 14.5px; color: var(--soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sbl-sag { flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding-top: 4px; }
-.sbl-sag small { font-size: 12.5px; color: var(--soluk); }
-.sbl.yeni .sbl-orta small { color: var(--yazi); font-weight: 600; }
-.sbl.yeni .sbl-sag small { color: #008069; font-weight: 700; }
-.sbl-rozet { min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: #1a8f4a; color: #fff; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
-/* Ekip Sohbeti açılışı: üstte grup kartı, altında ekip kartları (WhatsApp · özel mesaj · Ara); tek ekrana sığar */
-body.sohbet-liste-acik main { box-sizing: border-box; display: flex; flex-direction: column; gap: 7px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); overflow-y: auto; }
-.sb-liste-grup { flex: none; }
-.sb-liste-grup .sbl { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.06); padding: 9px 14px; min-height: 66px; }
 .ek-nokta { display: inline-block; width: 11px; height: 11px; margin-left: 7px; border-radius: 50%; background: #25d366; vertical-align: 1px; }
-body.sohbet-liste-acik main { overflow-x: hidden; }
-.sb-liste { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
-.sb-liste-uyeler.uyeler-tek { flex: 1; min-height: 0; }
-.sb-liste-uyeler .ek-satir { border-radius: 14px; }
-/* Grup kartı: üstte ekibin çizgi film logosu, altta ortada en büyük yazıyla ad */
-.sb-liste-grup .sbg { position: relative; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; height: 112px; padding: 0 14px 7px; }
-.sbg-ad { position: relative; font-size: 26px; font-weight: 800; line-height: 1.2; text-shadow: 0 0 4px var(--kart), 0 0 4px var(--kart), 0 0 8px var(--kart), 0 0 8px var(--kart); }
-.sbg .sbl-rozet { position: absolute; right: 12px; top: 12px; }
-.uyeler-tek.sb-liste-uyeler .ek-bilgi b { font-size: calc(15.5px * min(var(--o), 1)); }
-.uyeler-tek.sb-liste-uyeler .ek-bilgi span { font-size: calc(13px * min(var(--o), 1)); }
-.uyeler-tek.sb-liste-uyeler .ek-bilgi .ek-eposta { font-size: calc(12.5px * min(var(--o), 1)); }
-.uyeler-tek.sb-liste-uyeler.iki-satir .ek-bilgi b { font-size: max(13.5px, 15.5px * min(var(--o), 1)); }
-/* Kısa ekranlı telefon: grup kartı alçalır, yer üyelere kalır */
-@media (max-height: 700px) {
-  .sb-liste-grup .sbg { height: 84px; min-height: 0; padding-bottom: 4px; }
-  .sbg-ad { font-size: 23px; }
-  .sbg .sbl-rozet { top: 8px; }
-}
 
 /* ===== 2026-12-30: Ekip Sohbeti logosu: ekibin çizgi film resmi (icons/ekip-logo.svg, kendi içinde hareketli) ===== */
 .ekip-logo { display: block; aspect-ratio: 284 / 129; height: auto; }
-.sb-liste-grup .sbg { flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; height: auto; padding: 8px 14px 6px; }
-.sbg .ekip-logo { width: min(100%, 33dvh); border-bottom: 2px solid #c8942f; }
-.sbg-ad { margin-top: 2px; }
 body.ana-acik .kutu.r-sohbet { gap: 3px !important; padding-top: 5px; padding-bottom: 5px; }
 body.ana-acik .kutu.r-sohbet .ekip-logo { height: clamp(53px, 9.3dvh, 87px); width: auto; }
 .sb-baslik:has(.sb-grup-avatar .ekip-logo) { gap: 6px; }
@@ -1177,17 +1133,35 @@ body.ana-acik .kutu.r-sohbet .ekip-logo { height: clamp(53px, 9.3dvh, 87px); wid
 .sb-grup-avatar:has(.ekip-logo) { width: 44px; height: 44px; background: #fffaf0; overflow: hidden; }
 .sb-grup-avatar .ekip-logo { width: 88px; height: 40px; margin-left: 12px; max-width: none; border-radius: 0; object-fit: cover; flex: none; margin-top: 8px; }
 @media (max-height: 700px) {
-  .sb-liste-grup .sbg { height: auto; padding: 5px 14px 3px; }
-  .sbg .ekip-logo { width: 158px; }
-  .sbg-ad { margin-top: 0; }
   body.ana-acik .kutu.r-sohbet { gap: 1px !important; padding-top: 3px; padding-bottom: 3px; }
   body.ana-acik .kutu.r-sohbet .ekip-logo { height: 45px; }
 }
-/* Üye kartları ve WhatsApp · özel mesaj · Ara tuşları daha küçük (Kurucu Avukat, 2026-12-30) */
-.uyeler-tek.sb-liste-uyeler.iki-satir .ek-satir { max-height: 112px; row-gap: calc(5px * min(var(--o), 1.2)); padding-top: calc(6px * min(var(--o), 1.2)); padding-bottom: calc(6px * min(var(--o), 1.2)); }
-.uyeler-tek.sb-liste-uyeler.iki-satir .ek-tus, .uyeler-tek.sb-liste-uyeler.iki-satir .ek-tuslar.uclu .ek-tus { height: max(27px, 30px * min(var(--o), 1.05)); border-radius: 10px; font-size: 12px; }
-.uyeler-tek.sb-liste-uyeler.iki-satir .ek-tus svg, .uyeler-tek.sb-liste-uyeler.iki-satir .ek-tuslar.uclu .ek-tus svg { width: 15px; height: 15px; }
-.uyeler-tek.sb-liste-uyeler.iki-satir .ek-tuslar.uclu .ek-tus.msj .ozel-logo { width: 25px; height: 25px; }
 /* Büyüyen logo sığsın: ana ekranda her satır en az içeriği kadar yüksek, kalan yer eşit paylaşılır */
 body.ana-acik .kutular { grid-auto-rows: minmax(min-content, 1fr); }
-.uyeler-tek.sb-liste-uyeler.iki-satir .ek-satir .avatar { width: calc(42px * min(var(--o), 1.1)) !important; height: calc(42px * min(var(--o), 1.1)) !important; font-size: 15px !important; }
+
+/* ===== Ekip Sohbeti'nin en üstünde ekibin satırları: başlığın altında sabit durur (Kurucu Avukat, 2026-12-30) ===== */
+.sb-ekip { position: sticky; top: var(--sb-ust, 60px); z-index: 4; margin: -8px -10px 8px; padding: 5px 8px 6px; max-height: 45dvh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 4px; background: var(--sb-duvar); box-shadow: 0 3px 8px rgba(0,0,0,.14); }
+.sb-ekip .ek-satir { flex: none; max-height: none; padding: 4px 8px; gap: 9px; border-radius: 12px; }
+.sb-ekip .ek-satir .avatar { width: 36px !important; height: 36px !important; font-size: 13px !important; cursor: pointer; }
+.sb-ekip .ek-bilgi { cursor: pointer; }
+.sb-ekip .ek-bilgi b { font-size: 14.5px; line-height: 1.25; }
+.sb-ekip .ek-bilgi span { font-size: 11.5px; }
+.sb-ekip .ek-bilgi .ek-eposta { display: none; }
+.sb-ekip .ek-tuslar { gap: 6px; }
+.sb-ekip .ek-tus { width: 42px; height: 34px; border-radius: 10px; }
+.sb-ekip .ek-tus svg { width: 19px; height: 19px; }
+.sb-ekip .ek-tus.msj .ozel-logo { width: 27px; height: 27px; }
+.sb-ekip .ozel-rozet { top: -4px; right: -4px; }
+/* Telefonda yazarken satırlar gizlenir (yeri durur, mesajlar kaymaz); özel mesaj şeridi yalnız o zaman görünür */
+body.sb-yaziliyor .sb-ekip { visibility: hidden; }
+body:not(.sb-yaziliyor) .sb-ozel-uyari { display: none; }
+/* Mesaja atlayınca mesaj başlığın ve satırların altında kalmasın */
+body.sohbet-acik .sb-balon, body.sohbet-acik .sb-ayrac, body.sohbet-acik .sohbet-gun { scroll-margin-top: calc(var(--sb-ust, 60px) + var(--sb-ekip, 0px) + 8px); }
+body.sohbet-ozel .sb-balon, body.sohbet-ozel .sb-ayrac, body.sohbet-ozel .sohbet-gun { scroll-margin-top: calc(var(--sb-ust, 60px) + 8px); }
+.sb-gitmedi { margin: 6px 4px 10px auto; max-width: 92%; font-size: 12.5px; color: var(--soluk); text-align: right; }
+@media (max-width: 374px), (max-height: 700px) {
+  .sb-ekip .ek-satir { padding: 2px 7px; }
+  .sb-ekip .ek-satir .avatar { width: 32px !important; height: 32px !important; }
+  .sb-ekip .ek-tus { width: 38px; height: 31px; }
+}
