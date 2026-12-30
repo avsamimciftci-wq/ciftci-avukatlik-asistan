@@ -277,7 +277,7 @@ function yonlendir() {
   SB.ozelSil = 0; secimBitir(); saklananBirak();
   SB.ile = null; SB.ekranNo = (SB.ekranNo || 0) + 1; window.onscroll = null; window.onresize = null;
   const m = $("#icerik"); if (m) m.style.height = "";
-  $$(".perde, .sb-foto-on, .sb-tam-ekran").forEach((p) => p.remove());
+  $$(".perde, .sb-foto-on, .sb-tam-ekran, .pdf-ekran").forEach((p) => p.remove());
   if (!S.kisi) return;
   if (S.kapi) return bildirimKapisi();
   ekipLogoAl();
@@ -1417,7 +1417,7 @@ function sohbetCiz(zorla = false) {
   for (const img of $$("[data-resim]", k)) dosyaAdresi(img.dataset.resim).then((a) => { img.src = a; img.onclick = (e) => { e.stopPropagation(); resimGoster(a, fotoAdi(img.dataset.resim), !SB.ile); }; }).catch(() => {});
   sesBagla(k);
   $$("[data-tepki]", k).forEach((b) => b.onclick = (e) => { e.stopPropagation(); tepkileriGoster(+b.dataset.tepki); });
-  $$("[data-dosya]", k).forEach((a) => a.onclick = (e) => { e.preventDefault(); SB.ile ? ozelDosyaAc(a.dataset.dosya) : dosyaAc(a.dataset.dosya); });
+  $$("[data-dosya]", k).forEach((a) => a.onclick = (e) => { e.preventDefault(); SB.ile ? ozelDosyaAc(a.dataset.dosya, $("b", a)?.textContent) : dosyaAc(a.dataset.dosya); });
   $$("[data-sb-kaydet]", k).forEach((b) => b.onclick = (e) => { e.stopPropagation(); const x = SB.mesajlar.find((m) => String(m.id) === b.dataset.sbKaydet); if (x) mesajKaydet(x); });
   ozelMesajBagla(k);
   $$("[data-git]", k).forEach((a) => a.onclick = (e) => { e.stopPropagation(); const hedef = $(`[data-mid="${a.dataset.git}"]`, k); if (hedef) { hedef.scrollIntoView({ block: "center", behavior: "smooth" }); hedef.classList.add("parla"); setTimeout(() => hedef.classList.remove("parla"), 1600); } });
@@ -1926,8 +1926,71 @@ async function sohbetUyeleri() {
     window.addEventListener("resize", sigdir);
   } catch (e) { hata(e); }
 }
-// Özel yazışmadaki resim ve video uygulamanın içinde, kaydetme tuşu olmadan açılır; diğer belgeleri yalnız telefonun kendi görüntüleyicisi açabilir
-async function ozelDosyaAc(yol) {
+// Tam ekran açılan ek, telefonun geri tuşuyla da kapanır (yazışmadan çıkılmaz: çıkılsaydı okunmuş mesaj ekrandan silinirdi)
+function geriyleKapat(p, bitince = () => {}) {
+  let kapaniyor = false;
+  history.pushState({ katman: 1 }, "");
+  window.addEventListener("popstate", () => { p.remove(); bitince(); }, { once: true });
+  return () => { if (!kapaniyor) { kapaniyor = true; history.back(); } };
+}
+// Özel yazışmadaki PDF: uygulamanın içinde sayfa sayfa çizilir, telefona inmez ve kaydedilemez (Kurucu Avukat, 2026-12-30)
+let pdfKutuphane;
+async function pdfGoster(yol, ad) {
+  const p = document.createElement("div");
+  p.className = "pdf-ekran";
+  p.innerHTML = `<div class="pdf-ust"><button class="pdf-kapat">‹ Geri</button><b>${h(ad)}</b><button data-z="-1" aria-label="Küçült" disabled>−</button><button data-z="1" aria-label="Büyüt" disabled>+</button></div>
+    <div class="pdf-govde"><div class="pdf-durum">Belge açılıyor…</div></div>`;
+  p.oncontextmenu = (e) => e.preventDefault();
+  document.body.append(p);
+  const govde = $(".pdf-govde", p);
+  let gorev, gozcu;
+  $(".pdf-kapat", p).onclick = geriyleKapat(p, () => { gozcu?.disconnect(); gorev?.destroy(); });
+  try {
+    const veri = await (await dosyaBlob(await dosyaAdresi(yol))).arrayBuffer();
+    pdfKutuphane ??= import("./pdfjs/pdf.min.mjs").catch((e) => { pdfKutuphane = null; throw e; });
+    const k = await pdfKutuphane;
+    if (!p.isConnected) return;
+    k.GlobalWorkerOptions.workerSrc = "pdfjs/pdf.worker.min.mjs";
+    gorev = k.getDocument({ data: veri, standardFontDataUrl: new URL("pdfjs/standard_fonts/", location.href.split("#")[0]).href, isEvalSupported: false });
+    const belge = await gorev.promise, BOY = [1, 1.5, 2, 3];
+    const oranlar = [];
+    for (let i = 1; i <= belge.numPages; i++) { const v = (await belge.getPage(i)).getViewport({ scale: 1 }); oranlar.push([v.width, v.height]); }
+    if (!p.isConnected) return;
+    let kat = 0;
+    // Yalnız ekrana yakın sayfalar çizilir, uzaklaşan sayfanın belleği boşaltılır (uzun belge telefonu yormasın)
+    const ciz = async (d) => {
+      if (d.is) return;
+      const c = document.createElement("canvas"), sayfa = await belge.getPage(+d.dataset.s);
+      if (!d.isConnected || !d.yakin || d.is) return;
+      const [en, boy] = oranlar[d.dataset.s - 1];
+      const olcek = Math.min(d.clientWidth * Math.min(3, Math.max(2, devicePixelRatio || 1)) / en, Math.sqrt(8e6 / (en * boy)));
+      const v = sayfa.getViewport({ scale: olcek });
+      c.width = Math.floor(v.width); c.height = Math.floor(v.height);
+      const is = d.is = sayfa.render({ canvasContext: c.getContext("2d"), viewport: v });
+      try { await is.promise; if (d.is === is) d.replaceChildren(c); } catch { if (d.is === is) d.is = null; }
+    };
+    const bosalt = (d) => { d.is?.cancel(); d.is = null; const c = $("canvas", d); if (c) { c.width = c.height = 0; c.remove(); } };
+    const diz = () => {
+      const yer = govde.scrollHeight > govde.clientHeight ? (govde.scrollTop + govde.clientHeight / 2) / govde.scrollHeight : 0;
+      gozcu?.disconnect(); $$(".pdf-sayfa", govde).forEach(bosalt);
+      const en = Math.min(govde.clientWidth - 16, 900) * BOY[kat];
+      govde.innerHTML = oranlar.map(([a, b], i) => `<div class="pdf-sayfa" data-s="${i + 1}" style="width:${en}px;height:${en * b / a}px"></div>`).join("");
+      if (yer) govde.scrollTop = yer * govde.scrollHeight - govde.clientHeight / 2;
+      govde.scrollLeft = (govde.scrollWidth - govde.clientWidth) / 2;
+      gozcu = new IntersectionObserver((l) => l.forEach((x) => { x.target.yakin = x.isIntersecting; x.isIntersecting ? ciz(x.target) : bosalt(x.target); }), { root: govde, rootMargin: "60% 0px" });
+      $$(".pdf-sayfa", govde).forEach((d) => gozcu.observe(d));
+      $$("[data-z]", p).forEach((b) => b.disabled = !BOY[kat + +b.dataset.z]);
+    };
+    $$("[data-z]", p).forEach((b) => b.onclick = () => { kat += +b.dataset.z; diz(); });
+    diz();
+  } catch (e) {
+    if (!p.isConnected) return;
+    govde.innerHTML = `<div class="pdf-durum">${e?.name === "PasswordException" ? "Bu PDF parolalı olduğu için uygulamada açılamıyor." : e?.name === "InvalidPDFException" ? "Bu PDF bozuk, açılamıyor." : "Belge açılamadı. İnternetinizi kontrol edip yeniden deneyin."}</div>`;
+  }
+}
+// Özel yazışmadaki resim, video ve PDF uygulamanın içinde, kaydetme tuşu olmadan açılır; Word gibi belgeleri yalnız telefonun kendi programı açabilir
+async function ozelDosyaAc(yol, ad = "Belge") {
+  if (/\.pdf$/i.test(yol)) return pdfGoster(yol, ad);
   if (resimDosyasiMi(yol)) { try { resimGoster(await dosyaAdresi(yol), undefined, false); } catch (e) { hata(e); } return; }
   if (!/\.(mp4|mov|m4v|webm|3gp)$/i.test(yol)) return dosyaAc(yol);
   try {
@@ -1935,15 +1998,16 @@ async function ozelDosyaAc(yol) {
     p.className = "sb-tam-ekran";
     p.innerHTML = `<button aria-label="Kapat">✕</button><video src="${h(adres)}" controls autoplay playsinline controlslist="nodownload noremoteplayback" disablepictureinpicture style="max-width:100%;max-height:100%"></video>`;
     p.oncontextmenu = (e) => e.preventDefault();
-    p.onclick = (e) => { if (e.target.tagName !== "VIDEO") p.remove(); };
     document.body.append(p);
+    const kapat = geriyleKapat(p);
+    p.onclick = (e) => { if (e.target.tagName !== "VIDEO") kapat(); };
   } catch (e) { hata(e); }
 }
 function resimGoster(adres, ad = "fotograf.jpg", kaydet = true) {
   const p = document.createElement("div");
   p.className = "sb-tam-ekran";
   p.innerHTML = `<button aria-label="Kapat">✕</button><img src="${h(adres)}" alt="Fotoğraf">${kaydet ? `<button class="sb-kaydet">📥 Telefona kaydet</button>` : ""}`;
-  if (!kaydet) { p.oncontextmenu = (e) => e.preventDefault(); p.onclick = () => p.remove(); document.body.append(p); return; }
+  if (!kaydet) { p.oncontextmenu = (e) => e.preventDefault(); document.body.append(p); p.onclick = geriyleKapat(p); return; }
   // Fotoğraf ekran açılırken hazırlanır: iPhone'da tuşa basınca paylaşım menüsü hemen açılır
   const hazir = dosyaBlob(adres); hazir.catch(() => {});
   p.onclick = (e) => {

@@ -1229,3 +1229,14 @@ body.ana-acik .bugun-kart.bugun-var h3 { font-size: clamp(11.5px, 3.1vw, 13px); 
   .sb-ekip .ek-tuslar { gap: 5px; }
   .sb-ekip .ek-tus { width: 40px; }
 }
+/* ===== Özel yazışmada PDF uygulamanın içinde açılır, kaydetme tuşu yoktur (Kurucu Avukat, 2026-12-30) ===== */
+.pdf-ekran { position: fixed; inset: 0; z-index: 40; background: #4a4d52; display: flex; flex-direction: column; }
+.pdf-ust { flex: none; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; background: #2b2a29; color: #fff; }
+.pdf-ust b { flex: 1 1 auto; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-ust button { flex: none; min-width: 44px; height: 44px; border: 0; border-radius: 12px; background: #ffffff26; color: #fff; font-size: 22px; font-weight: 700; }
+.pdf-ust button:disabled { opacity: .35; }
+.pdf-ust .pdf-kapat { background: #e8590c; padding: 0 14px; font-size: 17px; }
+.pdf-govde { flex: 1 1 auto; overflow: auto; -webkit-overflow-scrolling: touch; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+.pdf-sayfa { background: #fff; margin: 0 auto 8px; box-shadow: 0 1px 5px rgba(0,0,0,.4); }
+.pdf-sayfa canvas { display: block; width: 100%; height: 100%; }
+.pdf-durum { color: #fff; text-align: center; padding: 40px 20px; font-size: 16px; line-height: 1.5; }
