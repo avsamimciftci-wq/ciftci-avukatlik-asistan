@@ -471,8 +471,6 @@ async function anaEkran() {
   const gorevYan = yeniGorev || (sabahtanGorulmedi("gorevler") && (s.gorev_bugun || 0) > 0);
   // Uygulama simgesindeki sayı: okunmamış mesaj + açık görev + bugün/yarın iş (iPhone ve bilgisayar; Android'de telefon yalnız nokta gösterebilir)
   try { const n = (s.sohbet || 0) + (s.gorev || 0) + (benMi(...TAKVIM_ROL) ? s.yakin || 0 : 0); n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.(); } catch {}
-  const saat = new Date().getHours();
-  const selam = saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar";
   // Her kutunun kendi rengi (r-*) ve çizgi ikonu var; renkler style.css'te
   const kutu = (hedef, ik, ad, alt, rozet = 0, altinMi = false, sinif = "") =>
     `<button class="kutu r-${hedef} ${sinif}" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${IKON[hedef] || ik}</span><span class="metin"><b>${ad}</b><small>${alt}</small></span></button>`;
@@ -490,14 +488,15 @@ async function anaEkran() {
       `<div class="satir${turSinif(x)}"><b>${h(x.saat || "—")}</b> ${turSinif(x) ? `<span class="bk-tur">${turAd(x).toLocaleUpperCase("tr-TR")}</span> ` : ""}${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · "))}${x.muvekkil ? ` <span class="bk-muv">· ${h(x.muvekkil)}</span>` : ""}</div>`).join("")}</div></div>`;
   const sonKutu = !benMi("kurucu"); // kurucu dışında Ayarlar yok: son satırı Büro Bilgileri doldurur
   sayfa(`<img class="ust-logo ana-logo" src="logo.png" alt="${BURO}">`, `
-    <div class="selam"><b>${selam}, ${h(hitap(k.ad))}</b><span>${GUNLER[new Date().getDay()]}, ${new Date().getDate()} ${AYLAR[new Date().getMonth()]}</span></div>
+    <div class="selam"><span>${GUNLER[new Date().getDay()]}, ${new Date().getDate()} ${AYLAR[new Date().getMonth()]}</span></div>
     ${ozelden.slice(0, 1).map((o) => `<a class="mesaj-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b><small>size ${o.okunmamis > 1 ? `${o.okunmamis} özel mesaj` : "özel mesaj"} yazdı${ozelden.length > 1 ? ` · ${ozelden.length - 1} kişi daha` : ""}</small></span><em>Oku ›</em></a>`).join("")}
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
-      ${/* Ekip Rehberi ayrı kutu değil: sohbetin en üstünde ekip satırları durur; duruşma kartının hemen altında (Kurucu Avukat, 2026-12-22) */
+      ${/* Yaklaşan İşler ile Görevler duruşma kartının hemen altında (Kurucu Avukat, 2026-12-30) */
+        benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", islerYan ? `${s.yakin_bugun} işin son günü bugün` : s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true, islerYan ? "yanip-son" : "") : ""}
+      ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : gorevYan ? `${s.gorev_bugun} görevin son günü bugün` : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, (benMi(...TAKVIM_ROL) ? "" : "genis ") + (gorevYan ? "yanip-son" : ""))}
+      ${/* Ekip Rehberi ayrı kutu değil: sohbetin en üstünde ekip satırları durur */
         kutu("sohbet", "", "Ekip Sohbeti", s.ozel_yeni ? `${s.ozel_yeni} özel mesaj` + (s.sohbet > s.ozel_yeni ? " · grupta yeni mesaj" : "") : s.sohbet ? "Okunmamış mesaj" : "Yazışma · ekip telefon, WhatsApp, e-posta", s.sohbet || 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
-      ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : gorevYan ? `${s.gorev_bugun} görevin son günü bugün` : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, gorevYan ? "yanip-son" : "")}
-      ${benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", islerYan ? `${s.yakin_bugun} işin son günü bugün` : s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true, islerYan ? "yanip-son" : "") : ""}
       ${kutu("buro", "", "Büro Bilgileri", "Adres, vekâlet, IBAN", 0, false, sonKutu ? "genis" : "")}
       ${benMi("kurucu") ? kutu("ayarlar", "", "Yönetim", "Kullanıcılar ve ayarlar") : ""}
     </div>`, { geri: false });

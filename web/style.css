@@ -1185,3 +1185,4 @@ body.ana-acik .bugun-kart { max-height: 36dvh; cursor: pointer; }
 body.ana-acik .bugun-kart:not(.bugun-var) { padding-top: 12px; padding-bottom: 12px; }
 body.ana-acik .bugun-kart:not(.bugun-var) h3 { font-size: 16px; margin: 0; align-items: center; }
 .bk-sirada { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--soluk); }
+body.ana-acik .selam { justify-content: center; text-align: center; } /* yalnız tarih, ortada (Kurucu Avukat, 2026-12-30) */
