@@ -139,7 +139,12 @@ async function dosyaAdresi(yol) {
   adresOnbellek.set(yol, { adres, son: Date.now() + 50 * 60000 });
   return adres;
 }
-async function dosyaAc(yol) {
+// PDF her yerde (sohbet, görev, duyuru, makbuz) uygulamanın içinde açılır (Kurucu Avukat, 2026-12-30); diğer belgeler telefonun programında
+async function dosyaAc(yol, ad = "Belge") {
+  if (/\.pdf$/i.test(yol)) return pdfGoster(yol, ad, true);
+  return disaridaAc(yol);
+}
+async function disaridaAc(yol) {
   const pencere = window.open("", "_blank");
   try { const a = await dosyaAdresi(yol); if (pencere) pencere.location = a; else location.href = a; }
   catch (e) { pencere?.close(); hata(e); }
@@ -805,10 +810,7 @@ function gorevDetay(t, sekme) {
     </div></div>`);
   for (const img of $$("[data-gr]", p)) dosyaAdresi(img.dataset.gr).then((a) => { img.src = a; img.onclick = () => resimGoster(a, fotoAdi(img.dataset.gr)); }).catch(() => {});
   $$("[data-gindir]", p).forEach((b) => b.onclick = (e) => { e.stopPropagation(); const x = t.ekler[+b.dataset.gindir]; yoldanKaydet(x.yol, x.ad || "belge"); });
-  $$("[data-gdosya]", p).forEach((b) => b.onclick = async () => {
-    const w = window.open("", "_blank");
-    try { const a = await dosyaAdresi(t.ekler[+b.dataset.gdosya].yol); if (w) w.location = a; else location.href = a; } catch (e) { w?.close(); hata(e); }
-  });
+  $$("[data-gdosya]", p).forEach((b) => b.onclick = () => { const x = t.ekler[+b.dataset.gdosya]; dosyaAc(x.yol, x.ad || "Belge"); });
   $("#yap", p).onclick = () => { p.remove(); gorevIsaretle(t, sekme); };
   $("#sil", p) && ($("#sil", p).onclick = async () => {
     p.remove();
@@ -922,7 +924,7 @@ async function duyurularEkrani() {
       ${d.yazan_id === S.kisi.id || benMi("kurucu") ? `<div class="dugmeler"><button class="dugme ikincil" data-gorenler="${d.id}">👁 Kimler gördü</button><button class="dugme tehlike" data-sil="${d.id}">Sil</button></div>` : ""}
     </div>`).join("");
     for (const d of duyurular.filter((d) => !d.gordum)) api("duyuru_gor", { id: d.id }).catch(() => {});
-    $$("[data-dosya]").forEach((a) => a.onclick = (e) => { e.preventDefault(); dosyaAc(a.dataset.dosya); });
+    $$("[data-dosya]").forEach((a) => a.onclick = (e) => { e.preventDefault(); dosyaAc(a.dataset.dosya, a.textContent.replace("📎", "").trim()); });
     $$("[data-kaydet-yol]").forEach((b) => b.onclick = () => yoldanKaydet(b.dataset.kaydetYol, b.dataset.kaydetAd));
     $$("[data-gorenler]").forEach((b) => b.onclick = async () => {
       try {
@@ -1417,7 +1419,7 @@ function sohbetCiz(zorla = false) {
   for (const img of $$("[data-resim]", k)) dosyaAdresi(img.dataset.resim).then((a) => { img.src = a; img.onclick = (e) => { e.stopPropagation(); resimGoster(a, fotoAdi(img.dataset.resim), !SB.ile); }; }).catch(() => {});
   sesBagla(k);
   $$("[data-tepki]", k).forEach((b) => b.onclick = (e) => { e.stopPropagation(); tepkileriGoster(+b.dataset.tepki); });
-  $$("[data-dosya]", k).forEach((a) => a.onclick = (e) => { e.preventDefault(); SB.ile ? ozelDosyaAc(a.dataset.dosya, $("b", a)?.textContent) : dosyaAc(a.dataset.dosya); });
+  $$("[data-dosya]", k).forEach((a) => a.onclick = (e) => { e.preventDefault(); (SB.ile ? ozelDosyaAc : dosyaAc)(a.dataset.dosya, $("b", a)?.textContent); });
   $$("[data-sb-kaydet]", k).forEach((b) => b.onclick = (e) => { e.stopPropagation(); const x = SB.mesajlar.find((m) => String(m.id) === b.dataset.sbKaydet); if (x) mesajKaydet(x); });
   ozelMesajBagla(k);
   $$("[data-git]", k).forEach((a) => a.onclick = (e) => { e.stopPropagation(); const hedef = $(`[data-mid="${a.dataset.git}"]`, k); if (hedef) { hedef.scrollIntoView({ block: "center", behavior: "smooth" }); hedef.classList.add("parla"); setTimeout(() => hedef.classList.remove("parla"), 1600); } });
@@ -1935,7 +1937,8 @@ function geriyleKapat(p, bitince = () => {}) {
 }
 // Özel yazışmadaki PDF: uygulamanın içinde sayfa sayfa çizilir, telefona inmez ve kaydedilemez (Kurucu Avukat, 2026-12-30)
 let pdfKutuphane;
-async function pdfGoster(yol, ad) {
+// disari: özel yazışma dışındaki PDF burada açılamazsa (parolalı vb.) telefonun kendi programıyla açma tuşu çıkar
+async function pdfGoster(yol, ad, disari = false) {
   const p = document.createElement("div");
   p.className = "pdf-ekran";
   p.innerHTML = `<div class="pdf-ust"><button class="pdf-kapat">‹ Geri</button><b>${h(ad)}</b><button data-z="-1" aria-label="Küçült" disabled>−</button><button data-z="1" aria-label="Büyüt" disabled>+</button></div>
@@ -1985,7 +1988,8 @@ async function pdfGoster(yol, ad) {
     diz();
   } catch (e) {
     if (!p.isConnected) return;
-    govde.innerHTML = `<div class="pdf-durum">${e?.name === "PasswordException" ? "Bu PDF parolalı olduğu için uygulamada açılamıyor." : e?.name === "InvalidPDFException" ? "Bu PDF bozuk, açılamıyor." : "Belge açılamadı. İnternetinizi kontrol edip yeniden deneyin."}</div>`;
+    govde.innerHTML = `<div class="pdf-durum">${e?.name === "PasswordException" ? "Bu PDF parolalı olduğu için uygulamada açılamıyor." : e?.name === "InvalidPDFException" ? "Bu PDF bozuk, açılamıyor." : "Belge açılamadı. İnternetinizi kontrol edip yeniden deneyin."}${disari ? `<br><br><button class="dugme" id="pdf-disari">Telefonun programıyla aç</button>` : ""}</div>`;
+    if (disari) $("#pdf-disari", p).onclick = () => disaridaAc(yol);
   }
 }
 // Özel yazışmadaki resim, video ve PDF uygulamanın içinde, kaydetme tuşu olmadan açılır; Word gibi belgeleri yalnız telefonun kendi programı açabilir
@@ -2166,7 +2170,7 @@ function masrafDetay(x) {
       ${benMi(...MASRAF_ISLEYEN) ? `<button class="dugme ${x.islendi ? "ikincil" : "yesil"}" id="isle">${x.islendi ? "İşlenmedi yap" : "✓ Muhasebeye işlendi"}</button>` : ""}
       ${silebilir ? `<button class="dugme tehlike" id="sil">Sil</button>` : ""}
     </div></div>`);
-  $("#makbuz", p) && ($("#makbuz", p).onclick = () => dosyaAc(x.yol));
+  $("#makbuz", p) && ($("#makbuz", p).onclick = () => dosyaAc(x.yol, "Makbuz"));
   $("#makbuz-kaydet", p) && ($("#makbuz-kaydet", p).onclick = () => yoldanKaydet(x.yol, `makbuz-${x.tarih}.${(x.yol.match(/\.(\w{2,5})$/) || [, "jpg"])[1]}`));
   $("#isle", p) && ($("#isle", p).onclick = async () => { try { await api("masraf_isle", { id: x.id, islendi: !x.islendi }); p.remove(); masrafYukle(); } catch (e) { hata(e); } });
   $("#sil", p) && ($("#sil", p).onclick = async () => {

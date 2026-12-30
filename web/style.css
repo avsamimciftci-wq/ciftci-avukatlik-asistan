@@ -1240,3 +1240,5 @@ body.ana-acik .bugun-kart.bugun-var h3 { font-size: clamp(11.5px, 3.1vw, 13px); 
 .pdf-sayfa { background: #fff; margin: 0 auto 8px; box-shadow: 0 1px 5px rgba(0,0,0,.4); }
 .pdf-sayfa canvas { display: block; width: 100%; height: 100%; }
 .pdf-durum { color: #fff; text-align: center; padding: 40px 20px; font-size: 16px; line-height: 1.5; }
+/* Tuş adlarının altındaki yazılarda her kelimenin ilk harfi büyük (Kurucu Avukat, 2026-12-30) */
+.kutu small, .ekip-git small, .mesaj-serit small { text-transform: capitalize; }
