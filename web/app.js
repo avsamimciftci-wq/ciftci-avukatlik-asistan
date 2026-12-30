@@ -280,6 +280,7 @@ function yonlendir() {
   $$(".perde, .sb-foto-on, .sb-tam-ekran").forEach((p) => p.remove());
   if (!S.kisi) return;
   if (S.kapi) return bildirimKapisi();
+  ekipLogoAl();
   const [ekran, alt] = location.hash.slice(1).split("-");
   const EKRANLAR = { takvim: takvimEkrani, gorevler: gorevlerEkrani, duyurular: duyurularEkrani, sohbet: sohbetEkrani, masraf: masrafEkrani, ekip: ekipEkrani, ayarlar: ayarlarEkrani, buro: buroEkrani, personel: personelEkrani, isler: islerEkrani };
   (EKRANLAR[ekran] ?? anaEkran)(alt);
@@ -288,7 +289,7 @@ window.addEventListener("hashchange", yonlendir);
 
 // ---------- Giriş ----------
 function girisEkrani(mesaj) {
-  try { Object.keys(localStorage).filter((k) => k.startsWith("ca_taslak_")).forEach((k) => localStorage.removeItem(k)); } catch {} // oturum kapanınca yarım mesajlar telefonda kalmaz
+  try { Object.keys(localStorage).filter((k) => k.startsWith("ca_taslak_") || k === "ca_ekip_logo").forEach((k) => localStorage.removeItem(k)); } catch {} ekipLogoSoruldu = false; ekipLogoKoy(null); // oturum kapanınca yarım mesajlar telefonda kalmaz
   $("#uygulama").innerHTML = `
     <div class="giris">
       <img class="logo" src="logo.png" alt="${BURO}">
@@ -401,7 +402,26 @@ const CALISAN_KADIN = (x, y, r) => {
       L${x + r * .7} ${a}C${x + r * .75} ${c + r * .5} ${x + r * .6} ${c} ${x} ${c}S${x - r * .75} ${c + r * .5} ${x - r * .7} ${a}z" fill="currentColor" stroke="#fff" stroke-width="1"/>
     <circle cx="${x}" cy="${y + .15}" r="${r * .9}" fill="currentColor" stroke="none"/>`;
 };
-const KALABALIK = '<span class="kalabalik"><i>👩‍💼</i><i>👨‍💼</i><i>🧑‍💼</i><i>👩‍💼</i><i>👨‍💼</i></span>';
+// Üyelerin fotoğraflarından yapılan asıl logo yalnız oturum açana sunucudan gelir ve telefonda saklanır; gelene kadar elle çizilmiş olan görünür
+let ekipLogoAdres = "icons/ekip-logo.svg", ekipLogoSoruldu = false;
+function ekipLogoKoy(svg) {
+  ekipLogoAdres = svg ? URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })) : "icons/ekip-logo.svg";
+  $$(".ekip-logo").forEach((r) => { r.src = ekipLogoAdres; });
+}
+async function ekipLogoAl() {
+  if (ekipLogoSoruldu) return;
+  ekipLogoSoruldu = true;
+  let eski = null;
+  try { eski = JSON.parse(depo.al("ca_ekip_logo")); } catch {}
+  if (eski?.svg) ekipLogoKoy(eski.svg);
+  try {
+    const y = await api("ekip_logo", { surum: eski?.surum });
+    if (!S.kisi || y.surum === eski?.surum) return;
+    depo.yaz("ca_ekip_logo", y.svg ? JSON.stringify(y) : null);
+    ekipLogoKoy(y.svg);
+  } catch { ekipLogoSoruldu = false; }
+}
+const KALABALIK ='<span class="kalabalik"><i>👩‍💼</i><i>👨‍💼</i><i>🧑‍💼</i><i>👩‍💼</i><i>👨‍💼</i></span>';
 const IKON = {
   // Duruşma: adalet terazisi
   takvim: svg('<path d="M12 3v18M7.5 21h9M4 7h3.5c1.8 0 3.2-.8 4.5-1.8 1.3 1 2.7 1.8 4.5 1.8H20"/><path d="m2.5 15 3-7.5 3 7.5a3.4 3.4 0 0 1-6 0z"/><path d="m15.5 15 3-7.5 3 7.5a3.4 3.4 0 0 1-6 0z"/>'),
@@ -409,8 +429,8 @@ const IKON = {
   gorevler: svg('<rect x="4.5" y="3.5" width="15" height="18" rx="2.5"/><path d="M9 3.5V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v.5"/><path d="m8.5 10.5 1.5 1.5 2.8-2.8M8.5 16h7"/>'),
   // Yaklaşan işler: takvim ve saat
   isler: svg('<path d="M20 9.5V6.5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h5"/><path d="M15.5 2.5v4M7.5 2.5v4M3 9.5h17"/><circle cx="17" cy="17" r="4.5"/><path d="M17 15v2.2l1.4.9"/>'),
-  // Ekip Sohbeti: büro ekibinin çizgi film resmi. Üyelerin fotoğraflarına bakılarak elle çizildi; ekip değişince çizim de güncellenmeli (Kurucu Avukat, 2026-12-30)
-  sohbet: '<img class="ekip-logo" src="icons/ekip-logo.svg" alt="">',
+  // Ekip Sohbeti: büro ekibinin çizgi film resmi; ekip değişince resim de yenilenmeli (Kurucu Avukat, 2026-12-30)
+  get sohbet() { return `<img class="ekip-logo" src="${ekipLogoAdres}" alt="">`; },
   ekip: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2a5 5 0 0 1 5 4.8"/>'),
   // Ekip rehberi: beyaz yaka kadın ve erkek çalışan
   personel: `<span class="kalabalik-sar" aria-hidden="true">${KALABALIK}<em>📞</em></span>`,

@@ -932,6 +932,12 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const al = (ad: string) => { try { return JSON.parse((data ?? []).find((x: any) => x.ad === ad)?.deger ?? "null"); } catch { return null; } };
       return { vekalet: al("vekalet_bilgileri"), iban: al("iban_bilgileri") };
     }
+    case "ekip_logo": {
+      // Ekip Sohbeti logosu: ekibin fotoğraflarından yapılmış çizgi film resmi. Yüzler tanındığı için açık sitede değil, yalnız oturum açana verilir
+      const { data } = await db.from("ayarlar").select("deger").eq("ad", "ekip_logo").maybeSingle();
+      const l = data?.deger ? JSON.parse(data.deger) : null;
+      return l && l.surum === g.surum ? { surum: l.surum } : { surum: l?.surum ?? null, svg: l?.svg ?? null };
+    }
     case "rehber": {
       const { data } = await db.from("kisiler").select("id, ad, unvan, rol, telefon, eposta, foto").eq("aktif", true).order("id");
       const kisiler = data ?? [];
