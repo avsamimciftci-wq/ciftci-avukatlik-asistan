@@ -298,6 +298,18 @@ async function isle(g: any, ip: string): Promise<unknown> {
     if (!cron || !esitMi(temiz(g.cron, 200), cron)) throw new Hata("Yetkisiz.", 401);
     return eylem === "sabah_ozet" ? sabahOzet() : aksamHatirlat();
   }
+  if (eylem === "ozel_sil") {
+    // Zamanlı iş (dakikada bir): okunup süresi dolan özel mesajlar ekleriyle birlikte kalıcı silinir
+    const cron = Deno.env.get("CRON_ANAHTARI");
+    if (!cron || !esitMi(temiz(g.cron, 200), cron)) throw new Hata("Yetkisiz.", 401);
+    const { data, error } = await db.rpc("ozel_silinecekler");
+    if (error) throw error;
+    if (!data?.length) return { silinen: 0 };
+    const { error: e2 } = await db.from("sohbet").delete().in("id", data.map((m: any) => m.id));
+    if (e2) throw e2;
+    await dosyaSil(...data.map((m: any) => m.yol));
+    return { silinen: data.length };
+  }
   if (eylem === "bildirim_dene") {
     // Yalnız bakım için: cron sırrıyla, verilen kişilere deneme bildirimi
     const cron = Deno.env.get("CRON_ANAHTARI");
@@ -586,7 +598,8 @@ async function isle(g: any, ip: string): Promise<unknown> {
         ? await db.from("sohbet_tepki").select("mesaj_id, kisi_id, emoji").in("mesaj_id", mesajIdler).order("at")
         : { data: [] as any[] };
       const gorulme = ile ? (await sonGorulme(ben, ile))?.[ile] ?? null : null;
-      return { gorulme, tepkiler: tepkiler ?? [], bildirimler, mesajlar: (data ?? []).reverse(), bos: !data?.length && !g.once_id && !g.sonra_id, okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id), oylar: oylar ?? [] };
+      const ozel_sil = ile ? (await ozelSilAyar()).dakika : 0;
+      return { ozel_sil, gorulme, tepkiler: tepkiler ?? [], bildirimler, mesajlar: (data ?? []).reverse(), bos: !data?.length && !g.once_id && !g.sonra_id, okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id), oylar: oylar ?? [] };
     }
     case "sohbet_oy": {
       // Anket: seçeneğe oy ver / geri al (tek seçimli ankette önceki oy kalkar). Etkinlik: 0 katılıyorum, 1 katılamıyorum.
@@ -808,6 +821,29 @@ async function isle(g: any, ip: string): Promise<unknown> {
       await dosyaSil(m.yol);
       return { tamam: true };
     }
+    case "ozel_okundu_sil": {
+      // "Hemen sonra" seçiliyken okuyan kişi yazışmadan çıktı: yalnız ona yazılmış ve ekranında okuduğu mesajlar silinir
+      const ile = await kanalIle(g, ben), son = Number(g.son_id) || 0;
+      const ayar = await ozelSilAyar();
+      if (!ile || !son || ayar.dakika !== OZEL_SIL_HEMEN || !ayar.baslangic) return { silinen: 0 };
+      const { data, error } = await db.from("sohbet").delete().eq("kisi_id", ile).eq("alici_id", ben.id).lte("id", son).gte("created_at", ayar.baslangic).select("id, yol");
+      if (error) throw error;
+      await dosyaSil(...(data ?? []).map((m: any) => m.yol));
+      return { silinen: data?.length ?? 0 };
+    }
+    case "ozel_sil_ayar": {
+      // Özel mesajların okunduktan sonra silinmesi: yalnız Kurucu Avukat görür ve değiştirir
+      yetki(ben, ["kurucu"]);
+      const simdi = await ozelSilAyar();
+      if (g.dakika === undefined) return { dakika: simdi.dakika };
+      const dakika = Number(g.dakika);
+      if (!OZEL_SIL_SURE.includes(dakika)) throw new Hata("Geçersiz süre.");
+      // Kapalıyken açılırsa bugünden önceki mesajlara dokunulmaz; açıkken süre değişirse başlangıç aynı kalır
+      const baslangic = simdi.dakika > 0 && simdi.baslangic ? simdi.baslangic : new Date().toISOString();
+      const { error } = await db.from("ayarlar").upsert({ ad: "ozel_sil", deger: JSON.stringify({ dakika, baslangic }) });
+      if (error) throw error;
+      return { dakika };
+    }
     case "sohbet_temizle": {
       // Yalnız Kurucu Avukat: ekip grubundaki bütün mesajları ya da kendi özel yazışmasının tamamını herkesten kalıcı siler.
       // Başkalarının kendi aralarındaki özel yazışmalarına dokunamaz (göremediği gibi).
@@ -960,6 +996,12 @@ async function isle(g: any, ip: string): Promise<unknown> {
 
 // ---------- Birebir yazışma (Kurucu Avukat, 2026-12-22) ----------
 // g.ile verilirse o kişiyle özel yazışma, verilmezse ekip grubu. Özel mesajları yalnız yazışan iki kişi görür.
+const OZEL_SIL_HEMEN = 2; // okuyan yazışmadan çıkınca silinir; çıkmazsa zamanlı iş 2 dakika dolunca siler
+const OZEL_SIL_SURE = [0, OZEL_SIL_HEMEN, 60, 1440, 10080]; // dakika; 0 = kapalı
+async function ozelSilAyar(): Promise<{ dakika: number; baslangic?: string }> {
+  const { data } = await db.from("ayarlar").select("deger").eq("ad", "ozel_sil").maybeSingle();
+  try { const a = JSON.parse(data?.deger ?? "{}"); return { dakika: Number(a.dakika) || 0, baslangic: a.baslangic }; } catch { return { dakika: 0 }; }
+}
 const TEPKILER = ["👍", "❤️", "😂", "😮", "😢", "🙏", "👏", "✅", "👌", "💪", "🎉", "😊", "🤔", "🌹", "❌", "⚖️"];
 // Son görülme / çevrimiçi: YALNIZ Kurucu Avukat görür (Kurucu Avukat, 2026-12-30); diğerlerine hiç gönderilmez
 async function sonGorulme(ben: Kisi, kisi?: number): Promise<Record<string, any> | null> {

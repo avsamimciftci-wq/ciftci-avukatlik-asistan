@@ -234,8 +234,11 @@ function git(hedef) {
 window.git = git;
 function yonlendir() {
   clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
-  document.body.classList.remove("sohbet-acik", "sohbet-ozel", "ana-acik", "tek-ekran", "ek-acik", "buro-acik", "sohbet-liste-acik");
+  document.body.classList.remove("sohbet-acik", "sohbet-ozel", "ana-acik", "tek-ekran", "ek-acik", "buro-acik");
   sesIptal(); sesDurdur(); // ekrandan çıkınca ses kaydı gönderilmeden bırakılır, çalan ses durur
+  // "Hemen sonra" seçiliyse: özel yazışmadan çıkınca bu telefonda okunan mesajlar silinir (yalnız okundu işareti konmuş olanlar)
+  if (SB.ile && SB.ozelSil === 2 && S.kisi && SB.okuma?.get(S.kisi.id)) api("ozel_okundu_sil", { ile: SB.ile, son_id: SB.okuma.get(S.kisi.id) }).catch(() => {});
+  SB.ozelSil = 0;
   SB.ile = null; SB.ekranNo = (SB.ekranNo || 0) + 1; window.onscroll = null; window.onresize = null;
   const m = $("#icerik"); if (m) m.style.height = "";
   $$(".perde, .sb-foto-on, .sb-tam-ekran").forEach((p) => p.remove());
@@ -968,6 +971,25 @@ async function sohbetiTemizle(karsi) {
     toast(`${silinen} mesaj tamamen silindi.`);
   } catch (e) { hata(e); }
 }
+// Özel mesajların okunduktan sonra kendiliğinden silinmesi: süreyi yalnız Kurucu Avukat seçer (2026-12-30). Silmeyi sunucu yapar.
+const OZEL_SIL = [[0, "Kapalı"], [2, "Hemen sonra"], [60, "1 saat sonra"], [1440, "1 gün sonra"], [10080, "1 hafta sonra"]];
+const ozelSilYaz = (dk) => (OZEL_SIL.find(([d]) => d === dk) || OZEL_SIL[0])[1].toLocaleLowerCase("tr");
+async function ozelSilPenceresi(bitince = () => {}) {
+  let simdi;
+  try { simdi = (await api("ozel_sil_ayar")).dakika; } catch (e) { return hata(e); }
+  const p = pencere(`<h2>⏱ Özel mesajların silinmesi</h2>
+    <p class="alt" style="margin:0 0 12px">Özel mesaj, karşı taraf <b>okuduktan</b> ne kadar sonra silinsin? Bütün ekibin özel yazışmaları için geçerlidir.</p>
+    <div class="ozel-sil-secim">${OZEL_SIL.map(([d, ad]) => `<label><input type="radio" name="ozelsil" value="${d}" ${d === simdi ? "checked" : ""}><span>${ad}</span></label>`).join("")}</div>
+    <p class="alt" style="margin:12px 0"><b>Hemen sonra:</b> okuyan yazışmadan çıkınca, çıkmazsa birkaç dakika içinde silinir.<br>Mesaj, fotoğraf, belge ve sesler iki taraftan da kalıcı silinir, geri getirilemez. Okunmayan mesajlar, grup mesajları ve ayarı açmadan önce yazılanlar silinmez.</p>
+    <div class="dugmeler"><button class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme" id="ozel-sil-kaydet">Kaydet</button></div>`);
+  $("#ozel-sil-kaydet", p).onclick = async () => {
+    const dakika = Number($("input[name=ozelsil]:checked", p)?.value ?? simdi);
+    if (dakika === simdi) return p.remove();
+    // Süre kısalırsa daha önce okunmuş olanlar da hemen silinebilir: ayrıca sorulur
+    if (dakika && simdi && dakika < simdi && !(await onayla("Süreyi kısaltınca, yeni süresi dolmuş okunmuş mesajlar birkaç dakika içinde silinir. Devam edilsin mi?", "Evet, kısalt"))) return;
+    try { await api("ozel_sil_ayar", { dakika }); p.remove(); toast(dakika ? `Özel mesajlar okunduktan ${ozelSilYaz(dakika)} silinecek.` : "Otomatik silme kapatıldı."); bitince(); } catch (e) { hata(e); }
+  };
+}
 // Birebir yazışmada başlığa dokununca: kişinin resmi, telefonu, e-postası, WhatsApp ve Ara
 async function kisiBilgisi(id) {
   try {
@@ -982,42 +1004,10 @@ const taslakAnahtar = (ile) => `ca_taslak_${S.kisi.id}_${ile || "grup"}`;
 const taslakAl = (ile) => depo.al(taslakAnahtar(ile)) || "";
 // Son görülme / çevrimiçi: sunucu yalnız Kurucu Avukata gönderir, diğerlerinde bu bilgi hiç yoktur
 const gorulmeYaz = (g) => { if (!g) return ""; if (g.cevrimici) return "çevrimiçi"; const gun = yerelGun(new Date(g.at)), ad = gunAdi(gun); return `son görülme ${ad === "Bugün" ? "bugün" : ad === "Dün" ? "dün" : trTarih(gun)} ${saatYaz(g.at)}`; };
-// Sohbetler (WhatsApp ana ekranı gibi): en üstte ekip grubu, altında en son yazışılan kişiler; hiç yazışılmayanlar en altta
-async function sohbetListesi() {
-  sayfa(`<span class="sb-baslik"><span><b>Sohbetler</b></span></span>`, `<div class="sb-liste" id="sb-liste">${bos("⏳", "Yükleniyor…")}</div>`,
-    { sag: `<button class="sb-ust-tus" id="sb-ekip" aria-label="Ekip rehberi">${EK_SVG('<circle cx="9" cy="8" r="3.6"/><path d="M2 20a7 7 0 0 1 14 0z"/><circle cx="17.2" cy="9" r="2.7"/><path d="M17.8 20H22a5 5 0 0 0-6.6-5.6A9 9 0 0 1 17.8 20z"/>')}</button>` });
-  document.body.classList.add("sohbet-liste-acik");
-  $("#sb-ekip").onclick = sohbetUyeleri;
-  sohbetZamanlayici = setInterval(() => { if (!document.hidden) sohbetListeYenile().catch(() => {}); }, 6000);
-  await rehberAl().catch(() => null);
-  try { await sohbetListeYenile(); } catch (e) { const k = $("#sb-liste"); if (k && !k.dataset.imza) k.innerHTML = bos("📡", e.message); }
-}
-async function sohbetListeYenile() {
-  if (!$("#sb-liste")) return;
-  const { grup, ozel, gorulme } = await api("sohbet_ozet");
-  const k = $("#sb-liste");
-  if (!k) return;
-  const zaman = (iso) => { const g = yerelGun(new Date(iso)), ad = gunAdi(g); return ad === "Bugün" ? saatYaz(iso) : ad === "Dün" ? "Dün" : trTarih(g); };
-  const satir = (ile, resim, ad, o, altYazi, g) => {
-    const x = o?.son, taslak = taslakAl(ile), benim = x && x.kisi_id === S.kisi.id;
-    const tik = ile && benim && !silindiMi(x) ? `<span class="sb-tik ${o.okundu ? "okundu" : ""}">${o.okundu ? "✓✓" : "✓"}</span> ` : "";
-    const kim = !ile && x ? (benim ? "Siz: " : hitap(kisiAd(x.kisi_id)).replace(/^Av\.\s*/, "") + ": ") : "";
-    const son = taslak ? `<em>Taslak:</em> ${h(taslak.slice(0, 90))}` : x ? tik + h(kim + mesajOzet(x).slice(0, 90)) : h(altYazi);
-    return `<a class="sbl ${o?.okunmamis ? "yeni" : ""}" href="#sohbet-${ile || "grup"}"><span class="sbl-resim">${resim}${g?.cevrimici ? `<i title="çevrimiçi"></i>` : ""}</span>
-      <span class="sbl-orta"><b>${h(ad)}</b><small>${son}</small></span>
-      <span class="sbl-sag"><small>${x ? zaman(x.created_at) : ""}</small>${o?.okunmamis ? `<span class="sbl-rozet">${o.okunmamis}</span>` : ""}</span></a>`;
-  };
-  const kisiSatiri = (p, o) => satir(p.id, avatar(rehberKisi(p.id), 50), p.ad, o, p.unvan || ROL_AD[p.rol], gorulme?.[p.id]);
-  const kisiler = S.kisiler.filter((p) => p.id !== S.kisi.id).map((p) => ({ p, o: ozel.find((o) => o.kisi_id === p.id) }));
-  const yazisilan = kisiler.filter((x) => x.o).sort((a, b) => b.o.son.id - a.o.son.id), kalan = kisiler.filter((x) => !x.o);
-  const html = satir(null, `<span class="sb-grup-avatar">${IKON.personel}</span>`, "Ekip Sohbeti", grup, "Bütün büro çalışanları")
-    + yazisilan.map((x) => kisiSatiri(x.p, x.o)).join("") + (kalan.length ? `<div class="sbl-baslik">Yazışma başlatın</div>` + kalan.map((x) => kisiSatiri(x.p)).join("") : "");
-  if (k.dataset.imza !== html) { k.innerHTML = html; k.dataset.imza = html; }
-}
-// #sohbet → sohbet listesi · #sohbet-grup → ekip grubu (herkes görür) · #sohbet-<kişi no> → o kişiyle birebir (özel) yazışma
+// #sohbet (ya da eski bildirimlerdeki #sohbet-grup) → ekip grubu (herkes görür) · #sohbet-<kişi no> → o kişiyle birebir (özel) yazışma
+// Kurucu Avukat (2026-12-30): sohbet listesi istenmiyor; önce Ekip Sohbeti açılır, özel yazışma oradan seçilir
 async function sohbetEkrani(alt) {
-  if (!alt) return sohbetListesi();
-  const ile = alt === "grup" ? null : Number(alt);
+  const ile = !alt || alt === "grup" ? null : Number(alt);
   if (ile) { const no = SB.ekranNo; await rehberAl().catch(() => null); if (SB.ekranNo !== no) return; }
   const karsi = ile ? rehberKisi(ile) : null;
   if (ile && (!karsi || ile === S.kisi.id || !S.kisiler.some((k) => k.id === ile))) return git("sohbet");
@@ -1046,7 +1036,7 @@ async function sohbetEkrani(alt) {
         ${EK_MENU.map(([k, ad, renk, ik]) => `<button class="sb-ek-tus" data-ek="${k}"><span class="sb-ek-ik" style="color:${renk}">${ik}</span><span>${ad}</span></button>`).join("")}
       </div></div>
       <input type="file" id="dosya" hidden><input type="file" id="galeri-dosya" accept="image/*" multiple hidden><input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
-    </div></div>${karsi ? "" : `<div class="sb-ozel-uyari" id="sb-ozel-uyari" hidden></div>`}`, { geri: "sohbet", sag: `<button class="sb-ust-tus" id="sb-ara" aria-label="Sohbette ara">${SB_IKON.ara}</button><button class="sb-ust-tus" id="sb-menu" aria-label="Menü">⋮</button>` });
+    </div></div>${karsi ? "" : `<div class="sb-ozel-uyari" id="sb-ozel-uyari" hidden></div>`}`, { geri: karsi ? "sohbet" : true, sag: `<button class="sb-ust-tus" id="sb-ara" aria-label="Sohbette ara">${SB_IKON.ara}</button><button class="sb-ust-tus" id="sb-menu" aria-label="Menü">⋮</button>` });
   document.body.classList.add("sohbet-acik");
   if (karsi) document.body.classList.add("sohbet-ozel");
   else {
@@ -1065,8 +1055,9 @@ async function sohbetEkrani(alt) {
       <button data-m="ara">🔍 Sohbette ara</button>
       <button data-m="yildiz">⭐ Yıldızlı mesajlar</button>
       <button data-m="grup">${karsi ? "👤 Kişi bilgisi" : "👥 Grup bilgisi"}</button>
+      ${karsi && benMi("kurucu") ? `<button data-m="ozelsil">⏱ Okununca silinme süresi</button>` : ""}
       ${benMi("kurucu") ? `<button data-m="temizle" class="tehlike-yazi">🗑️ ${karsi ? "Bu yazışmanın tamamını sil" : "Gruptaki tüm mesajları sil"}</button>` : ""}</div>`);
-    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ ara: sohbetAra, yildiz: yildizliMesajlar, grup: bilgi, temizle: () => sohbetiTemizle(karsi) })[d.dataset.m](); });
+    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ ara: sohbetAra, yildiz: yildizliMesajlar, grup: bilgi, ozelsil: () => ozelSilPenceresi(() => sohbetYenile()), temizle: () => sohbetiTemizle(karsi) })[d.dataset.m](); });
   };
   const m = $("#mesaj"), tus = $("#sb-tus");
   const tusGuncelle = () => { const dolu = !!m.value.trim() || !!SB.duzen; tus.innerHTML = dolu ? SB_IKON.gonder : SB_IKON.mikrofon; tus.setAttribute("aria-label", dolu ? "Gönder" : "Sesli mesaj"); };
@@ -1162,7 +1153,9 @@ async function sohbetYenile(ilk = false, kendim = false) {
     // Son 60 mesaj sunucudan gelir (düzenleme/silme de böylece görünür); daha eski yüklenmişler korunur
     const enEski = r.mesajlar[0]?.id ?? Infinity;
     // Kurucu Avukat yazışmayı tamamen sildiyse telefondaki eski mesajlar da ekrandan kalkar
-    SB.mesajlar = r.bos ? [] : [...SB.mesajlar.filter((x) => x.id < enEski && kanalda(x)), ...r.mesajlar];
+    // 60'tan az geldiyse yazışmanın tamamı budur: otomatik silinenler de ekrandan kalkar
+    SB.ozelSil = r.ozel_sil || 0;
+    SB.mesajlar = r.bos ? [] : r.mesajlar.length < 60 ? r.mesajlar : [...SB.mesajlar.filter((x) => x.id < enEski && kanalda(x)), ...r.mesajlar];
     if (r.bos) SB.dahaVar = false;
     if (ilk) SB.dahaVar = r.mesajlar.length >= 60;
     const benimSon = ilk ? (r.okuma.find((o) => o.kisi_id === S.kisi.id)?.son_id ?? 0) : null;
@@ -1216,11 +1209,11 @@ function sohbetCiz(zorla = false) {
   const k = $("#sohbet");
   if (!k) return false;
   const durtme = durtHtml();
-  const imza = JSON.stringify([durtme.html, SB.bildirimler, [...(SB.tepkiler || [])], SB.mesajlar.map((x) => [x.id, x.metin, x.tur, x.duzenlendi_at]), [...SB.okuma], SB.bekleyen.length, [...SB.yildizlar], [...(SB.oylar || [])]]);
+  const imza = JSON.stringify([durtme.html, SB.ozelSil, SB.bildirimler, [...(SB.tepkiler || [])], SB.mesajlar.map((x) => [x.id, x.metin, x.tur, x.duzenlendi_at]), [...SB.okuma], SB.bekleyen.length, [...SB.yildizlar], [...(SB.oylar || [])]]);
   if (!zorla && imza === SB.imza) return false;
   SB.imza = imza;
   const liste = [...SB.mesajlar, ...SB.bekleyen];
-  const kilit = SB.ile ? `🔒 Bu yazışmayı yalnızca siz ve ${h(kisiAd(SB.ile))} görürsünüz.` : "🔒 Bu sohbet yalnızca büro çalışanlarına açıktır.";
+  const kilit = SB.ile ? `🔒 Bu yazışmayı yalnızca siz ve ${h(kisiAd(SB.ile))} görürsünüz.${SB.ozelSil ? `<br>⏱ Mesajlar okunduktan ${ozelSilYaz(SB.ozelSil)} kendiliğinden silinir.` : ""}` : "🔒 Bu sohbet yalnızca büro çalışanlarına açıktır.";
   if (!liste.length) { k.innerHTML = `<div class="sb-bilgi">${kilit}</div>${bos("💬", "İlk mesajı siz yazın.")}`; return true; }
   const digerleri = SB.ile ? S.kisiler.filter((p) => p.id === SB.ile) : S.kisiler.filter((p) => p.id !== S.kisi.id);
   let gun = "", onceki = null, html = SB.dahaVar ? `<button class="sb-eski" id="sb-eski">Önceki mesajları yükle</button>` : `<div class="sb-bilgi">${kilit}</div>`;
@@ -2290,6 +2283,7 @@ function ayarlarEkrani() {
       <input type="file" id="foto-dosya" accept="image/*" hidden>
     </div>
     ${benMi("kurucu") ? `<button class="kart ekip-git" onclick="git('ekip')"><span class="ik">${IKON.ekip}</span><span><b>Ekip ve Kodlar</b><br><small>Kişiler, giriş kodları, kimin bildirimi açık</small></span><span style="margin-left:auto;font-size:22px;color:var(--soluk)">›</span></button>` : ""}
+    <button class="kart ekip-git" id="ozel-sil-ac"><span class="ik" style="font-size:24px">⏱</span><span><b>Özel mesajların silinmesi</b><br><small id="ozel-sil-durum">Okunduktan sonra otomatik silme</small></span><span style="margin-left:auto;font-size:22px;color:var(--soluk)">›</span></button>
     <div class="gun-baslik">Ekip fotoğrafları</div>
     <div class="foto-izgara" id="foto-izgara">${bos("⏳", "Yükleniyor…")}</div>
     <input type="file" id="ekip-foto" accept="image/*" hidden>
@@ -2318,6 +2312,9 @@ function ayarlarEkrani() {
     S.benTelefon = ben?.telefon || "";
     if (ben && $("#profil-foto")) $("#profil-foto").innerHTML = avatar(ben, 72);
   }).catch(() => {});
+  const ozelSilDurum = () => api("ozel_sil_ayar").then(({ dakika }) => { const e = $("#ozel-sil-durum"); if (e) e.textContent = dakika ? `Açık · okunduktan ${ozelSilYaz(dakika)}` : "Kapalı · mesajlar silinmiyor"; }).catch(() => {});
+  ozelSilDurum();
+  $("#ozel-sil-ac").onclick = () => ozelSilPenceresi(ozelSilDurum);
   $("#foto-sec").onclick = () => $("#foto-dosya").click();
   $("#foto-dosya").onchange = async (e) => {
     const d = e.target.files[0]; e.target.value = "";
@@ -2391,7 +2388,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !DEM
   navigator.serviceWorker.addEventListener("message", (e) => {
     if (e.data?.tip !== "bildirim") return;
     const ekran = location.hash.slice(1).split("-")[0];
-    if (String(e.data.sayfa || "").startsWith("sohbet") && ekran === "sohbet") { if ($("#sohbet")) sohbetYenile(); else sohbetListeYenile().catch(() => {}); }
+    if (String(e.data.sayfa || "").startsWith("sohbet") && ekran === "sohbet") sohbetYenile();
     else if (!ekran || ekran === "ana") anaEkran();
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { navigator.serviceWorker.controller?.postMessage({ tip: "temizle" }); surumDenetle(); onePlanaGeldi(); } });
@@ -2402,7 +2399,7 @@ function onePlanaGeldi() {
   if (!S.kisi) return;
   const ekran = location.hash.slice(1).split("-")[0];
   if (!ekran || ekran === "ana") anaEkran();
-  else if (ekran === "sohbet") { if ($("#sohbet")) sohbetYenile(); else sohbetListeYenile().catch(() => {}); ozelUyariGuncelle().catch(() => {}); }
+  else if (ekran === "sohbet") { sohbetYenile(); ozelUyariGuncelle().catch(() => {}); }
 }
 // ---------- Yeni sürüm denetimi ----------
 // Telefonda "kapatıp açmak" çoğu zaman uygulamayı yeniden yüklemez (arka planda kaldığı yerden sürer).

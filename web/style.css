@@ -1056,30 +1056,6 @@ body.ana-acik .mesaj-serit ~ .kutular .kutu.r-sohbet .ik { display: none; }
 .bk-tur { background: #fff; color: #14562a; font-size: .82em; font-weight: 800; border-radius: 6px; padding: 1px 6px; }
 .satir.arabuluculuk .bk-tur { color: #4a2878; }
 
-/* ---------- Sohbetler listesi (WhatsApp ana ekranı gibi) ---------- */
-body.sohbet-liste-acik { background: var(--kart); }
-body.sohbet-liste-acik .ust { background: var(--wa-baslik); box-shadow: none; }
-body.sohbet-liste-acik .ust h1 { color: #fff; }
-body.sohbet-liste-acik main { padding: 0 0 24px; }
-.sb-ust-tus svg { flex: none; }
-.sbl { display: flex; align-items: center; gap: 12px; padding: 11px 14px; color: var(--yazi); text-decoration: none; min-height: 72px; box-sizing: border-box; }
-.sbl:active { background: rgba(0,0,0,.06); }
-.sbl-resim { position: relative; flex: none; display: inline-flex; }
-.sbl-resim .sb-grup-avatar { width: 50px; height: 50px; }
-.sbl-resim > i { position: absolute; right: 0; bottom: 1px; width: 13px; height: 13px; border-radius: 50%; background: #25d366; border: 2.5px solid var(--kart); }
-.sbl-orta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.sbl-orta b { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sbl-orta small { font-size: 14.5px; color: var(--soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sbl-orta em { font-style: normal; font-weight: 600; color: #008069; }
-.sbl-orta .sb-tik.okundu { color: #1d8fc4; }
-.sbl-orta .sb-tik { margin: 0 4px 0 0; }
-.sbl-sag { flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding-top: 4px; }
-.sbl-sag small { font-size: 12.5px; color: var(--soluk); }
-.sbl.yeni .sbl-orta small { color: var(--yazi); font-weight: 600; }
-.sbl.yeni .sbl-sag small { color: #008069; font-weight: 700; }
-.sbl-rozet { min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: #1a8f4a; color: #fff; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
-.sbl-baslik { padding: 16px 14px 4px; font-size: 14px; font-weight: 700; color: var(--soluk); }
-
 /* Mesaja tepki */
 .sb-balon.tepkili { margin-bottom: 20px; }
 .sb-tepki { position: absolute; left: 8px; bottom: -19px; border: 1px solid var(--cizgi); background: var(--sb-diger); color: var(--yazi); border-radius: 14px; padding: 1px 8px; min-height: 26px; font-size: 15px; line-height: 1.3; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.15); white-space: nowrap; }
@@ -1127,3 +1103,9 @@ body.sohbet-liste-acik main { padding: 0 0 24px; }
 .buro-tek .buro-telefon { display: flex; align-items: center; justify-content: space-between; gap: .6em; color: var(--yazi); text-decoration: none; }
 .buro-telefon b { font-size: 1.15em; font-weight: 600; white-space: nowrap; }
 .buro-telefon span { flex: none; background: #3b5b8c; color: #fff; font-weight: 700; font-size: .92em; border-radius: .7em; padding: .5em 1.3em; }
+
+/* Özel mesajların silinme süresi */
+.ozel-sil-secim { background: var(--kart); border-radius: 14px; overflow: hidden; }
+.ozel-sil-secim label { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 16px; font-size: 16.5px; border-bottom: 1px solid var(--cizgi); cursor: pointer; }
+.ozel-sil-secim label:last-child { border-bottom: 0; }
+.ozel-sil-secim input { width: 21px; height: 21px; margin: 0; accent-color: #00a884; flex: none; }
