@@ -167,6 +167,9 @@
         }
         return { grup, ozel: [...ozel.values()] };
       }
+      case "sohbet_bilgi": { const m = sohbet.find((x) => x.id === v.id), sonra = (dk) => new Date(Date.parse(m.created_at) + dk * 60000).toISOString(), k = {};
+        for (const p of kisiler) if (p.id !== ben.id && (!m.alici_id || p.id === m.alici_id)) { const okundu = ((m.alici_id ? ozelOkuma.get(p.id + ":" + ben.id) : okuma.get(p.id)) ?? 0) >= m.id; k[p.id] = { okundu, okundu_at: okundu ? sonra(p.id * 3) : null, iletildi_at: okundu || p.id % 2 === 0 ? sonra(0) : null }; }
+        return { gonderildi_at: m.created_at, kisiler: k }; }
       case "sohbet_durt": bildirimler[v.id] = { ...bildirimler[v.id], giden: 1, durt_at: new Date().toISOString() }; return { gonderilen: 1 };
       case "sohbet_liste": if (v.ile) return { bildirimler: { ...bildirimler }, bos: !sohbet.some((m) => kanalda(m, v.ile)), mesajlar: sohbet.filter((m) => kanalda(m, v.ile) && (!v.once_id || m.id < v.once_id)).slice(-60).map((m) => ({ ...m })), okuma: [[ben.id, v.ile], [v.ile, ben.id]].map(([a, b]) => ({ kisi_id: a, son_id: ozelOkuma.get(a + ":" + b) ?? 0, yaziyor_at: null })), alintilar: [], yildizlar: [...yildizlar], oylar: [] };
         return { bos: !sohbet.some((m) => !m.alici_id), mesajlar: sohbet.filter((m) => !m.alici_id && (!v.once_id || m.id < v.once_id)).slice(-60).map((m) => ({ ...m })), okuma: [...okuma].map(([kisi_id, son_id]) => ({ kisi_id, son_id, yaziyor_at: kisi_id === 6 ? new Date().toISOString() : null })), alintilar: [], yildizlar: [...yildizlar], oylar: oylar.map(([mesaj_id, kisi_id, secenek]) => ({ mesaj_id, kisi_id, secenek })) };

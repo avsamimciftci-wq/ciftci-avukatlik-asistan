@@ -1166,7 +1166,7 @@ function sohbetCiz(zorla = false) {
   const k = $("#sohbet");
   if (!k) return false;
   const durtme = durtHtml();
-  const imza = JSON.stringify([durtme.html,SB.mesajlar.map((x) => [x.id, x.metin, x.tur, x.duzenlendi_at]), [...SB.okuma], SB.bekleyen.length, [...SB.yildizlar], [...(SB.oylar || [])]]);
+  const imza = JSON.stringify([durtme.html, SB.bildirimler,SB.mesajlar.map((x) => [x.id, x.metin, x.tur, x.duzenlendi_at]), [...SB.okuma], SB.bekleyen.length, [...SB.yildizlar], [...(SB.oylar || [])]]);
   if (!zorla && imza === SB.imza) return false;
   SB.imza = imza;
   const liste = [...SB.mesajlar, ...SB.bekleyen];
@@ -1195,7 +1195,7 @@ function sohbetCiz(zorla = false) {
     if (benim && !sil) {
       if (x.bekliyor) tik = `<span class="sb-tik">🕓</span>`;
       else { const okuyan = digerleri.filter((p) => (SB.okuma.get(p.id) ?? 0) >= x.id).length;
-        tik = `<span class="sb-tik ${okuyan && okuyan === digerleri.length ? "okundu" : ""}">${okuyan ? "✓✓" : "✓"}</span>`; }
+        tik = `<span class="sb-tik ${okuyan && okuyan === digerleri.length ? "okundu" : ""}">${okuyan || (SB.ile && SB.bildirimler?.[x.id]?.ulasti_at) ? "✓✓" : "✓"}</span>`; } // özelde gri ✓✓: telefonuna iletildi, renkli ✓✓: okudu
     }
     html += `<div class="sb-balon ${benim ? "benim" : ""} ${grupBasi ? "kuyruk" : ""} ${x.tur === "resim" && !sil ? "resimli" : ""} ${x.veri && !sil ? "ozel sb-" + x.tur : ""}" data-mid="${x.id}">
       ${!benim && grupBasi && !SB.ile ? `<div class="sb-kim" style="color:${kisiRengi(x.kisi_id)}">${h(kisiAd(x.kisi_id))}</div>` : ""}${alinti}${ic}
@@ -1521,14 +1521,30 @@ async function yildizliMesajlar() {
     sonucBagla(p);
   } catch (e) { hata(e); }
 }
-function mesajBilgisi(x) {
-  // Özel yazışmada yalnız karşıdaki kişi listelenir (mesajı başkası zaten göremez)
+// WhatsApp "Mesaj bilgisi": okundu / iletildi / gönderildi, tarih ve saatiyle. Özel yazışmada tek kişi, grupta kişi kişi.
+async function mesajBilgisi(x) {
   const digerleri = SB.ile ? S.kisiler.filter((p) => p.id === SB.ile) : S.kisiler.filter((p) => p.id !== S.kisi.id);
-  const okuyan = digerleri.filter((p) => (SB.okuma.get(p.id) ?? 0) >= x.id), okumayan = digerleri.filter((p) => !okuyan.includes(p));
-  pencere(`<h2>Mesaj bilgisi</h2><div class="sb-menu-onizleme">${h(mesajOzet(x)).slice(0, 200)}</div>
-    <div class="gun-baslik"><span class="sb-tik okundu">✓✓</span> Okuyanlar (${okuyan.length})</div>${okuyan.map((p) => `<div class="kart" style="cursor:default">${h(p.ad)}</div>`).join("") || `<div class="alt">Henüz kimse okumadı.</div>`}
-    ${SB.ile && !okumayan.length ? "" : `<div class="gun-baslik">Henüz okumayanlar (${okumayan.length})</div>${okumayan.map((p) => `<div class="kart" style="cursor:default">${h(p.ad)}</div>`).join("") || `<div class="alt">Herkes okudu.</div>`}`}
-    <button class="dugme ikincil tam" data-kapat>Kapat</button>`);
+  let b;
+  try { b = await sapi("sohbet_bilgi", { id: x.id }); } catch (e) { return hata(e); }
+  const gunSaat = (iso) => { const g = yerelGun(new Date(iso)), ad = gunAdi(g); return `${ad === "Bugün" || ad === "Dün" ? ad : trTarih(g)} ${saatYaz(iso)}`; };
+  const d = (p) => b.kisiler[p.id] || {};
+  const TIK = { okundu: `<span class="sb-tik okundu">✓✓</span>`, iletildi: `<span class="sb-tik">✓✓</span>`, gonderildi: `<span class="sb-tik">✓</span>` };
+  const satir = (tik, ad, zaman) => `<div class="sb-bilgi-satir"><span class="sb-bilgi-tik">${tik}</span><b>${ad}</b><span>${zaman}</span></div>`;
+  const okuZaman = (o) => o.okundu_at ? gunSaat(o.okundu_at) : "saati kayıtlı değil";
+  // Okuyan kişiye mesaj en geç okuduğu anda iletilmiştir
+  const ileZaman = (o) => [o.iletildi_at, o.okundu_at].filter(Boolean).sort((p, q) => Date.parse(p) - Date.parse(q))[0];
+  let ic;
+  if (SB.ile) {
+    const o = d({ id: SB.ile }), ile = ileZaman(o);
+    ic = satir(TIK.okundu, "Okundu", o.okundu ? okuZaman(o) : "—") + satir(TIK.iletildi, "İletildi", ile ? gunSaat(ile) : o.okundu ? "saati kayıtlı değil" : "—") + satir(TIK.gonderildi, "Gönderildi", gunSaat(b.gonderildi_at));
+  } else {
+    const okuyan = digerleri.filter((p) => d(p).okundu), iletilen = digerleri.filter((p) => !d(p).okundu && d(p).iletildi_at), kalan = digerleri.filter((p) => !d(p).okundu && !d(p).iletildi_at);
+    const bolum = (tik, ad, kim, zaman) => kim.length ? `<div class="gun-baslik">${ad} (${kim.length})</div>${kim.map((p) => satir(tik, h(p.ad), zaman(d(p)))).join("")}` : "";
+    ic = bolum(TIK.okundu, "Okuyanlar", okuyan, okuZaman) + bolum(TIK.iletildi, "İletildi, henüz okumadı", iletilen, (o) => gunSaat(o.iletildi_at)) + bolum(TIK.gonderildi, "Henüz okumayanlar", kalan, () => "—")
+      + `<div class="gun-baslik">Gönderildi</div>` + satir(TIK.gonderildi, "Siz", gunSaat(b.gonderildi_at));
+  }
+  pencere(`<h2>Mesaj bilgisi</h2><div class="sb-menu-onizleme">${h(mesajOzet(x)).slice(0, 200)}</div>${ic}
+    <button class="dugme ikincil tam" style="margin-top:14px" data-kapat>Kapat</button>`);
 }
 // Sohbet başlığına dokununca: personel listesi (fotoğraf, telefon, WhatsApp / Ara / SMS)
 // Sohbetteki kişi kartı › Kaydet: dosya indirmeden telefonun "yeni kişi" ekranı ad ve numara dolu açılır

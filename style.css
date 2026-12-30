@@ -271,6 +271,11 @@ body.sohbet-acik main { padding: 8px 10px 150px; }
 .sb-zaman { float: right; margin: 6px 0 -4px 10px; font-size: 11px; opacity: .7; white-space: nowrap; display: inline-flex; gap: 3px; align-items: center; }
 .sb-tik { font-size: 12px; letter-spacing: -3px; margin-left: 2px; color: inherit; opacity: .8; }
 .sb-tik.okundu { color: var(--sb-tik); opacity: 1; font-weight: 700; }
+/* Mesaj bilgisi satırı: tik · Okundu/kişi · tarih saat */
+.sb-bilgi-satir { display: flex; align-items: center; gap: 10px; padding: 13px 4px; border-bottom: 1px solid var(--cizgi); font-size: 16px; }
+.sb-bilgi-satir b { flex: 1; min-width: 0; font-weight: 600; }
+.sb-bilgi-satir > span:last-child { color: var(--soluk); font-size: 15px; white-space: nowrap; }
+.sb-bilgi-tik { flex: none; width: 24px; } .sb-bilgi-tik .sb-tik { font-size: 16px; } .sb-bilgi-tik .sb-tik.okundu { color: #1d8fc4; }
 /* Okunmamış özel mesajın altında: bildirim durumu + Dürt */
 .sb-durt { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 6px 4px 10px auto; max-width: 92%; font-size: 12.5px; line-height: 1.35; color: var(--soluk); text-align: right; }
 .sb-durt button { flex: none; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 20px; background: #b45309; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
