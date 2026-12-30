@@ -1,5 +1,5 @@
 // Bildirimleri gösterir ve uygulama kabuğunu önbellekte tutar.
-const SURUM = "ca-v86";
+const SURUM = "ca-v87";
 const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "logo.png", "logo-koyu-zemin.png", "icons/ikon-192.png", "icons/ozel-logo.png", "icons/durusma.png", "icons/ekip.svg"];
 
 self.addEventListener("install", (e) => {
@@ -52,7 +52,7 @@ self.addEventListener("message", (e) => { if (e.data?.tip === "temizle") e.waitU
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const s = e.notification.data?.sayfa;
-  const hedef = "./" + (s && s !== "ana" ? "#" + s : "");
+  const hedef = "./" + (s && s !== "ana" ? "#" + s + "-b" : ""); // "-b": bildirimden gelindi, ana ekran yerine bu ekran açılsın
   e.waitUntil((async () => {
     await temizle();
     for (const p of await clients.matchAll({ type: "window", includeUncontrolled: true })) {
