@@ -1049,15 +1049,6 @@ async function sohbetiTemizle(karsi) {
 const OZEL_SIL = [[0, "Kapalı"], [2, "Hemen sonra"], [60, "1 saat sonra"], [1440, "1 gün sonra"], [10080, "1 hafta sonra"]];
 const ozelSilYaz = (dk) => (OZEL_SIL.find(([d]) => d === dk) || OZEL_SIL[0])[1].toLocaleLowerCase("tr");
 // Her yazışmanın süresi ayrıdır; yalnız kendi yazışmaları için seçer, başkalarının yazışmalarından mesaj silinmez
-async function ozelSilKisiler(bitince = () => {}) {
-  let acik;
-  try { acik = new Map((await api("ozel_sil_ayar")).kisiler.map((x) => [x.kisi_id, x.dakika])); } catch (e) { return hata(e); }
-  const p = pencere(`<h2>⏱ Özel mesajların silinmesi</h2>
-    <p class="alt" style="margin:0 0 12px">Kiminle özel yazışmanızdaki mesajlar okununca silinsin? Kişiye dokunup süreyi seçin.</p>
-    <div class="ozel-sil-secim">${S.kisiler.filter((k) => k.id !== S.kisi.id).map((k) => `<label data-kisi="${k.id}"><span style="flex:1;min-width:0">${h(k.ad)}</span><small style="color:${acik.get(k.id) ? "#008069" : "var(--soluk)"};font-weight:600">${acik.get(k.id) ? ozelSilYaz(acik.get(k.id)) : "silinmiyor"}</small></label>`).join("")}</div>
-    <button class="dugme ikincil tam" style="margin-top:14px" data-kapat>Kapat</button>`);
-  $$("[data-kisi]", p).forEach((e) => e.onclick = () => { p.remove(); ozelSilPenceresi(+e.dataset.kisi, bitince); });
-}
 async function ozelSilPenceresi(ile, bitince = () => {}) {
   let simdi;
   try { simdi = (await api("ozel_sil_ayar", { ile })).dakika; } catch (e) { return hata(e); }
@@ -2468,7 +2459,6 @@ function ayarlarEkrani() {
       <input type="file" id="foto-dosya" accept="image/*" hidden>
     </div>
     ${benMi("kurucu") ? `<button class="kart ekip-git" onclick="git('ekip')"><span class="ik">${IKON.ekip}</span><span><b>Ekip ve Kodlar</b><br><small>Kişiler, giriş kodları, kimin bildirimi açık</small></span><span style="margin-left:auto;font-size:22px;color:var(--soluk)">›</span></button>` : ""}
-    <button class="kart ekip-git" id="ozel-sil-ac"><span class="ik" style="font-size:24px">⏱</span><span><b>Özel mesajların silinmesi</b><br><small id="ozel-sil-durum">Okunduktan sonra otomatik silme</small></span><span style="margin-left:auto;font-size:22px;color:var(--soluk)">›</span></button>
     <div class="gun-baslik">Ekip fotoğrafları</div>
     <div class="foto-izgara" id="foto-izgara">${bos("⏳", "Yükleniyor…")}</div>
     <input type="file" id="ekip-foto" accept="image/*" hidden>
@@ -2497,9 +2487,6 @@ function ayarlarEkrani() {
     S.benTelefon = ben?.telefon || "";
     if (ben && $("#profil-foto")) $("#profil-foto").innerHTML = avatar(ben, 72);
   }).catch(() => {});
-  const ozelSilDurum = () => api("ozel_sil_ayar").then(({ kisiler }) => { const e = $("#ozel-sil-durum"); if (e) e.textContent = kisiler.length ? `Yalnız: ${kisiler.map((x) => `${kisiAd(x.kisi_id)} (${ozelSilYaz(x.dakika)})`).join(", ")}` : "Kapalı · mesajlar silinmiyor"; }).catch(() => {});
-  ozelSilDurum();
-  $("#ozel-sil-ac").onclick = () => ozelSilKisiler(ozelSilDurum);
   $("#foto-sec").onclick = () => $("#foto-dosya").click();
   $("#foto-dosya").onchange = async (e) => {
     const d = e.target.files[0]; e.target.value = "";
