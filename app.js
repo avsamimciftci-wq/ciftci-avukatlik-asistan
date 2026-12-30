@@ -132,8 +132,8 @@ async function yukle(dosya) {
 const adresOnbellek = new Map();
 async function dosyaAdresi(yol) {
   if (!yol) return null;
-  if (DEMO) return yol;
   const o = adresOnbellek.get(yol);
+  if (DEMO) return o?.adres ?? yol;
   if (o && o.son > Date.now()) return o.adres;
   const { adres } = await api("dosya_adresi", { yol });
   adresOnbellek.set(yol, { adres, son: Date.now() + 50 * 60000 });
@@ -147,7 +147,7 @@ async function dosyaAc(yol) {
 // Telefona kaydet (Kurucu Avukat, 2026-12-23): iPhone'da paylaşım menüsü açılır ("Resmi Kaydet" → Fotoğraflar, "Dosyalar'a Kaydet");
 // Android'de dosya doğrudan indirilir (fotoğraflar Galeri › Download klasöründe, belgeler İndirilenler'de görünür)
 const iosMu = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const dosyaBlob = async (adres) => { const r = await fetch(adres); if (!r.ok) throw new Error("Dosya indirilemedi. Tekrar deneyin."); return r.blob(); };
+const dosyaBlob = async (adres) => { const eldeki = [...adresOnbellek.values()].find((o) => o.blob && o.adres === adres); if (eldeki) return eldeki.blob; const r = await fetch(adres); if (!r.ok) throw new Error("Dosya indirilemedi. Tekrar deneyin."); return r.blob(); };
 // Fotoğraf adı: Buro-foto-20261223-091530.jpg (aynı adla üst üste kaydedilmez)
 const fotoAdi = (yol) => { const u = (String(yol || "").match(/\.(\w{2,5})$/) || [, "jpg"])[1].toLowerCase(); return `Buro-foto-${new Date().toISOString().replace(/\D/g, "").slice(0, 14).replace(/^(\d{8})/, "$1-")}.${u}`; };
 async function telefonaKaydet(kaynak, ad) {
@@ -238,7 +238,7 @@ function yonlendir() {
   sesIptal(); sesDurdur(); // ekrandan çıkınca ses kaydı gönderilmeden bırakılır, çalan ses durur
   // "Hemen sonra" seçiliyse: özel yazışmadan çıkınca bu telefonda okunan mesajlar silinir (yalnız okundu işareti konmuş olanlar)
   if (SB.ile && SB.ozelSil === 2 && S.kisi && SB.okuma?.get(S.kisi.id)) api("ozel_okundu_sil", { ile: SB.ile, son_id: SB.okuma.get(S.kisi.id) }).catch(() => {});
-  SB.ozelSil = 0;
+  SB.ozelSil = 0; secimBitir(); saklananBirak();
   SB.ile = null; SB.ekranNo = (SB.ekranNo || 0) + 1; window.onscroll = null; window.onresize = null;
   const m = $("#icerik"); if (m) m.style.height = "";
   $$(".perde, .sb-foto-on, .sb-tam-ekran").forEach((p) => p.remove());
@@ -904,7 +904,7 @@ window.duyuruForm = duyuruForm;
 // ---------- Ekip sohbeti (WhatsApp düzeninde, büro renklerinde) ----------
 // Balonlar, okundu tikleri (✓ gönderildi · ✓✓ gri: bazıları okudu · ✓✓ altın: herkes okudu), yanıtlama (kaydır ya da basılı tut),
 // düzenleme (15 dk), silme, mesaj bilgisi, okunmamış ayracı, aşağı in düğmesi, fotoğraf/belge/kamera, sesli mesaj, tam ekran fotoğraf.
-const SB = { ile: null, mesajlar: [], okuma: new Map(), alintilar: new Map(), yildizlar: new Set(), yanit: null, duzen: null, ayrac: null, imza: "", dahaVar: false, bekleyen: [] };
+const SB = { ile: null, mesajlar: [], okuma: new Map(), alintilar: new Map(), yildizlar: new Set(), yanit: null, duzen: null, ayrac: null, imza: "", dahaVar: false, bekleyen: [], saklanan: new Map(), ekDeneme: new Map(), secim: null };
 // Birebir yazışma: SB.ile doluysa bütün sohbet işlemleri o kişiyle özel yazışmada yapılır
 const sapi = (eylem, veri = {}) => api(eylem, SB.ile ? { ...veri, ile: SB.ile } : veri);
 const KISI_RENK = ["#b5651d", "#2f5d9a", "#18806e", "#6a4c9c", "#a8322a", "#3f6f1f", "#9c4f7a", "#2b7a8c", "#8a6a2e", "#55606e"];
@@ -966,7 +966,7 @@ async function sohbetiTemizle(karsi) {
   if (!(await onayla("Bu işlem geri alınamaz. Silinsin mi?", "Evet, tamamen sil"))) return;
   try {
     const { silinen } = await sapi("sohbet_temizle");
-    SB.mesajlar = []; SB.bekleyen = []; SB.imza = ""; SB.dahaVar = false;
+    SB.mesajlar = []; SB.bekleyen = []; SB.imza = ""; SB.dahaVar = false; saklananBirak();
     await sohbetYenile();
     toast(`${silinen} mesaj tamamen silindi.`);
   } catch (e) { hata(e); }
@@ -980,7 +980,7 @@ async function ozelSilPenceresi(bitince = () => {}) {
   const p = pencere(`<h2>⏱ Özel mesajların silinmesi</h2>
     <p class="alt" style="margin:0 0 12px">Özel mesaj, karşı taraf <b>okuduktan</b> ne kadar sonra silinsin? Bütün ekibin özel yazışmaları için geçerlidir.</p>
     <div class="ozel-sil-secim">${OZEL_SIL.map(([d, ad]) => `<label><input type="radio" name="ozelsil" value="${d}" ${d === simdi ? "checked" : ""}><span>${ad}</span></label>`).join("")}</div>
-    <p class="alt" style="margin:12px 0"><b>Hemen sonra:</b> okuyan yazışmadan çıkınca, çıkmazsa birkaç dakika içinde silinir.<br>Mesaj, fotoğraf, belge ve sesler iki taraftan da kalıcı silinir, geri getirilemez. Okunmayan mesajlar, grup mesajları ve ayarı açmadan önce yazılanlar silinmez.</p>
+    <p class="alt" style="margin:12px 0"><b>Hemen sonra:</b> mesaj okunduğu anda herkesten silinir. Okuyan bitirebilsin diye yalnız onun ekranında, yazışmadan çıkana kadar görünür.<br>Mesaj, fotoğraf, belge ve sesler iki taraftan da kalıcı silinir, geri getirilemez. Okunmayan mesajlar, grup mesajları ve ayarı açmadan önce yazılanlar silinmez.</p>
     <div class="dugmeler"><button class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme" id="ozel-sil-kaydet">Kaydet</button></div>`);
   $("#ozel-sil-kaydet", p).onclick = async () => {
     const dakika = Number($("input[name=ozelsil]:checked", p)?.value ?? simdi);
@@ -1055,9 +1055,10 @@ async function sohbetEkrani(alt) {
       <button data-m="ara">🔍 Sohbette ara</button>
       <button data-m="yildiz">⭐ Yıldızlı mesajlar</button>
       <button data-m="grup">${karsi ? "👤 Kişi bilgisi" : "👥 Grup bilgisi"}</button>
+      ${benMi("kurucu") ? `<button data-m="sec">☑️ Mesaj seç ve sil</button>` : ""}
       ${karsi && benMi("kurucu") ? `<button data-m="ozelsil">⏱ Okununca silinme süresi</button>` : ""}
       ${benMi("kurucu") ? `<button data-m="temizle" class="tehlike-yazi">🗑️ ${karsi ? "Bu yazışmanın tamamını sil" : "Gruptaki tüm mesajları sil"}</button>` : ""}</div>`);
-    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ ara: sohbetAra, yildiz: yildizliMesajlar, grup: bilgi, ozelsil: () => ozelSilPenceresi(() => sohbetYenile()), temizle: () => sohbetiTemizle(karsi) })[d.dataset.m](); });
+    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ ara: sohbetAra, yildiz: yildizliMesajlar, grup: bilgi, sec: () => secimBaslat(), ozelsil: () => ozelSilPenceresi(() => sohbetYenile()), temizle: () => sohbetiTemizle(karsi) })[d.dataset.m](); });
   };
   const m = $("#mesaj"), tus = $("#sb-tus");
   const tusGuncelle = () => { const dolu = !!m.value.trim() || !!SB.duzen; tus.innerHTML = dolu ? SB_IKON.gonder : SB_IKON.mikrofon; tus.setAttribute("aria-label", dolu ? "Gönder" : "Sesli mesaj"); };
@@ -1133,9 +1134,97 @@ async function sohbetEkrani(alt) {
 }
 const enAltta = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
 const altaIn = (yumusak = false) => window.scrollTo({ top: document.body.scrollHeight, behavior: yumusak ? "smooth" : "auto" });
-function okunduIsaretle() {
-  const son = SB.mesajlar.at(-1)?.id;
-  if (son && (SB.okuma.get(S.kisi.id) ?? 0) < son && !document.hidden) { SB.okuma.set(S.kisi.id, son); sapi("sohbet_okundu", { son_id: son }).catch(() => {}); }
+async function okunduIsaretle() {
+  const son = SB.mesajlar.at(-1)?.id, ile = SB.ile, ekranNo = SB.ekranNo;
+  if (!son || (SB.okuma.get(S.kisi.id) ?? 0) >= son || document.hidden) return;
+  if (!ile || SB.ozelSil !== 2) { SB.okuma.set(S.kisi.id, son); sapi("sohbet_okundu", { son_id: son }).catch(() => {}); return; }
+  // Okununca hemen silinme açık: sunucu mesajı okundu anında herkesten siler. Okuyan bitirebilsin diye mesaj, yazışmadan
+  // çıkana kadar yalnız bu ekranda (bellekte) kalır; fotoğraf, ses ve belge silinmeden önce belleğe alınır.
+  if (SB.isaretleniyor === ekranNo) return;
+  SB.isaretleniyor = ekranNo;
+  try {
+    const gelen = SB.mesajlar.filter((x) => x.kisi_id === ile && !SB.saklanan.has(x.id) && Date.parse(x.created_at) >= Date.parse(SB.ozelSilBas || 0));
+    const ekli = gelen.filter((x) => x.yol);
+    await Promise.all(ekli.map((x) => ekiSakla(x.yol)));
+    if (SB.ekranNo !== ekranNo) return; // ek inmeden çıkıldı: okunmamış kalır, silinmez
+    for (const x of gelen) SB.saklanan.set(x.id, x);
+    const { silinen = [] } = await api("sohbet_okundu", { ile, son_id: son, sakla: true });
+    if (SB.ekranNo !== ekranNo) return;
+    SB.okuma.set(S.kisi.id, son);
+    for (const x of gelen) if (!silinen.includes(x.id)) SB.saklanan.delete(x.id);
+    if (ekli.length) sohbetCiz(true);
+  } catch { /* bağlantı yoksa 3 saniye sonraki yenilemede yeniden denenir */ }
+  finally { if (SB.isaretleniyor === ekranNo) SB.isaretleniyor = null; }
+}
+// Silinecek ek telefonda belleğe alınır (en çok 3 deneme; dosya hiç açılamıyorsa mesaj yine de okunmuş sayılır)
+async function ekiSakla(yol) {
+  const deneme = SB.ekDeneme.get(yol) || 0;
+  if (adresOnbellek.get(yol)?.sakli || deneme >= 3) return;
+  SB.ekDeneme.set(yol, deneme + 1);
+  const blob = await dosyaBlob(await dosyaAdresi(yol));
+  adresOnbellek.set(yol, { adres: URL.createObjectURL(blob), son: Infinity, sakli: true, blob });
+}
+function saklananBirak() {
+  SB.saklanan = new Map(); SB.ekDeneme = new Map();
+  for (const [yol, o] of adresOnbellek) if (o.sakli) { URL.revokeObjectURL(o.adres); adresOnbellek.delete(yol); }
+}
+// ---------- Toplu silme (yalnız Kurucu Avukat): mesajlar seçilir, tek tuşla herkesten silinir ----------
+function secimBaslat(id) {
+  secimBitir();
+  SB.secim = new Set(id ? [id] : []);
+  SB.secimDur = new AbortController();
+  document.body.classList.add("sb-secim");
+  const ust = document.createElement("div"), alt = document.createElement("div");
+  ust.className = "sb-secim-ust"; alt.className = "sb-secim-alt";
+  ust.innerHTML = `<button id="secim-kapat">✕ Vazgeç</button><b id="secim-say"></b><button id="secim-tumu"></button>`;
+  alt.innerHTML = `<button id="secim-sil"></button>`;
+  document.body.append(ust, alt);
+  const ayar = { capture: true, signal: SB.secimDur.signal }, k = $("#sohbet");
+  k.addEventListener("click", (e) => {
+    if (e.target.closest("#sb-eski")) return;
+    e.preventDefault(); e.stopPropagation();
+    const no = +e.target.closest(".sb-balon")?.dataset.mid;
+    if (!no) return;
+    if (!SB.secim.delete(no)) SB.secim.add(no);
+    secimCiz();
+  }, ayar);
+  k.addEventListener("pointerdown", (e) => e.stopPropagation(), ayar);
+  k.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); }, ayar);
+  $("#secim-kapat").onclick = secimBitir;
+  $("#secim-tumu").onclick = () => { SB.secim = new Set(SB.secim.size === SB.mesajlar.length ? [] : SB.mesajlar.map((x) => x.id)); secimCiz(); };
+  $("#secim-sil").onclick = secimSil;
+  secimCiz();
+}
+function secimBitir() {
+  SB.secimDur?.abort(); SB.secimDur = null; SB.secim = null;
+  document.body.classList.remove("sb-secim");
+  $$(".sb-secim-ust, .sb-secim-alt").forEach((e) => e.remove());
+  $$(".sb-balon.secili").forEach((b) => b.classList.remove("secili"));
+}
+function secimCiz() {
+  if (!SB.secim) return;
+  const var_ = new Set(SB.mesajlar.map((x) => x.id));
+  for (const id of SB.secim) if (!var_.has(id)) SB.secim.delete(id);
+  $$(".sb-balon").forEach((b) => b.classList.toggle("secili", SB.secim.has(+b.dataset.mid)));
+  const n = SB.secim.size;
+  $("#secim-say").textContent = n ? `${n} seçildi` : "Mesaj seçin";
+  $("#secim-tumu").textContent = n && n === SB.mesajlar.length ? "Hiçbiri" : "Tümü";
+  $("#secim-sil").textContent = n ? `🗑️ ${n} mesajı herkesten sil` : "Silinecek mesajlara dokunun";
+  $("#secim-sil").disabled = !n;
+}
+async function secimSil() {
+  const idler = [...SB.secim], ekranNo = SB.ekranNo;
+  if (!idler.length || !(await onayla(`Seçilen ${idler.length} mesaj sizden, yazanlardan ve programdan iz bırakmadan silinsin mi? Geri alınamaz.`, "Tamamen sil"))) return;
+  const tus = $("#secim-sil"); if (tus) { tus.disabled = true; tus.textContent = "Siliniyor…"; }
+  try {
+    for (let i = 0; i < idler.length; i += 200) await api("sohbet_toplu_sil", { idler: idler.slice(i, i + 200) });
+    toast(`${idler.length} mesaj tamamen silindi.`);
+    if (SB.ekranNo !== ekranNo) return;
+    const giden = new Set(idler);
+    for (const id of idler) SB.saklanan.delete(id);
+    SB.mesajlar = SB.mesajlar.filter((m) => !giden.has(m.id)); SB.imza = "";
+    secimBitir(); sohbetCiz(true); await sohbetYenile();
+  } catch (e) { secimCiz(); hata(e); }
 }
 // Mesaj bu ekranın yazışmasına mı ait? Özel ekranda yalnız iki kişinin özel mesajları, grupta yalnız grup mesajları.
 // (Yazışma değişirken yolda kalan eski cevap ekrana karışmasın diye ikinci güvenlik; Kurucu Avukat, 2026-12-23)
@@ -1156,6 +1245,9 @@ async function sohbetYenile(ilk = false, kendim = false) {
     // 60'tan az geldiyse yazışmanın tamamı budur: otomatik silinenler de ekrandan kalkar
     SB.ozelSil = r.ozel_sil || 0;
     SB.mesajlar = r.bos ? [] : r.mesajlar.length < 60 ? r.mesajlar : [...SB.mesajlar.filter((x) => x.id < enEski && kanalda(x)), ...r.mesajlar];
+    SB.ozelSilBas = r.ozel_sil_bas;
+    // Okununca silinmiş ama henüz bu ekranda okunmakta olan mesajlar yerinde durur
+    if (SB.saklanan.size) { const var_ = new Set(SB.mesajlar.map((x) => x.id)); SB.mesajlar = [...SB.mesajlar, ...[...SB.saklanan.values()].filter((x) => !var_.has(x.id))].sort((a, b) => a.id - b.id); }
     if (r.bos) SB.dahaVar = false;
     if (ilk) SB.dahaVar = r.mesajlar.length >= 60;
     const benimSon = ilk ? (r.okuma.find((o) => o.kisi_id === S.kisi.id)?.son_id ?? 0) : null;
@@ -1243,7 +1335,7 @@ function sohbetCiz(zorla = false) {
     const tepki = sil ? "" : tepkiHtml(x.id);
     html += `<div class="sb-balon ${benim ? "benim" : ""} ${grupBasi ? "kuyruk" : ""} ${x.tur === "resim" && !sil ? "resimli" : ""} ${x.veri && x.tur !== "ses" && !sil ? "ozel sb-" + x.tur : ""} ${tepki ? "tepkili" : ""}" data-mid="${x.id}">
       ${!benim && grupBasi && !SB.ile ? `<div class="sb-kim" style="color:${kisiRengi(x.kisi_id)}">${h(kisiAd(x.kisi_id))}</div>` : ""}${alinti}${ic}
-      <span class="sb-zaman">${SB.yildizlar.has(x.id) ? "⭐ " : ""}${x.duzenlendi_at && !sil ? "düzenlendi · " : ""}${saatYaz(x.created_at)}${tik}</span>${tepki}</div>`;
+      <span class="sb-zaman">${SB.yildizlar.has(x.id) ? "⭐ " : ""}${x.duzenlendi_at && !sil ? "düzenlendi · " : ""}${saatYaz(x.created_at)}${tik}</span>${tepki}<span class="sb-sec-daire">✓</span></div>`;
     if (x.id === durtme.id) html += durtme.html;
   }
   k.innerHTML = html;
@@ -1260,6 +1352,7 @@ function sohbetCiz(zorla = false) {
       SB.mesajlar = [...mesajlar, ...SB.mesajlar]; sohbetCiz(true); window.scrollTo(0, document.body.scrollHeight - y); } catch (e) { hata(e); }
   });
   $$(".sb-balon:not([data-mid^='g'])", k).forEach(balonEtkilesim);
+  secimCiz();
   return true;
 }
 // Basılı tut / sağ tık: menü · sağa kaydır: yanıtla (WhatsApp gibi)
@@ -1278,6 +1371,17 @@ function balonEtkilesim(b) {
   b.oncontextmenu = (e) => { e.preventDefault(); clearTimeout(z); mesajMenusu(x); };
 }
 function mesajMenusu(x) {
+  // Okununca herkesten silinmiş, yalnız bu ekranda duran mesaj: yıldız, tepki, silme gibi işlemler artık geçersiz
+  if (SB.saklanan.has(x.id)) {
+    const p = pencere(`<p class="alt" style="margin:0 0 12px">⏱ Bu mesaj okunduğu için herkesten silindi. Yazışmadan çıkınca bu ekrandan da kalkar.</p>
+      <div class="sb-menu">${x.yol ? `<button data-is="kaydet">📥 Telefona kaydet</button>` : ""}${x.tur === "metin" ? `<button data-is="kopya">📋 Kopyala</button>` : ""}<button data-kapat>Kapat</button></div>`);
+    $$("[data-is]", p).forEach((d) => d.onclick = async () => {
+      p.remove();
+      if (d.dataset.is === "kaydet") return mesajKaydet(x);
+      try { await navigator.clipboard.writeText(x.metin); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); }
+    });
+    return;
+  }
   const benim = x.kisi_id === S.kisi.id;
   const duzenlenir = benim && x.tur === "metin" && Date.now() - new Date(x.created_at) < 15 * 60000;
   const tepkim = SB.tepkiler?.get(x.id)?.find((t) => t[0] === S.kisi.id)?.[1];
@@ -1294,6 +1398,7 @@ function mesajMenusu(x) {
       ${x.tur === "metin" ? `<button data-is="kopya">📋 Kopyala</button>` : ""}
       ${duzenlenir ? `<button data-is="duzen">✏️ Düzenle</button>` : ""}
       ${benim ? `<button data-is="bilgi">ℹ️ Bilgi</button>` : ""}
+      ${benMi("kurucu") ? `<button data-is="sec">☑️ Birden fazla seç</button>` : ""}
       ${benMi("kurucu") ? `<button data-is="sil" class="tehlike-yazi">🗑️ Tamamen sil (herkesten)</button>` : benim ? `<button data-is="sil" class="tehlike-yazi">🗑️ Herkesten sil</button>` : ""}
     </div>`);
   $("#tepki-daha", p).onclick = (e) => { $("#tepki-kalan", p).hidden = false; e.currentTarget.remove(); };
@@ -1309,6 +1414,7 @@ function mesajMenusu(x) {
     else if (is === "yildiz") yildizla(x);
     else if (is === "ilet") mesajIlet(x);
     else if (is === "kaydet") mesajKaydet(x);
+    else if (is === "sec") secimBaslat(x.id);
     else if (is === "sil") {
       const kurucu = benMi("kurucu");
       if (!(await onayla(kurucu ? "Bu mesaj sizden, yazan kişiden ve programdan iz bırakmadan silinsin mi? Geri alınamaz." : "Bu mesaj herkesten silinsin mi?", kurucu ? "Tamamen sil" : "Herkesten sil"))) return;
