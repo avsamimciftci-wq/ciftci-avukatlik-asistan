@@ -1149,11 +1149,8 @@ body.sohbet-liste-acik main { overflow-x: hidden; }
 .sb-liste { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
 .sb-liste-uyeler.uyeler-tek { flex: 1; min-height: 0; }
 .sb-liste-uyeler .ek-satir { border-radius: 14px; }
-/* Grup kartı: arkada topluluk simgesi filigran, altta ortada en büyük yazıyla ad */
+/* Grup kartı: üstte üyelerin fotoğrafları, altta ortada en büyük yazıyla ad */
 .sb-liste-grup .sbg { position: relative; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; height: 112px; padding: 0 14px 7px; }
-.sbg-filigran { position: absolute; inset: 5px 0 0; display: flex; align-items: flex-start; justify-content: center; opacity: .42; pointer-events: none; }
-.sbg-filigran .kalabalik-sar { font-size: 74px; }
-.sbg-filigran .kalabalik-sar em { display: none; }
 .sbg-ad { position: relative; font-size: 26px; font-weight: 800; line-height: 1.2; text-shadow: 0 0 4px var(--kart), 0 0 4px var(--kart), 0 0 8px var(--kart), 0 0 8px var(--kart); }
 .sbg .sbl-rozet { position: absolute; right: 12px; top: 12px; }
 .uyeler-tek.sb-liste-uyeler .ek-bilgi b { font-size: calc(15.5px * min(var(--o), 1)); }
@@ -1163,7 +1160,34 @@ body.sohbet-liste-acik main { overflow-x: hidden; }
 /* Kısa ekranlı telefon: grup kartı alçalır, yer üyelere kalır */
 @media (max-height: 700px) {
   .sb-liste-grup .sbg { height: 84px; min-height: 0; padding-bottom: 4px; }
-  .sbg-filigran .kalabalik-sar { font-size: 56px; }
   .sbg-ad { font-size: 23px; }
   .sbg .sbl-rozet { top: 8px; }
+}
+
+/* ===== 2026-12-30: Ekip Sohbeti logosu üyelerin fotoğraflarının çizgi film hâli (--e: yüz boyu) ===== */
+.ekip-logo { display: inline-flex; justify-content: center; align-items: center; }
+.ekip-logo .avatar, .ekip-logo .ekip-fazla { width: var(--e) !important; height: var(--e) !important; font-size: calc(var(--e) * .34) !important; box-sizing: border-box; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.ekip-yuz { display: inline-flex; flex: none; }
+.ekip-logo > * + * { margin-left: calc(var(--e) * -.16); }
+.ekip-fazla { flex: none; border-radius: 50%; background: #3b4a54; color: #fff; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.ekip-logo.cok > * + * { margin-left: calc(var(--e) * -.34); }
+.sb-liste-grup .sbg { flex-direction: column; align-items: center; justify-content: space-between; padding: 9px 14px 7px; height: 118px; gap: 0; }
+.sbg .ekip-logo { --e: 64px; }
+body.ana-acik .kutu.r-sohbet .ekip-logo { --e: clamp(34px, 5.8dvh, 52px); }
+/* Grup sohbeti başlığında küçük küme: üç üstte, kalanı altta */
+.sb-grup-avatar:has(.ekip-logo) { width: 46px; height: 38px; border-radius: 0; background: none; }
+.sb-grup-avatar .ekip-logo { --e: 20px; flex-wrap: wrap; width: 46px; }
+.sb-baslik:has(.sb-grup-avatar .ekip-logo) { gap: 6px; }
+.sb-baslik:has(.sb-grup-avatar .ekip-logo) b { font-size: 15px; letter-spacing: -.01em; }
+@media (max-width: 374px) { body.sohbet-acik #sb-ara { display: none; } } /* dar telefonda ad sığsın: arama ⋮ menüsünde de var */
+.sb-grup-avatar .ekip-logo .avatar, .sb-grup-avatar .ekip-logo .ekip-fazla { border-width: 1px; }
+.sb-grup-avatar .ekip-logo > *, .sb-grup-avatar .ekip-logo > * + * { margin: 0 -2.5px -3px; }
+@media (max-height: 700px) {
+  .sb-liste-grup .sbg { height: 88px; padding: 6px 14px 4px; }
+  .sbg .ekip-logo { --e: 48px; }
+}
+@media (max-height: 700px) {
+  body.ana-acik .kutu.r-sohbet { gap: 2px !important; padding-top: 3px; padding-bottom: 3px; }
+  body.ana-acik .kutu.r-sohbet .ekip-logo { --e: 27px; }
+  body.ana-acik .kutu.r-sohbet .ekip-logo .avatar { border-width: 1px; }
 }
