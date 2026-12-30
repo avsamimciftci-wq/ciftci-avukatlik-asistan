@@ -1138,13 +1138,12 @@ async function sohbetEkrani(alt) {
   $("#sb-baslik").onclick = bilgi;
   $("#sb-menu").onclick = () => {
     const p = pencere(`<div class="sb-menu">
-      <button data-m="ara">🔍 Sohbette ara</button>
       <button data-m="yildiz">⭐ Yıldızlı mesajlar</button>
       <button data-m="grup">${karsi ? "👤 Kişi bilgisi" : "👥 Grup bilgisi"}</button>
       ${benMi("kurucu") ? `<button data-m="sec">☑️ Mesaj seç ve sil</button>` : ""}
       ${karsi && benMi("kurucu") ? `<button data-m="ozelsil">⏱ Okununca silinme süresi</button>` : ""}
       ${benMi("kurucu") ? `<button data-m="temizle" class="tehlike-yazi">🗑️ ${karsi ? "Bu yazışmanın tamamını sil" : "Gruptaki tüm mesajları sil"}</button>` : ""}</div>`);
-    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ ara: sohbetAra, yildiz: yildizliMesajlar, grup: bilgi, sec: () => secimBaslat(), ozelsil: () => ozelSilPenceresi(karsi.id, () => sohbetYenile()), temizle: () => sohbetiTemizle(karsi) })[d.dataset.m](); });
+    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ yildiz: yildizliMesajlar, grup: bilgi, sec: () => secimBaslat(), ozelsil: () => ozelSilPenceresi(karsi.id, () => sohbetYenile()), temizle: () => sohbetiTemizle(karsi) })[d.dataset.m](); });
   };
   const m = $("#mesaj"), tus = $("#sb-tus");
   const tusGuncelle = () => { const dolu = !!m.value.trim() || !!SB.duzen; tus.innerHTML = dolu ? SB_IKON.gonder : SB_IKON.mikrofon; tus.setAttribute("aria-label", dolu ? "Gönder" : "Sesli mesaj"); };
@@ -1396,7 +1395,7 @@ function sohbetCiz(zorla = false) {
     if (sil) ic = `<span class="sb-silindi">🚫 Bu mesaj silindi</span>`;
     else if (x.tur === "resim") ic = `<img class="sb-resim" data-resim="${h(x.yol)}" alt="Fotoğraf">${x.metin ? `<span class="sb-metin sb-foto-yazi">${metinHtml(x.metin)}</span>` : ""}`;
     else if (x.tur === "ses") ic = sesHtml(x.yol, x.veri?.sure);
-    else if (x.tur === "dosya") ic = `<a href="#" class="sb-belge" data-dosya="${h(x.yol)}"><span class="sb-belge-ik">${SB_IKON.belge}</span><span><b>${h(x.dosya_adi || "Belge")}</b><small>${h((x.dosya_adi || "").split(".").pop().toUpperCase() || "Belge")} · açmak için dokunun</small></span></a><button type="button" class="sb-kaydet-kucuk" data-sb-kaydet="${x.id}">📥 Telefona kaydet</button>`;
+    else if (x.tur === "dosya") ic = `<a href="#" class="sb-belge" data-dosya="${h(x.yol)}"><span class="sb-belge-ik">${SB_IKON.belge}</span><span><b>${h(x.dosya_adi || "Belge")}</b><small>${h((x.dosya_adi || "").split(".").pop().toUpperCase() || "Belge")} · açmak için dokunun</small></span></a>${SB.ile ? "" : `<button type="button" class="sb-kaydet-kucuk" data-sb-kaydet="${x.id}">📥 Telefona kaydet</button>`}`; // özel mesajlar telefona kaydedilemez (Kurucu Avukat, 2026-12-30)
     else if (["konum", "kisi", "anket", "etkinlik"].includes(x.tur) && x.veri) ic = ozelMesajHtml(x);
     else ic = `<span class="sb-metin">${metinHtml(x.metin)}</span>`;
     const al = x.yanit_id && !sil ? (SB.mesajlar.find((y) => y.id === x.yanit_id) || SB.alintilar.get(x.yanit_id)) : null;
@@ -1415,10 +1414,10 @@ function sohbetCiz(zorla = false) {
     if (x.id === gitmedi.id) html += gitmedi.html;
   }
   k.innerHTML = html;
-  for (const img of $$("[data-resim]", k)) dosyaAdresi(img.dataset.resim).then((a) => { img.src = a; img.onclick = (e) => { e.stopPropagation(); resimGoster(a, fotoAdi(img.dataset.resim)); }; }).catch(() => {});
+  for (const img of $$("[data-resim]", k)) dosyaAdresi(img.dataset.resim).then((a) => { img.src = a; img.onclick = (e) => { e.stopPropagation(); resimGoster(a, fotoAdi(img.dataset.resim), !SB.ile); }; }).catch(() => {});
   sesBagla(k);
   $$("[data-tepki]", k).forEach((b) => b.onclick = (e) => { e.stopPropagation(); tepkileriGoster(+b.dataset.tepki); });
-  $$("[data-dosya]", k).forEach((a) => a.onclick = (e) => { e.preventDefault(); dosyaAc(a.dataset.dosya); });
+  $$("[data-dosya]", k).forEach((a) => a.onclick = (e) => { e.preventDefault(); SB.ile ? ozelDosyaAc(a.dataset.dosya) : dosyaAc(a.dataset.dosya); });
   $$("[data-sb-kaydet]", k).forEach((b) => b.onclick = (e) => { e.stopPropagation(); const x = SB.mesajlar.find((m) => String(m.id) === b.dataset.sbKaydet); if (x) mesajKaydet(x); });
   ozelMesajBagla(k);
   $$("[data-git]", k).forEach((a) => a.onclick = (e) => { e.stopPropagation(); const hedef = $(`[data-mid="${a.dataset.git}"]`, k); if (hedef) { hedef.scrollIntoView({ block: "center", behavior: "smooth" }); hedef.classList.add("parla"); setTimeout(() => hedef.classList.remove("parla"), 1600); } });
@@ -1449,10 +1448,9 @@ function mesajMenusu(x) {
   // Okununca herkesten silinmiş, yalnız bu ekranda duran mesaj: yıldız, tepki, silme gibi işlemler artık geçersiz
   if (SB.saklanan.has(x.id)) {
     const p = pencere(`<p class="alt" style="margin:0 0 12px">⏱ Bu mesaj okunduğu için herkesten silindi. Yazışmadan çıkınca bu ekrandan da kalkar.</p>
-      <div class="sb-menu">${x.yol ? `<button data-is="kaydet">📥 Telefona kaydet</button>` : ""}${x.tur === "metin" ? `<button data-is="kopya">📋 Kopyala</button>` : ""}<button data-kapat>Kapat</button></div>`);
+      <div class="sb-menu">${x.tur === "metin" ? `<button data-is="kopya">📋 Kopyala</button>` : ""}<button data-kapat>Kapat</button></div>`);
     $$("[data-is]", p).forEach((d) => d.onclick = async () => {
       p.remove();
-      if (d.dataset.is === "kaydet") return mesajKaydet(x);
       try { await navigator.clipboard.writeText(x.metin); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); }
     });
     return;
@@ -1467,8 +1465,8 @@ function mesajMenusu(x) {
     <div class="sb-menu">
       <button data-is="yanit">↩️ Yanıtla</button>
       <button data-is="yildiz">${SB.yildizlar.has(x.id) ? "☆ Yıldızı kaldır" : "⭐ Yıldızla"}</button>
-      <button data-is="ilet">↪️ İlet</button>
-      ${x.yol ? `<button data-is="kaydet">📥 Telefona kaydet</button>` : ""}
+      ${SB.ile && x.yol ? "" : `<button data-is="ilet">↪️ İlet</button>`}
+      ${x.yol && !SB.ile ?`<button data-is="kaydet">📥 Telefona kaydet</button>` : ""}
       ${x.tur === "metin" ? `<button data-is="kopya">📋 Kopyala</button>` : ""}
       ${duzenlenir ? `<button data-is="duzen">✏️ Düzenle</button>` : ""}
       ${benim ? `<button data-is="bilgi">ℹ️ Bilgi</button>` : ""}
@@ -1848,20 +1846,6 @@ const sonucSatiri = (x) => `<button class="sb-sonuc" data-git-id="${x.id}">
   <span class="sb-sonuc-ust"><b style="color:${kisiRengi(x.kisi_id)}">${x.kisi_id === S.kisi.id ? "Siz" : h(kisiAd(x.kisi_id))}</b><small>${h(gunAdi(yerelGun(new Date(x.created_at))))} ${saatYaz(x.created_at)}</small></span>
   <span class="sb-sonuc-metin">${h(mesajOzet(x)).slice(0, 160)}</span></button>`;
 function sonucBagla(p) { $$("[data-git-id]", p).forEach((b) => b.onclick = () => { p.remove(); mesajaGit(+b.dataset.gitId); }); }
-function sohbetAra() {
-  const p = pencere(`<h2>🔍 Sohbette ara</h2><input class="ara" id="sb-ara-kutu" type="search" placeholder="Kelime ya da dosya adı" autofocus>
-    <div id="sb-ara-sonuc"><div class="alt">En az iki harf yazın.</div></div><button class="dugme ikincil tam" data-kapat>Kapat</button>`);
-  let z;
-  $("#sb-ara-kutu", p).oninput = (e) => { clearTimeout(z); z = setTimeout(async () => {
-    try {
-      const { mesajlar } = await sapi("sohbet_ara", { metin: e.target.value });
-      const k = $("#sb-ara-sonuc", p);
-      k.innerHTML = e.target.value.trim().length < 2 ? `<div class="alt">En az iki harf yazın.</div>` : mesajlar.length ? mesajlar.map(sonucSatiri).join("") : `<div class="alt">Sonuç yok.</div>`;
-      sonucBagla(p);
-    } catch (er) { hata(er); }
-  }, 300); };
-  setTimeout(() => $("#sb-ara-kutu", p)?.focus(), 50);
-}
 async function yildizliMesajlar() {
   try {
     const { mesajlar } = await sapi("sohbet_yildizlilar");
@@ -1942,10 +1926,24 @@ async function sohbetUyeleri() {
     window.addEventListener("resize", sigdir);
   } catch (e) { hata(e); }
 }
-function resimGoster(adres, ad = "fotograf.jpg") {
+// Özel yazışmadaki resim ve video uygulamanın içinde, kaydetme tuşu olmadan açılır; diğer belgeleri yalnız telefonun kendi görüntüleyicisi açabilir
+async function ozelDosyaAc(yol) {
+  if (resimDosyasiMi(yol)) { try { resimGoster(await dosyaAdresi(yol), undefined, false); } catch (e) { hata(e); } return; }
+  if (!/\.(mp4|mov|m4v|webm|3gp)$/i.test(yol)) return dosyaAc(yol);
+  try {
+    const adres = await dosyaAdresi(yol), p = document.createElement("div");
+    p.className = "sb-tam-ekran";
+    p.innerHTML = `<button aria-label="Kapat">✕</button><video src="${h(adres)}" controls autoplay playsinline controlslist="nodownload noremoteplayback" disablepictureinpicture style="max-width:100%;max-height:100%"></video>`;
+    p.oncontextmenu = (e) => e.preventDefault();
+    p.onclick = (e) => { if (e.target.tagName !== "VIDEO") p.remove(); };
+    document.body.append(p);
+  } catch (e) { hata(e); }
+}
+function resimGoster(adres, ad = "fotograf.jpg", kaydet = true) {
   const p = document.createElement("div");
   p.className = "sb-tam-ekran";
-  p.innerHTML = `<button aria-label="Kapat">✕</button><img src="${h(adres)}" alt="Fotoğraf"><button class="sb-kaydet">📥 Telefona kaydet</button>`;
+  p.innerHTML = `<button aria-label="Kapat">✕</button><img src="${h(adres)}" alt="Fotoğraf">${kaydet ? `<button class="sb-kaydet">📥 Telefona kaydet</button>` : ""}`;
+  if (!kaydet) { p.oncontextmenu = (e) => e.preventDefault(); p.onclick = () => p.remove(); document.body.append(p); return; }
   // Fotoğraf ekran açılırken hazırlanır: iPhone'da tuşa basınca paylaşım menüsü hemen açılır
   const hazir = dosyaBlob(adres); hazir.catch(() => {});
   p.onclick = (e) => {

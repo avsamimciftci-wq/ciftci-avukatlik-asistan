@@ -310,6 +310,12 @@ async function isle(g: any, ip: string): Promise<unknown> {
     await dosyaSil(...data.map((m: any) => m.yol));
     return { silinen: data.length };
   }
+  if (eylem === "grup_eski_sil") {
+    // Bakım için: cron sırrıyla elle çalıştırma; "dene" ile yalnız sayar, silmez
+    const cron = Deno.env.get("CRON_ANAHTARI");
+    if (!cron || !esitMi(temiz(g.cron, 200), cron)) throw new Hata("Yetkisiz.", 401);
+    return grupEskiSil(g.dene ? Math.max(0, Number(g.gun) || 0) : GRUP_SAKLA_GUN, !!g.dene);
+  }
   if (eylem === "bildirim_dene") {
     // Yalnız bakım için: cron sırrıyla, verilen kişilere deneme bildirimi
     const cron = Deno.env.get("CRON_ANAHTARI");
@@ -1112,7 +1118,27 @@ const bana = (_x: any, k: any) => TAKVIM.includes(k.rol);
 const satirlar = (l: string[], n = 8) => l.length > n ? [...l.slice(0, n), `… ${l.length - n} kayıt daha`].join("\n") : l.join("\n");
 // Sabah 09:00 (Kurucu Avukat, 2026-12-23; önce 07:30'du): herkese bugünkü duruşma ve işler; yarın son günü olan keşif, kesin süre ve diğer işler (en yakın 2 gün); geciken görevler
 const gunFarki = (a: string, b: string) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
+// Ekip Sohbeti'nde 30 günden eski mesajlar ekleriyle birlikte kalıcı silinir (Kurucu Avukat, 2026-12-30); yıldızlananlar kalır
+const GRUP_SAKLA_GUN = 30;
+async function grupEskiSil(gun = GRUP_SAKLA_GUN, dene = false) {
+  const { data: y, error: e1 } = await db.from("sohbet_yildiz").select("mesaj_id");
+  if (e1) throw e1;
+  const yildizli = new Set((y ?? []).map((x: any) => x.mesaj_id));
+  const sinir = new Date(Date.now() - gun * 864e5).toISOString();
+  const { data, error } = await db.from("sohbet").select("id, yol").is("alici_id", null).lt("created_at", sinir).order("id").limit(1000);
+  if (error) throw error;
+  const sil = (data ?? []).filter((m: any) => !yildizli.has(m.id));
+  if (dene) return { silinecek: sil.length };
+  for (let i = 0; i < sil.length; i += 200) {
+    const parca = sil.slice(i, i + 200);
+    const { error: e2 } = await db.from("sohbet").delete().in("id", parca.map((m: any) => m.id));
+    if (e2) throw e2;
+    await dosyaSil(...parca.map((m: any) => m.yol));
+  }
+  return { silinen: sil.length };
+}
 async function sabahOzet() {
+  await grupEskiSil().catch((e) => console.error("grup_eski_sil", e));
   const bugun = trGun();
   const { data: t } = await db.from("takvim").select("*").eq("durum", "bekliyor").gte("tarih", bugun).lte("tarih", trGun(2)).order("tarih").order("saat");
   const { data: gec } = await db.from("gorevler").select("atanan_id, baslik, son_tarih").eq("durum", "acik").lte("son_tarih", bugun);
