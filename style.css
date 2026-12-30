@@ -913,7 +913,6 @@ body.ana-acik .kutu.r-sohbet .kalabalik-sar, body.ana-acik .kutu.r-personel .kal
 body.sohbet-ozel .sb-baslik b { font-size: 16px; }
 body.sohbet-ozel .sb-baslik { gap: 8px; }
 /* Özel yazışmada isim sığsın: arama ⋮ menüsünde de var */
-body.sohbet-ozel #sb-ara { display: none; }
 
 /* ===== 2026-12-22 (8): Çiftçi logolu özel mesaj tuşu (WhatsApp'ın yanında) ===== */
 .ek-tus.msj { position: relative; background: #1f1b17; color: #e7c97a; }
@@ -1129,7 +1128,6 @@ body.ana-acik .kutu.r-sohbet { gap: 3px !important; padding-top: 5px; padding-bo
 body.ana-acik .kutu.r-sohbet .ekip-logo { height: clamp(53px, 9.3dvh, 87px); width: auto; }
 .sb-baslik:has(.sb-grup-avatar .ekip-logo) { gap: 6px; }
 .sb-baslik:has(.sb-grup-avatar .ekip-logo) b { font-size: 15px; letter-spacing: -.01em; }
-@media (max-width: 374px) { body.sohbet-acik #sb-ara { display: none; } } /* dar telefonda ad sığsın: arama ⋮ menüsünde de var */
 .sb-grup-avatar:has(.ekip-logo) { width: 44px; height: 44px; background: #fffaf0; overflow: hidden; }
 .sb-grup-avatar .ekip-logo { width: 88px; height: 40px; margin-left: 12px; max-width: none; border-radius: 0; object-fit: cover; flex: none; margin-top: 8px; }
 @media (max-height: 700px) {
