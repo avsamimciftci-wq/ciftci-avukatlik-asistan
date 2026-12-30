@@ -1048,11 +1048,21 @@ async function sohbetiTemizle(karsi) {
 // Özel mesajların okunduktan sonra kendiliğinden silinmesi: süreyi yalnız Kurucu Avukat seçer (2026-12-30). Silmeyi sunucu yapar.
 const OZEL_SIL = [[0, "Kapalı"], [2, "Hemen sonra"], [60, "1 saat sonra"], [1440, "1 gün sonra"], [10080, "1 hafta sonra"]];
 const ozelSilYaz = (dk) => (OZEL_SIL.find(([d]) => d === dk) || OZEL_SIL[0])[1].toLocaleLowerCase("tr");
-async function ozelSilPenceresi(bitince = () => {}) {
-  let simdi;
-  try { simdi = (await api("ozel_sil_ayar")).dakika; } catch (e) { return hata(e); }
+// Her yazışmanın süresi ayrıdır; yalnız kendi yazışmaları için seçer, başkalarının yazışmalarından mesaj silinmez
+async function ozelSilKisiler(bitince = () => {}) {
+  let acik;
+  try { acik = new Map((await api("ozel_sil_ayar")).kisiler.map((x) => [x.kisi_id, x.dakika])); } catch (e) { return hata(e); }
   const p = pencere(`<h2>⏱ Özel mesajların silinmesi</h2>
-    <p class="alt" style="margin:0 0 12px">Özel mesaj, karşı taraf <b>okuduktan</b> ne kadar sonra silinsin? Bütün ekibin özel yazışmaları için geçerlidir.</p>
+    <p class="alt" style="margin:0 0 12px">Kiminle özel yazışmanızdaki mesajlar okununca silinsin? Kişiye dokunup süreyi seçin.</p>
+    <div class="ozel-sil-secim">${S.kisiler.filter((k) => k.id !== S.kisi.id).map((k) => `<label data-kisi="${k.id}"><span style="flex:1;min-width:0">${h(k.ad)}</span><small style="color:${acik.get(k.id) ? "#008069" : "var(--soluk)"};font-weight:600">${acik.get(k.id) ? ozelSilYaz(acik.get(k.id)) : "silinmiyor"}</small></label>`).join("")}</div>
+    <button class="dugme ikincil tam" style="margin-top:14px" data-kapat>Kapat</button>`);
+  $$("[data-kisi]", p).forEach((e) => e.onclick = () => { p.remove(); ozelSilPenceresi(+e.dataset.kisi, bitince); });
+}
+async function ozelSilPenceresi(ile, bitince = () => {}) {
+  let simdi;
+  try { simdi = (await api("ozel_sil_ayar", { ile })).dakika; } catch (e) { return hata(e); }
+  const p = pencere(`<h2>⏱ Özel mesajların silinmesi</h2>
+    <p class="alt" style="margin:0 0 12px"><b>${h(kisiAd(ile))}</b> ile özel mesajlarınız <b>okunduktan</b> ne kadar sonra silinsin? Yalnız bu yazışma için geçerlidir.</p>
     <div class="ozel-sil-secim">${OZEL_SIL.map(([d, ad]) => `<label><input type="radio" name="ozelsil" value="${d}" ${d === simdi ? "checked" : ""}><span>${ad}</span></label>`).join("")}</div>
     <p class="alt" style="margin:12px 0"><b>Hemen sonra:</b> mesaj okunduğu anda herkesten silinir. Okuyan bitirebilsin diye yalnız onun ekranında, yazışmadan çıkana kadar görünür.<br>Mesaj, fotoğraf, belge ve sesler iki taraftan da kalıcı silinir, geri getirilemez. Okunmayan mesajlar, grup mesajları ve ayarı açmadan önce yazılanlar silinmez.</p>
     <div class="dugmeler"><button class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme" id="ozel-sil-kaydet">Kaydet</button></div>`);
@@ -1061,7 +1071,7 @@ async function ozelSilPenceresi(bitince = () => {}) {
     if (dakika === simdi) return p.remove();
     // Süre kısalırsa daha önce okunmuş olanlar da hemen silinebilir: ayrıca sorulur
     if (dakika && simdi && dakika < simdi && !(await onayla("Süreyi kısaltınca, yeni süresi dolmuş okunmuş mesajlar birkaç dakika içinde silinir. Devam edilsin mi?", "Evet, kısalt"))) return;
-    try { await api("ozel_sil_ayar", { dakika }); p.remove(); toast(dakika ? `Özel mesajlar okunduktan ${ozelSilYaz(dakika)} silinecek.` : "Otomatik silme kapatıldı."); bitince(); } catch (e) { hata(e); }
+    try { await api("ozel_sil_ayar", { ile, dakika }); p.remove(); toast(dakika ? `${kisiAd(ile)}: mesajlar okunduktan ${ozelSilYaz(dakika)} silinecek.` : `${kisiAd(ile)}: otomatik silme kapatıldı.`); bitince(); } catch (e) { hata(e); }
   };
 }
 // Birebir yazışmada başlığa dokununca: kişinin resmi, telefonu, e-postası, WhatsApp ve Ara
@@ -1140,7 +1150,7 @@ async function sohbetEkrani(alt) {
       ${benMi("kurucu") ? `<button data-m="sec">☑️ Mesaj seç ve sil</button>` : ""}
       ${karsi && benMi("kurucu") ? `<button data-m="ozelsil">⏱ Okununca silinme süresi</button>` : ""}
       ${benMi("kurucu") ? `<button data-m="temizle" class="tehlike-yazi">🗑️ ${karsi ? "Bu yazışmanın tamamını sil" : "Gruptaki tüm mesajları sil"}</button>` : ""}</div>`);
-    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ ara: sohbetAra, yildiz: yildizliMesajlar, grup: bilgi, sec: () => secimBaslat(), ozelsil: () => ozelSilPenceresi(() => sohbetYenile()), temizle: () => sohbetiTemizle(karsi) })[d.dataset.m](); });
+    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ ara: sohbetAra, yildiz: yildizliMesajlar, grup: bilgi, sec: () => secimBaslat(), ozelsil: () => ozelSilPenceresi(karsi.id, () => sohbetYenile()), temizle: () => sohbetiTemizle(karsi) })[d.dataset.m](); });
   };
   const m = $("#mesaj"), tus = $("#sb-tus");
   const tusGuncelle = () => { const dolu = !!m.value.trim() || !!SB.duzen; tus.innerHTML = dolu ? SB_IKON.gonder : SB_IKON.mikrofon; tus.setAttribute("aria-label", dolu ? "Gönder" : "Sesli mesaj"); };
@@ -2487,9 +2497,9 @@ function ayarlarEkrani() {
     S.benTelefon = ben?.telefon || "";
     if (ben && $("#profil-foto")) $("#profil-foto").innerHTML = avatar(ben, 72);
   }).catch(() => {});
-  const ozelSilDurum = () => api("ozel_sil_ayar").then(({ dakika }) => { const e = $("#ozel-sil-durum"); if (e) e.textContent = dakika ? `Açık · okunduktan ${ozelSilYaz(dakika)}` : "Kapalı · mesajlar silinmiyor"; }).catch(() => {});
+  const ozelSilDurum = () => api("ozel_sil_ayar").then(({ kisiler }) => { const e = $("#ozel-sil-durum"); if (e) e.textContent = kisiler.length ? `Yalnız: ${kisiler.map((x) => `${kisiAd(x.kisi_id)} (${ozelSilYaz(x.dakika)})`).join(", ")}` : "Kapalı · mesajlar silinmiyor"; }).catch(() => {});
   ozelSilDurum();
-  $("#ozel-sil-ac").onclick = () => ozelSilPenceresi(ozelSilDurum);
+  $("#ozel-sil-ac").onclick = () => ozelSilKisiler(ozelSilDurum);
   $("#foto-sec").onclick = () => $("#foto-dosya").click();
   $("#foto-dosya").onchange = async (e) => {
     const d = e.target.files[0]; e.target.value = "";
