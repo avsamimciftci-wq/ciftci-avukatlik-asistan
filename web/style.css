@@ -1165,21 +1165,29 @@ body.sohbet-liste-acik main { overflow-x: hidden; }
 }
 
 /* ===== 2026-12-30: Ekip Sohbeti logosu: ekibin çizgi film resmi (icons/ekip-logo.svg, kendi içinde hareketli) ===== */
-.ekip-logo { display: block; aspect-ratio: 320 / 140; height: auto; }
+.ekip-logo { display: block; aspect-ratio: 284 / 129; height: auto; }
 .sb-liste-grup .sbg { flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; height: auto; padding: 8px 14px 6px; }
-.sbg .ekip-logo { width: min(100%, 250px); border-bottom: 2px solid #c8942f; }
+.sbg .ekip-logo { width: min(100%, 33dvh); border-bottom: 2px solid #c8942f; }
 .sbg-ad { margin-top: 2px; }
 body.ana-acik .kutu.r-sohbet { gap: 3px !important; padding-top: 5px; padding-bottom: 5px; }
-body.ana-acik .kutu.r-sohbet .ekip-logo { height: clamp(38px, 6.6dvh, 62px); width: auto; }
+body.ana-acik .kutu.r-sohbet .ekip-logo { height: clamp(53px, 9.3dvh, 87px); width: auto; }
 .sb-baslik:has(.sb-grup-avatar .ekip-logo) { gap: 6px; }
 .sb-baslik:has(.sb-grup-avatar .ekip-logo) b { font-size: 15px; letter-spacing: -.01em; }
 @media (max-width: 374px) { body.sohbet-acik #sb-ara { display: none; } } /* dar telefonda ad sığsın: arama ⋮ menüsünde de var */
 .sb-grup-avatar:has(.ekip-logo) { width: 44px; height: 44px; background: #fffaf0; overflow: hidden; }
-.sb-grup-avatar .ekip-logo { width: 88px; height: 38.5px; max-width: none; border-radius: 0; object-fit: cover; flex: none; margin-top: 8px; }
+.sb-grup-avatar .ekip-logo { width: 88px; height: 40px; margin-left: 12px; max-width: none; border-radius: 0; object-fit: cover; flex: none; margin-top: 8px; }
 @media (max-height: 700px) {
   .sb-liste-grup .sbg { height: auto; padding: 5px 14px 3px; }
   .sbg .ekip-logo { width: 158px; }
   .sbg-ad { margin-top: 0; }
   body.ana-acik .kutu.r-sohbet { gap: 1px !important; padding-top: 3px; padding-bottom: 3px; }
-  body.ana-acik .kutu.r-sohbet .ekip-logo { height: 32px; }
+  body.ana-acik .kutu.r-sohbet .ekip-logo { height: 45px; }
 }
+/* Üye kartları ve WhatsApp · özel mesaj · Ara tuşları daha küçük (Kurucu Avukat, 2026-12-30) */
+.uyeler-tek.sb-liste-uyeler.iki-satir .ek-satir { max-height: 112px; row-gap: calc(5px * min(var(--o), 1.2)); padding-top: calc(6px * min(var(--o), 1.2)); padding-bottom: calc(6px * min(var(--o), 1.2)); }
+.uyeler-tek.sb-liste-uyeler.iki-satir .ek-tus, .uyeler-tek.sb-liste-uyeler.iki-satir .ek-tuslar.uclu .ek-tus { height: max(27px, 30px * min(var(--o), 1.05)); border-radius: 10px; font-size: 12px; }
+.uyeler-tek.sb-liste-uyeler.iki-satir .ek-tus svg, .uyeler-tek.sb-liste-uyeler.iki-satir .ek-tuslar.uclu .ek-tus svg { width: 15px; height: 15px; }
+.uyeler-tek.sb-liste-uyeler.iki-satir .ek-tuslar.uclu .ek-tus.msj .ozel-logo { width: 25px; height: 25px; }
+/* Büyüyen logo sığsın: ana ekranda her satır en az içeriği kadar yüksek, kalan yer eşit paylaşılır */
+body.ana-acik .kutular { grid-auto-rows: minmax(min-content, 1fr); }
+.uyeler-tek.sb-liste-uyeler.iki-satir .ek-satir .avatar { width: calc(42px * min(var(--o), 1.1)) !important; height: calc(42px * min(var(--o), 1.1)) !important; font-size: 15px !important; }
