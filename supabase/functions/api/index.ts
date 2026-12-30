@@ -598,7 +598,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
         ? await db.from("sohbet_tepki").select("mesaj_id, kisi_id, emoji").in("mesaj_id", mesajIdler).order("at")
         : { data: [] as any[] };
       const gorulme = ile ? (await sonGorulme(ben, ile))?.[ile] ?? null : null;
-      const oz = ile ? await ozelSilAyar() : { dakika: 0 } as { dakika: number; baslangic?: string };
+      const oz = ile ? await ozelSilAyar(ben.id, ile) : { dakika: 0 } as { dakika: number; baslangic?: string };
       return { ozel_sil: oz.dakika, ozel_sil_bas: oz.baslangic ?? null, gorulme, tepkiler: tepkiler ?? [], bildirimler, mesajlar: (data ?? []).reverse(), bos: !data?.length && !g.once_id && !g.sonra_id, okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id), oylar: oylar ?? [] };
     }
     case "sohbet_oy": {
@@ -833,15 +833,23 @@ async function isle(g: any, ip: string): Promise<unknown> {
       return { silinen: ile ? (await okunanSil(ben, ile, Number(g.son_id) || 0)).length : 0 };
     }
     case "ozel_sil_ayar": {
-      // Özel mesajların okunduktan sonra silinmesi: yalnız Kurucu Avukat görür ve değiştirir
+      // Özel mesajların okunduktan sonra silinmesi, kişi kişi: yalnız Kurucu Avukat, yalnız kendi yazışmaları için görür ve değiştirir
       yetki(ben, ["kurucu"]);
-      const simdi = await ozelSilAyar();
+      const yazismalar = await ozelSilHepsi();
+      const ile = await kanalIle(g, ben);
+      if (!ile) {
+        if (g.dakika !== undefined) throw new Hata("Süre artık her yazışma için ayrı seçiliyor. Uygulamayı kapatıp yeniden açın.");
+        const kisiler = Object.entries(yazismalar).map(([c, a]) => ({ no: c.split("-").map(Number), dakika: a.dakika }))
+          .filter((x) => x.no.includes(ben.id) && x.dakika > 0).map((x) => ({ kisi_id: x.no.find((n) => n !== ben.id), dakika: x.dakika }));
+        return { dakika: 0, kisiler };
+      }
+      const simdi = yazismalar[ozelCift(ben.id, ile)] ?? { dakika: 0 };
       if (g.dakika === undefined) return { dakika: simdi.dakika };
       const dakika = Number(g.dakika);
       if (!OZEL_SIL_SURE.includes(dakika)) throw new Hata("Geçersiz süre.");
       // Kapalıyken açılırsa bugünden önceki mesajlara dokunulmaz; açıkken süre değişirse başlangıç aynı kalır
       const baslangic = simdi.dakika > 0 && simdi.baslangic ? simdi.baslangic : new Date().toISOString();
-      const { error } = await db.from("ayarlar").upsert({ ad: "ozel_sil", deger: JSON.stringify({ dakika, baslangic }) });
+      const { error } = await db.from("ayarlar").upsert({ ad: "ozel_sil", deger: JSON.stringify({ yazismalar: { ...yazismalar, [ozelCift(ben.id, ile)]: { dakika, baslangic } } }) });
       if (error) throw error;
       return { dakika };
     }
@@ -1005,7 +1013,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
 // g.ile verilirse o kişiyle özel yazışma, verilmezse ekip grubu. Özel mesajları yalnız yazışan iki kişi görür.
 // Bana yazılmış ve okuduğum özel mesajları ekleriyle birlikte kalıcı siler; silinenlerin numaralarını döner
 async function okunanSil(ben: Kisi, ile: number, son: number): Promise<number[]> {
-  const ayar = await ozelSilAyar();
+  const ayar = await ozelSilAyar(ben.id, ile);
   if (!son || ayar.dakika !== OZEL_SIL_HEMEN || !ayar.baslangic) return [];
   const { data, error } = await db.from("sohbet").delete().eq("kisi_id", ile).eq("alici_id", ben.id).lte("id", son).gte("created_at", ayar.baslangic).select("id, yol");
   if (error) throw error;
@@ -1014,9 +1022,17 @@ async function okunanSil(ben: Kisi, ile: number, son: number): Promise<number[]>
 }
 const OZEL_SIL_HEMEN = 2; // okuyan yazışmadan çıkınca silinir; çıkmazsa zamanlı iş 2 dakika dolunca siler
 const OZEL_SIL_SURE = [0, OZEL_SIL_HEMEN, 60, 1440, 10080]; // dakika; 0 = kapalı
-async function ozelSilAyar(): Promise<{ dakika: number; baslangic?: string }> {
-  const { data } = await db.from("ayarlar").select("deger").eq("ad", "ozel_sil").maybeSingle();
-  try { const a = JSON.parse(data?.deger ?? "{}"); return { dakika: Number(a.dakika) || 0, baslangic: a.baslangic }; } catch { return { dakika: 0 }; }
+// Ayar yazışma bazındadır: {"yazismalar": {"1-5": {dakika, baslangic}}}. Listede olmayan yazışmadan mesaj silinmez (2026-12-30)
+type OzelSil = { dakika: number; baslangic?: string };
+const ozelCift = (a: number, b: number) => `${Math.min(a, b)}-${Math.max(a, b)}`;
+async function ozelSilHepsi(): Promise<Record<string, OzelSil>> {
+  const { data, error } = await db.from("ayarlar").select("deger").eq("ad", "ozel_sil").maybeSingle();
+  if (error) throw error;
+  try { return JSON.parse(data?.deger ?? "{}").yazismalar ?? {}; } catch { return {}; }
+}
+async function ozelSilAyar(a: number, b: number): Promise<OzelSil> {
+  const x = (await ozelSilHepsi())[ozelCift(a, b)];
+  return { dakika: Number(x?.dakika) || 0, baslangic: x?.baslangic };
 }
 const TEPKILER = ["👍", "❤️", "😂", "😮", "😢", "🙏", "👏", "✅", "👌", "💪", "🎉", "😊", "🤔", "🌹", "❌", "⚖️"];
 // Son görülme / çevrimiçi: YALNIZ Kurucu Avukat görür (Kurucu Avukat, 2026-12-30); diğerlerine hiç gönderilmez
