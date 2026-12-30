@@ -1382,7 +1382,7 @@ function sohbetCiz(zorla = false) {
   if (!zorla && imza === SB.imza) return false;
   SB.imza = imza;
   const liste = [...SB.mesajlar, ...SB.bekleyen];
-  const kilit = SB.ile ? `🔒 Bu yazışmayı yalnızca siz ve ${h(kisiAd(SB.ile))} görürsünüz.${SB.ozelSil ? `<br>⏱ Mesajlar okunduktan ${ozelSilYaz(SB.ozelSil)} kendiliğinden silinir.` : ""}` : "🔒 Bu sohbet yalnızca büro çalışanlarına açıktır.";
+  const kilit = SB.ile ? `🔒 Bu yazışmayı yalnızca siz ve ${h(kisiAd(SB.ile))} görürsünüz.` : "🔒 Bu sohbet yalnızca büro çalışanlarına açıktır.";
   if (!liste.length) { k.innerHTML = `<div class="sb-bilgi">${kilit}</div>${bos("💬", "İlk mesajı siz yazın.")}`; return true; }
   const digerleri = SB.ile ? S.kisiler.filter((p) => p.id === SB.ile) : S.kisiler.filter((p) => p.id !== S.kisi.id);
   let gun = "", onceki = null, html = SB.dahaVar ? `<button class="sb-eski" id="sb-eski">Önceki mesajları yükle</button>` : `<div class="sb-bilgi">${kilit}</div>`;
