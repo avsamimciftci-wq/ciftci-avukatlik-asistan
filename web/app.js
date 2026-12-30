@@ -1067,22 +1067,14 @@ async function sohbetListeYenile() {
   const [{ grup, ozel, gorulme }, { kisiler }] = await Promise.all([api("sohbet_ozet"), api("rehber")]);
   const k = $("#sb-liste");
   if (!k) return;
-  const zaman = (iso) => { const g = yerelGun(new Date(iso)), ad = gunAdi(g); return ad === "Bugün" ? saatYaz(iso) : ad === "Dün" ? "Dün" : trTarih(g); };
-  // Gruptaki son 3 mesaj, sohbetteki gibi en yenisi altta (kısa ekranda son 2); okunmamış olanlar kalın
-  let okunmamis = grup?.okunmamis || 0;
-  const sonlar = (grup?.sonlar ?? (grup?.son ? [grup.son] : [])).map((m, i) => {
-    const benim = m.kisi_id === S.kisi.id, yeni = !benim && okunmamis-- > 0;
-    return { id: m.id, kim: benim ? "Siz" : hitap(kisiAd(m.kisi_id)).replace(/^Av\.\s*/, ""), renk: kisiRengi(m.kisi_id), metin: mesajOzet(m).slice(0, 90), saat: zaman(m.created_at), sinif: `${yeni ? "yeni" : ""} ${i > 1 ? "eski" : ""}` };
-  }).reverse();
   // Değişiklik denetimi: fotoğraf adresleri her istekte yenilendiği için imzaya katılmaz (kartlar boşuna yeniden çizilmesin)
-  const imza = JSON.stringify([sonlar, grup?.okunmamis, ozel.map((o) => [o.kisi_id, o.okunmamis]),
+  const imza = JSON.stringify([grup?.okunmamis, ozel.map((o) => [o.kisi_id, o.okunmamis]),
     kisiler.map((p) => [p.id, p.ad, p.unvan, p.telefon, p.eposta, !!gorulme?.[p.id]?.cevrimici])]);
   if (k.dataset.imza === imza) return;
   k.dataset.imza = imza;
   // Üyeler Büro ekibi kartlarıyla: WhatsApp · uygulama içi özel mesaj (Ç logosu) · Ara. Özel mesajın metni burada görünmez, yalnız sayısı
   k.innerHTML = `<div class="sb-liste-grup"><a class="sbl sbg" href="#sohbet-grup"><span class="sbg-filigran">${IKON.personel}</span>
-      <b class="sbg-ad">Ekip Sohbeti</b>${grup?.okunmamis ? `<span class="sbl-rozet">${grup.okunmamis}</span>` : ""}
-      <span class="sbg-sonlar">${sonlar.map((m) => `<span class="sbg-m ${m.sinif}"><span><b style="color:${m.renk}">${h(m.kim)}:</b> ${h(m.metin)}</span><small>${m.saat}</small></span>`).join("") || `<span class="sbg-bos">Bütün büro çalışanları</span>`}</span></a></div>
+      <b class="sbg-ad">Ekip Sohbeti</b>${grup?.okunmamis ? `<span class="sbl-rozet">${grup.okunmamis}</span>` : ""}</a></div>
     <div class="uyeler-tek sb-liste-uyeler ${kisiler.length <= 6 ? "iki-satir" : ""}"><div class="ekip-liste">${ekipSatirlari(kisiler)}</div></div>`;
   for (const o of ozel) {
     const t = o.okunmamis > 0 && $(`[data-ozel="${o.kisi_id}"]`, k);

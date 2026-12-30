@@ -544,10 +544,10 @@ async function isle(g: any, ip: string): Promise<unknown> {
       ]);
       const karsiOkudu = new Map((ko ?? []).map((x: any) => [x.kisi_id, x.son_id]));
       const okunan = new Map((oo ?? []).map((x: any) => [x.karsi_id, x.son_id]));
-      const grup: any = { son: null, sonlar: [], okunmamis: 0 }; // sonlar: gruptaki son 3 mesaj, yeniden eskiye
+      const grup: any = { son: null, okunmamis: 0 };
       const ozel = new Map<number, any>();
       for (const m of son ?? []) {
-        if (!m.alici_id) { grup.son ??= m; if (grup.sonlar.length < 3) grup.sonlar.push(m); if (m.kisi_id !== ben.id && m.id > (gr?.son_id ?? 0)) grup.okunmamis++; continue; }
+        if (!m.alici_id) { grup.son ??= m; if (m.kisi_id !== ben.id && m.id > (gr?.son_id ?? 0)) grup.okunmamis++; continue; }
         const karsi = m.kisi_id === ben.id ? m.alici_id : m.kisi_id;
         const o = ozel.get(karsi) ?? { kisi_id: karsi, son: m, okunmamis: 0, okundu: (karsiOkudu.get(karsi) ?? 0) >= m.id };
         ozel.set(karsi, o);
