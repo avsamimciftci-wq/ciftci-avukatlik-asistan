@@ -161,9 +161,9 @@
       case "duyuru_gorenler": return { gorenler: [...gorulme].filter((x) => x.startsWith(v.id + ":")).map((x) => ({ kisi_id: +x.split(":")[1], at: zaman(0, "09:00") })) };
       case "duyuru_sil": duyurular.splice(duyurular.findIndex((d) => d.id === v.id), 1); return { tamam: true };
       case "sohbet_ozet": {
-        const grup = { son: null, okunmamis: 0 }, ozel = new Map();
+        const grup = { son: null, sonlar: [], okunmamis: 0 }, ozel = new Map();
         for (const m of [...sohbet].reverse()) {
-          if (!m.alici_id) { grup.son ??= m; if (m.kisi_id !== ben.id && m.id > (okuma.get(ben.id) ?? 0)) grup.okunmamis++; continue; }
+          if (!m.alici_id) { grup.son ??= m; if (grup.sonlar.length < 3) grup.sonlar.push(m); if (m.kisi_id !== ben.id && m.id > (okuma.get(ben.id) ?? 0)) grup.okunmamis++; continue; }
           if (m.kisi_id !== ben.id && m.alici_id !== ben.id) continue;
           const karsi = m.kisi_id === ben.id ? m.alici_id : m.kisi_id;
           const o = ozel.get(karsi) ?? { kisi_id: karsi, son: m, okunmamis: 0, okundu: (ozelOkuma.get(karsi + ":" + ben.id) ?? 0) >= m.id }; ozel.set(karsi, o);
