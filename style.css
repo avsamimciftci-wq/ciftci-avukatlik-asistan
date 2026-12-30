@@ -1149,3 +1149,18 @@ body.sohbet-liste-acik main { overflow-x: hidden; }
 .sb-liste { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
 .sb-liste-uyeler.uyeler-tek { flex: 1; min-height: 0; }
 .sb-liste-uyeler .ek-satir { border-radius: 14px; }
+/* Grup adı en büyük yazıdır, üye adları ondan küçük kalır */
+.sb-liste-grup .sbl { min-height: 80px; }
+.sb-liste-grup .sbl-resim .sb-grup-avatar { width: 58px; height: 58px; }
+.sb-liste-grup .sbl-orta b { font-size: 23px; font-weight: 700; line-height: 1.2; }
+.sb-liste-grup .sbl-orta small { font-size: 15.5px; }
+.uyeler-tek.sb-liste-uyeler .ek-bilgi b { font-size: calc(15.5px * min(var(--o), 1)); }
+.uyeler-tek.sb-liste-uyeler .ek-bilgi span { font-size: calc(13px * min(var(--o), 1)); }
+.uyeler-tek.sb-liste-uyeler .ek-bilgi .ek-eposta { font-size: calc(12.5px * min(var(--o), 1)); }
+.uyeler-tek.sb-liste-uyeler.iki-satir .ek-bilgi b { font-size: max(13.5px, 15.5px * min(var(--o), 1)); }
+/* Kısa ekranlı telefon: grup kartı alçalır, yer üyelere kalır */
+@media (max-height: 700px) {
+  .sb-liste-grup .sbl { min-height: 62px; padding-top: 6px; padding-bottom: 6px; }
+  .sb-liste-grup .sbl-resim .sb-grup-avatar { width: 48px; height: 48px; }
+  .sb-liste-grup .sbl-orta b { font-size: 21px; }
+}
