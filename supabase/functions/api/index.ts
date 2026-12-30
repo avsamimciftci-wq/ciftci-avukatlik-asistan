@@ -671,9 +671,36 @@ async function isle(g: any, ip: string): Promise<unknown> {
           kac = count || 1;
         }
         if (ile) await bildir([ile], `💬 ${ben.ad} · ${kac > 1 ? `${kac} özel mesaj` : "size özel"}`, ozet, { sayfa: `sohbet-${ben.id}`, mesaj_id: data.id });
-        else await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet-grup", haric: ben.id });
+        else await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet-grup", haric: ben.id, mesaj_id: data.id });
       } catch (e) { console.error("bildirim", e); }
       return { id: data.id };
+    }
+    case "sohbet_bilgi": {
+      // WhatsApp "Mesaj bilgisi": kendi mesajım kime ne zaman iletildi, kim ne zaman okudu
+      const id = idMi(g.id);
+      const { data: m } = await db.from("sohbet").select("kisi_id, alici_id, created_at").eq("id", id).maybeSingle();
+      if (!m || m.kisi_id !== ben.id) throw new Hata("Mesaj bulunamadı.", 404);
+      let gunluk = db.from("okuma_gunlugu").select("kisi_id, at").gte("son_id", id).order("id").limit(5000);
+      gunluk = m.alici_id ? gunluk.eq("kisi_id", m.alici_id).eq("karsi_id", ben.id) : gunluk.is("karsi_id", null);
+      const [{ data: ok }, { data: gn }, { data: bk }] = await Promise.all([
+        m.alici_id
+          ? db.from("ozel_okuma").select("kisi_id, son_id").eq("kisi_id", m.alici_id).eq("karsi_id", ben.id)
+          : db.from("sohbet_okuma").select("kisi_id, son_id"),
+        gunluk,
+        db.from("bildirim_kayit").select("kisi_id, ulasti_at").eq("mesaj_id", id).not("ulasti_at", "is", null).order("ulasti_at"),
+      ]);
+      const kisiler: Record<string, any> = {};
+      const al = (k: number) => kisiler[k] ??= { okundu: false, okundu_at: null, iletildi_at: null };
+      for (const x of ok ?? []) if (x.kisi_id !== ben.id && x.son_id >= id) al(x.kisi_id).okundu = true;
+      // Kişinin bu mesaja ulaştığı ilk kayıt geçerlidir; saati boşsa (özellikten önce okunmuş) bilinmiyor kalır
+      const bakilan = new Set<number>();
+      for (const x of gn ?? []) {
+        if (bakilan.has(x.kisi_id)) continue;
+        bakilan.add(x.kisi_id);
+        if (kisiler[x.kisi_id]?.okundu) kisiler[x.kisi_id].okundu_at = x.at;
+      }
+      for (const x of bk ?? []) if (x.kisi_id && x.kisi_id !== ben.id) al(x.kisi_id).iletildi_at ??= x.ulasti_at;
+      return { gonderildi_at: m.created_at, kisiler };
     }
     case "sohbet_durt": {
       // Okunmamış özel mesaj için bildirimi yeniden gönderir (yalnız mesajı yazan; 2 dakikada bir)
