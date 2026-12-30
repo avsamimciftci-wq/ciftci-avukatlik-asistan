@@ -271,6 +271,10 @@ body.sohbet-acik main { padding: 8px 10px 150px; }
 .sb-zaman { float: right; margin: 6px 0 -4px 10px; font-size: 11px; opacity: .7; white-space: nowrap; display: inline-flex; gap: 3px; align-items: center; }
 .sb-tik { font-size: 12px; letter-spacing: -3px; margin-left: 2px; color: inherit; opacity: .8; }
 .sb-tik.okundu { color: var(--sb-tik); opacity: 1; font-weight: 700; }
+/* Okunmamış özel mesajın altında: bildirim durumu + Dürt */
+.sb-durt { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 6px 4px 10px auto; max-width: 92%; font-size: 12.5px; line-height: 1.35; color: var(--soluk); text-align: right; }
+.sb-durt button { flex: none; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 20px; background: #b45309; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.sb-durt button:disabled { opacity: .5; }
 .sb-silindi { font-style: italic; opacity: .65; }
 .sb-balon.resimli { padding: 3px 3px 5px; }
 .sb-resim { display: block; max-width: 100%; width: 260px; max-height: 340px; object-fit: cover; border-radius: 8px; cursor: pointer; background: rgba(0,0,0,.06); min-height: 120px; }
