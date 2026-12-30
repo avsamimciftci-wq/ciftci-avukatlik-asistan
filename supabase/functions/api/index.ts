@@ -663,7 +663,14 @@ async function isle(g: any, ip: string): Promise<unknown> {
       // Mesaj kaydedildi; bildirim sorunu kullanıcıya hata olarak dönmesin
       // Özel mesaj yalnız alıcıya, grup mesajı herkese bildirilir
       try {
-        if (ile) await bildir([ile], `💬 ${ben.ad} · size özel`, ozet, { sayfa: `sohbet-${ben.id}`, mesaj_id: data.id });
+        // Başlıkta okunmamış mesaj sayısı: Android uygulama simgesinde sayı göstermeyebilir, bildirimde görünsün
+        let kac = 1;
+        if (ile) {
+          const { data: ko } = await db.from("ozel_okuma").select("son_id").eq("kisi_id", ile).eq("karsi_id", ben.id).maybeSingle();
+          const { count } = await db.from("sohbet").select("id", { count: "exact", head: true }).eq("kisi_id", ben.id).eq("alici_id", ile).gt("id", ko?.son_id ?? 0);
+          kac = count || 1;
+        }
+        if (ile) await bildir([ile], `💬 ${ben.ad} · ${kac > 1 ? `${kac} özel mesaj` : "size özel"}`, ozet, { sayfa: `sohbet-${ben.id}`, mesaj_id: data.id });
         else await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet-grup", haric: ben.id });
       } catch (e) { console.error("bildirim", e); }
       return { id: data.id };
