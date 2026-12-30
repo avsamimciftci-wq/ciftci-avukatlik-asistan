@@ -1007,33 +1007,50 @@ const gorulmeYaz = (g) => { if (!g) return ""; if (g.cevrimici) return "çevrimi
 // Sohbetler (WhatsApp ana ekranı gibi): en üstte ekip grubu, hemen altında bütün üyeler; yazışılanlar öne gelir (Kurucu Avukat, 2026-12-30)
 async function sohbetListesi() {
   sayfa(`<span class="sb-baslik"><span><b>Sohbetler</b></span></span>`, `<div class="sb-liste" id="sb-liste">${bos("⏳", "Yükleniyor…")}</div>`,
-    { sag: `<button class="sb-ust-tus" id="sb-ekip" aria-label="Ekip rehberi">${EK_SVG('<circle cx="9" cy="8" r="3.6"/><path d="M2 20a7 7 0 0 1 14 0z"/><circle cx="17.2" cy="9" r="2.7"/><path d="M17.8 20H22a5 5 0 0 0-6.6-5.6A9 9 0 0 1 17.8 20z"/>')}</button>` });
+    {});
   document.body.classList.add("sohbet-liste-acik");
-  $("#sb-ekip").onclick = sohbetUyeleri;
+  window.onresize = sohbetListeSigdir;
   sohbetZamanlayici = setInterval(() => { if (!document.hidden) sohbetListeYenile().catch(() => {}); }, 6000);
-  await rehberAl().catch(() => null);
   try { await sohbetListeYenile(); } catch (e) { const k = $("#sb-liste"); if (k && !k.dataset.imza) k.innerHTML = bos("📡", e.message); }
+}
+// Grup ve bütün üyeler kaydırmadan tek ekrana sığar: az kişi varsa kartlar büyür, çoksa küçülür (çok küçük ekranda liste kayar)
+function sohbetListeSigdir() {
+  const kutu = $(".sb-liste-uyeler"), ana = $("#icerik");
+  if (!kutu || !ana) return;
+  ana.style.height = `${Math.max(320, window.innerHeight - ana.getBoundingClientRect().top - window.scrollY)}px`;
+  const liste = $(".ekip-liste", kutu);
+  const tasar = () => ana.scrollHeight > ana.clientHeight + 1 || liste.scrollHeight > liste.clientHeight + 1 || [...liste.children].some((s) => s.scrollHeight > s.clientHeight + 1);
+  let olcek = 1;
+  const yaz = () => kutu.style.setProperty("--o", olcek.toFixed(2));
+  yaz();
+  while (!tasar() && olcek < 1.8) { olcek += 0.05; yaz(); }
+  while (tasar() && olcek > 0.6) { olcek -= 0.03; yaz(); }
 }
 async function sohbetListeYenile() {
   if (!$("#sb-liste")) return;
-  const { grup, ozel, gorulme } = await api("sohbet_ozet");
+  const [{ grup, ozel, gorulme }, { kisiler }] = await Promise.all([api("sohbet_ozet"), api("rehber")]);
   const k = $("#sb-liste");
   if (!k) return;
   const zaman = (iso) => { const g = yerelGun(new Date(iso)), ad = gunAdi(g); return ad === "Bugün" ? saatYaz(iso) : ad === "Dün" ? "Dün" : trTarih(g); };
-  const satir = (ile, resim, ad, o, altYazi, g) => {
-    const x = o?.son, taslak = taslakAl(ile), benim = x && x.kisi_id === S.kisi.id;
-    const tik = ile && benim && !silindiMi(x) ? `<span class="sb-tik ${o.okundu ? "okundu" : ""}">${o.okundu ? "✓✓" : "✓"}</span> ` : "";
-    const kim = !ile && x ? (benim ? "Siz: " : hitap(kisiAd(x.kisi_id)).replace(/^Av\.\s*/, "") + ": ") : "";
-    const son = taslak ? `<em>Taslak:</em> ${h(taslak.slice(0, 90))}` : x ? tik + h(kim + mesajOzet(x).slice(0, 90)) : h(altYazi);
-    return `<a class="sbl ${o?.okunmamis ? "yeni" : ""}" href="#sohbet-${ile || "grup"}"><span class="sbl-resim">${resim}${g?.cevrimici ? `<i title="çevrimiçi"></i>` : ""}</span>
-      <span class="sbl-orta"><b>${h(ad)}</b><small>${son}</small></span>
-      <span class="sbl-sag"><small>${x ? zaman(x.created_at) : ""}</small>${o?.okunmamis ? `<span class="sbl-rozet">${o.okunmamis}</span>` : ""}</span></a>`;
-  };
-  const uyeler = S.kisiler.filter((p) => p.id !== S.kisi.id).map((p) => ({ p, o: ozel.find((o) => o.kisi_id === p.id) }))
-    .sort((a, b) => (b.o?.son.id ?? 0) - (a.o?.son.id ?? 0));
-  const html = satir(null, `<span class="sb-grup-avatar">${IKON.personel}</span>`, "Ekip Sohbeti", grup, "Bütün büro çalışanları")
-    + uyeler.map(({ p, o }) => satir(p.id, avatar(rehberKisi(p.id), 50), p.ad, o, p.unvan || ROL_AD[p.rol], gorulme?.[p.id])).join("");
-  if (k.dataset.imza !== html) { k.innerHTML = html; k.dataset.imza = html; }
+  const x = grup?.son;
+  const son = x ? (x.kisi_id === S.kisi.id ? "Siz: " : hitap(kisiAd(x.kisi_id)).replace(/^Av\.\s*/, "") + ": ") + mesajOzet(x).slice(0, 90) : "Bütün büro çalışanları";
+  // Değişiklik denetimi: fotoğraf adresleri her istekte yenilendiği için imzaya katılmaz (kartlar boşuna yeniden çizilmesin)
+  const imza = JSON.stringify([x?.id, son, x && zaman(x.created_at), grup?.okunmamis, ozel.map((o) => [o.kisi_id, o.okunmamis]),
+    kisiler.map((p) => [p.id, p.ad, p.unvan, p.telefon, p.eposta, !!gorulme?.[p.id]?.cevrimici])]);
+  if (k.dataset.imza === imza) return;
+  k.dataset.imza = imza;
+  // Üyeler Büro ekibi kartlarıyla: WhatsApp · uygulama içi özel mesaj (Ç logosu) · Ara. Özel mesajın metni burada görünmez, yalnız sayısı
+  k.innerHTML = `<div class="sb-liste-grup"><a class="sbl ${grup?.okunmamis ? "yeni" : ""}" href="#sohbet-grup"><span class="sbl-resim"><span class="sb-grup-avatar">${IKON.personel}</span></span>
+      <span class="sbl-orta"><b>Ekip Sohbeti</b><small>${h(son)}</small></span>
+      <span class="sbl-sag"><small>${x ? zaman(x.created_at) : ""}</small>${grup?.okunmamis ? `<span class="sbl-rozet">${grup.okunmamis}</span>` : ""}</span></a></div>
+    <div class="uyeler-tek sb-liste-uyeler ${kisiler.length <= 6 ? "iki-satir" : ""}"><div class="ekip-liste">${ekipSatirlari(kisiler)}</div></div>`;
+  for (const o of ozel) {
+    const t = o.okunmamis > 0 && $(`[data-ozel="${o.kisi_id}"]`, k);
+    if (t) { t.classList.add("yanar"); t.insertAdjacentHTML("beforeend", `<span class="ozel-rozet">${o.okunmamis}</span>`); }
+  }
+  for (const p of kisiler) if (p.id !== S.kisi.id && gorulme?.[p.id]?.cevrimici)
+    $(`[data-ozel="${p.id}"]`, k)?.closest(".ek-satir").querySelector(".ek-bilgi b").insertAdjacentHTML("beforeend", `<i class="ek-nokta" title="çevrimiçi"></i>`);
+  sohbetListeSigdir();
 }
 // #sohbet → sohbet listesi · #sohbet-grup → ekip grubu (herkes görür) · #sohbet-<kişi no> → o kişiyle birebir (özel) yazışma
 async function sohbetEkrani(alt) {
