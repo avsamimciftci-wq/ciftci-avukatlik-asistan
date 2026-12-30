@@ -398,6 +398,8 @@ async function anaEkran() {
   const bugunkuler = ilkGun ? kesifSona(yakinDurusmalar.filter((x) => x.tarih === ilkGun)) : [];
   const kesifSay = bugunkuler.filter((x) => x.tur === "kesif").length, arabSay = bugunkuler.filter((x) => gorTur(x) === "arabuluculuk").length, durusmaSay = bugunkuler.length - kesifSay - arabSay;
   if (r) { Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); sohbetSesKontrol(r.sayilar); }
+  // Okunmamış özel mesaj varsa kimden geldiği: en üstte yanıp sönen şerit, dokununca doğrudan o yazışma açılır (Kurucu Avukat, 2026-12-30)
+  const ozelden = r?.sayilar.ozel_yeni ? await api("sohbet_ozet").then((x) => x.ozel.filter((o) => o.okunmamis > 0)).catch(() => []) : [];
   if (location.hash.slice(1).split("-")[0] !== "" && location.hash !== "#ana") return; // bu arada başka ekrana geçildi
   const s = S.sayilar || {}, k = S.kisi, yeniGorev = yeniGorevVar();
   // Bugün olan iş varsa (günün başından; 09:00 özetinden sonra yeniden) ilgili kutu o ekran açılana kadar kırmızı yanıp söner:
@@ -406,8 +408,8 @@ async function anaEkran() {
   const durusmaYan = benMi(...TAKVIM_ROL) && sabahtanGorulmedi("takvim") && ilkGun === bugun();
   const islerYan = benMi(...TAKVIM_ROL) && sabahtanGorulmedi("isler") && (s.yakin_bugun || 0) > 0;
   const gorevYan = yeniGorev || (sabahtanGorulmedi("gorevler") && (s.gorev_bugun || 0) > 0);
-  // Telefon ana ekranındaki uygulama simgesinde açık görev + bugün/yarın iş sayısı (Android ve iPhone)
-  try { const n = (s.gorev || 0) + (benMi(...TAKVIM_ROL) ? s.yakin || 0 : 0); n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.(); } catch {}
+  // Uygulama simgesindeki sayı: okunmamış mesaj + açık görev + bugün/yarın iş (iPhone ve bilgisayar; Android'de telefon yalnız nokta gösterebilir)
+  try { const n = (s.sohbet || 0) + (s.gorev || 0) + (benMi(...TAKVIM_ROL) ? s.yakin || 0 : 0); n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.(); } catch {}
   const saat = new Date().getHours();
   const selam = saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar";
   // Her kutunun kendi rengi (r-*) ve çizgi ikonu var; renkler style.css'te
@@ -423,6 +425,7 @@ async function anaEkran() {
   const sonKutu = !benMi("kurucu"); // kurucu dışında Ayarlar yok: son satırı Büro Bilgileri doldurur
   sayfa(`<img class="ust-logo ana-logo" src="logo.png" alt="${BURO}">`, `
     <div class="selam"><b>${selam}, ${h(hitap(k.ad))}</b><span>${GUNLER[new Date().getDay()]}, ${new Date().getDate()} ${AYLAR[new Date().getMonth()]}</span></div>
+    ${ozelden.slice(0, 1).map((o) => `<a class="mesaj-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b><small>size ${o.okunmamis > 1 ? `${o.okunmamis} özel mesaj` : "özel mesaj"} yazdı${ozelden.length > 1 ? ` · ${ozelden.length - 1} kişi daha` : ""}</small></span><em>Oku ›</em></a>`).join("")}
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
       ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", "Duruşma ve keşif programı", 0, false, "genis") : ""}
@@ -437,16 +440,16 @@ async function anaEkran() {
   document.body.classList.add("ana-acik");
   const ekranaSigdir = () => { const m = $("#icerik"), u = $(".ust"); if (m && u && document.body.classList.contains("ana-acik")) m.style.height = `calc(100dvh - ${Math.round(u.getBoundingClientRect().bottom + window.scrollY)}px)`; };
   ekranaSigdir(); window.onresize = ekranaSigdir;
-  // Ana ekran açıkken 30 sn'de bir yeni mesaj / iş var mı bakılır (bildirim kapalı telefonlar için de)
+  // Ana ekran açıkken 15 sn'de bir yeni mesaj / iş var mı bakılır (bildirim kapalı telefonlar için de)
   clearInterval(sohbetZamanlayici);
   sohbetZamanlayici = setInterval(async () => {
     if (document.hidden) return;
     try {
       const y = await api("ben");
       const o = S.sayilar || {};
-      if (y.sayilar.sohbet_son !== o.sohbet_son || y.sayilar.gorev !== o.gorev || y.sayilar.duyuru !== o.duyuru || y.sayilar.bugun !== o.bugun) anaEkran();
+      if (y.sayilar.sohbet_son !== o.sohbet_son || y.sayilar.sohbet !== o.sohbet || y.sayilar.gorev !== o.gorev || y.sayilar.duyuru !== o.duyuru || y.sayilar.bugun !== o.bugun) anaEkran();
     } catch {}
-  }, 30000);
+  }, 15000);
 }
 
 // ---------- Yeni sohbet mesajında ses ----------
@@ -946,7 +949,7 @@ async function ozelUyariGuncelle() {
   if (!k) { clearInterval(ozelZamanlayici); ozelZamanlayici = null; return; }
   const { ozel } = await api("sohbet_ozet");
   const yeni = ozel.filter((o) => o.okunmamis > 0 && S.kisiler.some((x) => x.id === o.kisi_id));
-  const html = yeni.map((o) => `<a class="sb-ozel-serit" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b> size özel mesaj yazdı${o.okunmamis > 1 ? ` (${o.okunmamis})` : ""}</span><em>Aç ›</em></a>`).join("");
+  const html = yeni.map((o) => `<a class="sb-ozel-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b> size özel mesaj yazdı${o.okunmamis > 1 ? ` (${o.okunmamis})` : ""}</span><em>Aç ›</em></a>`).join("");
   if (k.dataset.imza !== html) { k.innerHTML = html; k.dataset.imza = html; k.hidden = !html; }
 }
 // Yalnız Kurucu Avukat: grubun ya da kendi özel yazışmasının tamamını herkesten kalıcı siler (ekli dosyalar dahil).
@@ -1557,7 +1560,7 @@ async function sohbetUyeleri() {
     // Size özel okunmamış mesaj varsa o kişinin logolu tuşunda sayı görünür
     api("sohbet_ozet").then(({ ozel }) => ozel.forEach((o) => {
       const t = o.okunmamis > 0 && $(`[data-ozel="${o.kisi_id}"]`, p);
-      if (t) t.insertAdjacentHTML("beforeend", `<span class="ozel-rozet">${o.okunmamis}</span>`);
+      if (t) { t.classList.add("yanar"); t.insertAdjacentHTML("beforeend", `<span class="ozel-rozet">${o.okunmamis}</span>`); }
     })).catch(() => {});
     let olcek = 1;
     const sigdir = () => {
@@ -2162,8 +2165,15 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !DEM
     if (String(e.data.sayfa || "").startsWith("sohbet") && ekran === "sohbet") { if ($("#sohbet")) sohbetYenile(); }
     else if (!ekran || ekran === "ana") anaEkran();
   });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { navigator.serviceWorker.controller?.postMessage({ tip: "temizle" }); surumDenetle(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { navigator.serviceWorker.controller?.postMessage({ tip: "temizle" }); surumDenetle(); onePlanaGeldi(); } });
   surumDenetle();
+}
+// Uygulama öne gelince ekran beklemeden yenilenir: yeni mesaj sayısı ve yanıp sönen uyarılar hemen görünür
+function onePlanaGeldi() {
+  if (!S.kisi) return;
+  const ekran = location.hash.slice(1).split("-")[0];
+  if (!ekran || ekran === "ana") anaEkran();
+  else if (ekran === "sohbet") { if ($("#sohbet")) sohbetYenile(); ozelUyariGuncelle().catch(() => {}); }
 }
 // ---------- Yeni sürüm denetimi ----------
 // Telefonda "kapatıp açmak" çoğu zaman uygulamayı yeniden yüklemez (arka planda kaldığı yerden sürer).

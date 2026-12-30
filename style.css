@@ -989,6 +989,22 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 }
 @media (prefers-reduced-motion: reduce) { .bugun-kart.yanip-son { animation-duration: 2.4s; } }
 
+/* ===== 2026-12-30: Okunmamış özel mesaj uyarıları kırmızı yanıp söner (ana ekran şeridi, sohbet şeridi, ekip listesindeki logolu tuş) ===== */
+.mesaj-serit { flex: none; display: flex; align-items: center; gap: 12px; min-height: 56px; box-sizing: border-box; padding: 8px 14px; border-radius: 16px; background: #1f1b17; color: #f3e6c4; text-decoration: none; }
+.mesaj-serit .ozel-logo { width: 38px; height: 38px; flex: none; background: #fffaf0; border-radius: 10px; padding: 3px; box-sizing: border-box; object-fit: contain; }
+.mesaj-serit span { flex: 1; min-width: 0; line-height: 1.2; }
+.mesaj-serit b { display: block; font-size: 17px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mesaj-serit small { font-size: 14.5px; }
+.mesaj-serit em { flex: none; font-style: normal; font-weight: 800; font-size: 16px; color: #b00000; background: #fff; border-radius: 16px; padding: 7px 14px; }
+/* Şerit varken kutular kısalır: Ekip Sohbeti kutusunun resmi yer açmak için gizlenir */
+body.ana-acik .mesaj-serit ~ .kutular .kutu.r-sohbet .ik { display: none; }
+.yanar { animation: mesaj-yanar 1s ease-in-out infinite !important; }
+@keyframes mesaj-yanar {
+  0%, 100% { box-shadow: inset 0 0 0 300px rgba(210, 0, 0, 0), 0 0 0 0 rgba(210, 0, 0, 0); }
+  50% { box-shadow: inset 0 0 0 300px rgb(210, 0, 0), 0 0 0 4px rgba(210, 0, 0, .5); }
+}
+@media (prefers-reduced-motion: reduce) { .yanar { animation-duration: 2.4s !important; } }
+
 /* (18) Telefona kaydet tuşları (Kurucu Avukat, 2026-12-23): fotoğraf tam ekranda, sohbet belgesi, görev/duyuru ekleri, makbuz */
 .sb-tam-ekran button.sb-kaydet { top: auto; right: auto; bottom: calc(22px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   font-size: 17px; font-weight: 700; color: #fff; background: #1f7a3d; border-radius: 26px; padding: 12px 26px; box-shadow: 0 4px 14px rgba(0,0,0,.4); white-space: nowrap; }
