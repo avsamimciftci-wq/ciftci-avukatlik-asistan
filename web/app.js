@@ -288,7 +288,7 @@ window.addEventListener("hashchange", yonlendir);
 
 // ---------- Giriş ----------
 function girisEkrani(mesaj) {
-  try { Object.keys(localStorage).filter((k) => k.startsWith("ca_taslak_") || k === "ca_cizgi").forEach((k) => localStorage.removeItem(k)); } catch {} cizgiler = {}; rehberOnbellek = null; // oturum kapanınca yarım mesajlar telefonda kalmaz
+  try { Object.keys(localStorage).filter((k) => k.startsWith("ca_taslak_")).forEach((k) => localStorage.removeItem(k)); } catch {} // oturum kapanınca yarım mesajlar telefonda kalmaz
   $("#uygulama").innerHTML = `
     <div class="giris">
       <img class="logo" src="logo.png" alt="${BURO}">
@@ -409,9 +409,8 @@ const IKON = {
   gorevler: svg('<rect x="4.5" y="3.5" width="15" height="18" rx="2.5"/><path d="M9 3.5V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v.5"/><path d="m8.5 10.5 1.5 1.5 2.8-2.8M8.5 16h7"/>'),
   // Yaklaşan işler: takvim ve saat
   isler: svg('<path d="M20 9.5V6.5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h5"/><path d="M15.5 2.5v4M7.5 2.5v4M3 9.5h17"/><circle cx="17" cy="17" r="4.5"/><path d="M17 15v2.2l1.4.9"/>'),
-  // Ekip Sohbeti: beyaz yaka kadın ve erkek çalışan, aralarında konuşma balonu
-  // Kurucu Avukatın istediği gibi: takım elbiseli kadın-erkek çalışan topluluğu (Sporkent TG Sohbeti simgesi gibi)
-  sohbet: `<span class="kalabalik-sar" aria-hidden="true">${KALABALIK}<em>💬</em></span>`,
+  // Ekip Sohbeti: büro ekibinin çizgi film resmi. Üyelerin fotoğraflarına bakılarak elle çizildi; ekip değişince çizim de güncellenmeli (Kurucu Avukat, 2026-12-30)
+  sohbet: '<img class="ekip-logo" src="icons/ekip-logo.svg" alt="">',
   ekip: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2a5 5 0 0 1 5 4.8"/>'),
   // Ekip rehberi: beyaz yaka kadın ve erkek çalışan
   personel: `<span class="kalabalik-sar" aria-hidden="true">${KALABALIK}<em>📞</em></span>`,
@@ -455,7 +454,7 @@ async function anaEkran() {
   const selam = saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar";
   // Her kutunun kendi rengi (r-*) ve çizgi ikonu var; renkler style.css'te
   const kutu = (hedef, ik, ad, alt, rozet = 0, altinMi = false, sinif = "") =>
-    `<button class="kutu r-${hedef} ${sinif}" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${hedef === "sohbet" ? ekipLogo() : IKON[hedef] || ik}</span><span class="metin"><b>${ad}</b><small>${alt}</small></span></button>`;
+    `<button class="kutu r-${hedef} ${sinif}" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${IKON[hedef] || ik}</span><span class="metin"><b>${ad}</b><small>${alt}</small></span></button>`;
   const neler = durusmaSay ? "duruşmalar" : !arabSay ? "keşifler" : !kesifSay ? "arabuluculuklar" : "işler";
   const gunYazi = ilkGun === bugun() ? `Bugünkü ${neler}` : ilkGun ? `Sıradaki ${neler} · ${gunAdi(ilkGun)}` : "";
   const sayiYazi = durusmaSay ? [durusmaSay, arabSay && `${arabSay} arabuluculuk`, kesifSay && `${kesifSay} keşif`].filter(Boolean).join(" + ") : bugunkuler.length;
@@ -479,7 +478,6 @@ async function anaEkran() {
     </div>`, { geri: false });
   // Ana ekran tek ekrana sığar (Android ve iPhone): kalan yüksekliği kutular paylaşır
   document.body.classList.add("ana-acik");
-  ekipLogoDoldur();
   const ekranaSigdir = () => { const m = $("#icerik"), u = $(".ust"); if (m && u && document.body.classList.contains("ana-acik")) m.style.height = `calc(100dvh - ${Math.round(u.getBoundingClientRect().bottom + window.scrollY)}px)`; };
   ekranaSigdir(); window.onresize = ekranaSigdir;
   // Ana ekran açıkken 15 sn'de bir yeni mesaj / iş var mı bakılır (bildirim kapalı telefonlar için de)
@@ -982,44 +980,6 @@ async function rehberAl(yenile = false) {
   rehberOnbellek = { at: Date.now(), kisiler };
   return kisiler;
 }
-// Ekip Sohbeti logosu: üyelerin gerçek fotoğraflarının çizgi film hâli (fotoğrafı olmayanın baş harfleri). Çevirme telefonda yapılır
-// (cizgi.js), sonuç telefonda saklanır; fotoğraf değişince yeniden çizilir. Rehber gelene kadar topluluk simgesi durur (Kurucu Avukat, 2026-12-30)
-let cizgiler = {}; // kişi no → { yol: fotoğrafın yolu, veri: çizgi film resmi }
-try { cizgiler = JSON.parse(depo.al("ca_cizgi") || "{}") || {}; } catch {}
-const cizgisi = (k) => { const c = cizgiler[k.id]; return c && (k.foto === undefined || c.yol === k.foto) ? c.veri : null; };
-const cizgiYuz = (k) => `<span class="ekip-yuz" data-yuz="${k.id}">${avatar({ ...k, foto_adres: cizgisi(k) || k.foto_adres }, 40)}</span>`;
-const ekipYuzleri = (kisiler) => {
-  const cok = kisiler.length > 7;
-  cizgileriHazirla(kisiler);
-  return `<span class="ekip-logo ${kisiler.length > 5 ? "cok" : ""}" aria-hidden="true">${kisiler.slice(0, cok ? 6 : 7).map(cizgiYuz).join("")}${cok ? `<span class="ekip-fazla">+${kisiler.length - 6}</span>` : ""}</span>`;
-};
-let cizgiIsi = false;
-async function cizgileriHazirla(kisiler) {
-  const eksik = kisiler.slice(0, 7).filter((k) => k.foto && k.foto_adres && !cizgisi(k));
-  if (cizgiIsi || !eksik.length || !window.Worker) return;
-  cizgiIsi = true;
-  let isci;
-  try {
-    isci = new Worker("cizgi.js");
-    const cevir = (veri, b) => new Promise((coz, red) => { isci.onmessage = (e) => coz(e.data.veri); isci.onerror = () => red(new Error("çizilemedi")); isci.postMessage({ veri, g: b, y: b }, [veri.buffer]); });
-    for (const k of eksik) try {
-      const resim = await createImageBitmap(await (await fetch(k.foto_adres)).blob());
-      const b = 200, c = document.createElement("canvas"), x = c.getContext("2d"), en = Math.min(resim.width, resim.height);
-      c.width = c.height = b; x.imageSmoothingQuality = "high";
-      x.drawImage(resim, (resim.width - en) / 2, (resim.height - en) / 2, en, en, 0, 0, b, b);
-      x.putImageData(new ImageData(await cevir(x.getImageData(0, 0, b, b).data, b), b, b), 0, 0);
-      if (!S.kisi) return; // bu arada oturum kapandı
-      cizgiler[k.id] = { yol: k.foto, veri: c.toDataURL("image/jpeg", 0.85) };
-      $$(`[data-yuz="${k.id}"]`).forEach((y) => { y.outerHTML = cizgiYuz(k); });
-    } catch {} // çizilemeyen kişinin kendi fotoğrafı görünür
-    depo.yaz("ca_cizgi", JSON.stringify(cizgiler));
-  } catch {} finally { isci?.terminate(); cizgiIsi = false; }
-}
-const ekipLogo = () => rehberOnbellek ? ekipYuzleri(rehberOnbellek.kisiler) : S.kisiler.length && S.kisiler.every(cizgisi) ? ekipYuzleri(S.kisiler) : `<span data-ekip-logo>${IKON.personel}</span>`;
-function ekipLogoDoldur() {
-  if (!$("[data-ekip-logo]")) return;
-  rehberAl().then((kisiler) => $$("[data-ekip-logo]").forEach((y) => { y.outerHTML = ekipYuzleri(kisiler); })).catch(() => {});
-}
 const rehberKisi = (id) => rehberOnbellek?.kisiler.find((k) => k.id === id) ?? S.kisiler.find((k) => k.id === id);
 // Çiftçi logolu özel mesaj tuşunun simgesi (uygulama simgesi)
 const OZEL_LOGO = '<img class="ozel-logo" src="icons/ozel-logo.png" alt="">';
@@ -1112,7 +1072,7 @@ async function sohbetListeYenile() {
   if (k.dataset.imza === imza) return;
   k.dataset.imza = imza;
   // Üyeler Büro ekibi kartlarıyla: WhatsApp · uygulama içi özel mesaj (Ç logosu) · Ara. Özel mesajın metni burada görünmez, yalnız sayısı
-  k.innerHTML = `<div class="sb-liste-grup"><a class="sbl sbg" href="#sohbet-grup">${ekipYuzleri(kisiler)}
+  k.innerHTML = `<div class="sb-liste-grup"><a class="sbl sbg" href="#sohbet-grup">${IKON.sohbet}
       <b class="sbg-ad">Ekip Sohbeti</b>${grup?.okunmamis ? `<span class="sbl-rozet">${grup.okunmamis}</span>` : ""}</a></div>
     <div class="uyeler-tek sb-liste-uyeler ${kisiler.length <= 6 ? "iki-satir" : ""}"><div class="ekip-liste">${ekipSatirlari(kisiler)}</div></div>`;
   for (const o of ozel) {
@@ -1135,7 +1095,7 @@ async function sohbetEkrani(alt) {
   Object.assign(SB, { mesajlar: [], okuma: new Map(), alintilar: new Map(), yildizlar: new Set(), yanit: null, duzen: null, ayrac: null, imza: "", dahaVar: false, bekleyen: [] });
   // WhatsApp grup başlığı gibi: grup simgesi, "Ekip Sohbeti", altında üyeler ya da "… yazıyor…"
   // Birebir yazışmada: kişinin resmi ve adı, altında unvanı ya da "yazıyor…"
-  const grupAvatar = karsi ? `<span class="sb-kisi-avatar" id="sb-kisi-avatar">${avatar(karsi, 40)}</span>` : `<span class="sb-grup-avatar">${ekipLogo()}</span>`;
+  const grupAvatar = karsi ? `<span class="sb-kisi-avatar" id="sb-kisi-avatar">${avatar(karsi, 40)}</span>` : `<span class="sb-grup-avatar">${IKON.sohbet}</span>`;
   SB.uyeler = karsi ? (karsi.unvan || ROL_AD[karsi.rol]) : S.kisiler.map((k) => hitap(k.ad).replace(/^Av\.\s*/, "")).join(", ");
   sayfa(`<span class="sb-baslik" id="sb-baslik">${grupAvatar}<span><b>${karsi ? h(karsi.ad.replace(/^(Stj\.\s*)?Av\.\s*/, "")) : "Ekip Sohbeti"}</b><small id="sb-alt">${h(SB.uyeler)}</small></span></span>`,
     `<div class="sb-duvar" id="sohbet"><div class="sohbet-yukleniyor">${bos("⏳", "Yükleniyor…")}</div></div>
@@ -1157,7 +1117,6 @@ async function sohbetEkrani(alt) {
       <input type="file" id="dosya" hidden><input type="file" id="galeri-dosya" accept="image/*" multiple hidden><input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
     </div></div>${karsi ? "" : `<div class="sb-ozel-uyari" id="sb-ozel-uyari" hidden></div>`}`, { geri: "sohbet", sag: `<button class="sb-ust-tus" id="sb-ara" aria-label="Sohbette ara">${SB_IKON.ara}</button><button class="sb-ust-tus" id="sb-menu" aria-label="Menü">⋮</button>` });
   document.body.classList.add("sohbet-acik");
-  ekipLogoDoldur();
   if (karsi) document.body.classList.add("sohbet-ozel");
   else {
     // Size özel yazılmış okunmamış mesaj şeridi başlığın hemen altında durur
@@ -2607,6 +2566,7 @@ function bildirimYenile() {
 }
 
 // ---------- Açılış ----------
+try { localStorage.removeItem("ca_cizgi"); } catch {} // ca-v90'ın telefonda sakladığı fotoğraf çizimleri; artık kullanılmıyor
 temaUygula();
 let acilisSurumu = null, surumDenetleniyor = false; // sürüm denetimi (aşağıda); ilk çağrıdan önce tanımlı olmalı
 if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !DEMO) {
