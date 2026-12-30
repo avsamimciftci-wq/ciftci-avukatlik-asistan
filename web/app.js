@@ -259,7 +259,7 @@ if (navigator.share) {
 document.addEventListener("input", (e) => { if (e.target.id !== "mesaj" && e.target.closest?.("form, .perde, .sb-foto-on")) yazilanlar.add(e.target); }, true);
 function yarimIsVar() {
   for (const a of yazilanlar) if (!a.isConnected) yazilanlar.delete(a);
-  return !!kayit || !!SB.duzen || !!$(".sb-foto-on") || [...yazilanlar].some((a) => a.value);
+  return !!kayit || !!SB.duzen || !!$(".sb-foto-on") || !!paylasilan || [...yazilanlar].some((a) => a.value);
 }
 let gizlenmeAyri = false; // arka plana, uygulamanın içinden bir şey açıldığı için mi geçildi?
 function arkaPlanaGecti() { gizlenmeAyri = paylasimda || Date.now() - disariAn < 5000; }
@@ -287,10 +287,92 @@ function yonlendir() {
   if (S.kapi) return bildirimKapisi();
   ekipLogoAl();
   const [ekran, alt] = location.hash.slice(1).split("-");
-  const EKRANLAR = { takvim: takvimEkrani, gorevler: gorevlerEkrani, duyurular: duyurularEkrani, sohbet: sohbetEkrani, masraf: masrafEkrani, ekip: ekipEkrani, ayarlar: ayarlarEkrani, buro: buroEkrani, personel: personelEkrani, isler: islerEkrani };
+  const EKRANLAR = { takvim: takvimEkrani, gorevler: gorevlerEkrani, duyurular: duyurularEkrani, sohbet: sohbetEkrani, masraf: masrafEkrani, ekip: ekipEkrani, ayarlar: ayarlarEkrani, buro: buroEkrani, personel: personelEkrani, isler: islerEkrani, paylas: paylasEkrani };
+  if (ekran !== "paylas") paylasilan = null;
   (EKRANLAR[ekran] ?? anaEkran)(alt);
 }
 window.addEventListener("hashchange", yonlendir);
+
+// ---------- Telefonun Paylaş menüsünden gelenler (Kurucu Avukat, 2026-12-30) ----------
+// Galeri, Dosyalar vb. › Paylaş › Çiftçi Avukatlık: dosyayı sw.js alıp saklar, burada kime gideceği seçilir. Yalnız Android (iPhone desteklemez).
+let paylasilan = null;
+// Saklananı alır ve telefondaki kopyayı hemen siler
+async function paylasimiAl() {
+  const c = await caches.open("paylasim"), l = await (await c.match("paylasilan/liste"))?.json();
+  if (!l) return null;
+  const dosyalar = [];
+  for (let i = 0; i < l.dosyalar.length; i++) {
+    const r = await c.match(`paylasilan/${i}`);
+    if (r) dosyalar.push(new File([await r.blob()], l.dosyalar[i].ad || "belge", { type: l.dosyalar[i].tip }));
+  }
+  await caches.delete("paylasim");
+  if (Date.now() - l.an > 3600e3) return null; // yarım kalmış eski paylaşım gösterilmez
+  const metin = [l.metin || (dosyalar.length ? "" : l.baslik), l.metin.includes(l.adres) ? "" : l.adres].filter(Boolean).join("\n");
+  return dosyalar.length || metin ? { dosyalar, metin, kime: null } : null;
+}
+const paylasimVarMi = () => "caches" in window ? caches.has("paylasim").catch(() => false) : Promise.resolve(false);
+async function paylasEkrani() {
+  const no = SB.ekranNo;
+  paylasilan = (await paylasimiAl().catch(() => null)) || paylasilan;
+  const P = paylasilan;
+  if (!P) { adresYaz(""); return yonlendir(); }
+  await rehberAl().catch(() => null);
+  if (SB.ekranNo !== no) return;
+  const kisiler = (rehberOnbellek?.kisiler ?? S.kisiler).filter((k) => k.id !== S.kisi.id);
+  const boyut = (b) => b >= 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+  const resimMi = (d) => d.type.startsWith("image/");
+  sayfa("Kime Gönderilsin?", `
+    <div class="py-ekler" id="py-ekler"></div>
+    <textarea class="py-yazi" id="py-yazi" rows="2" maxlength="4000" placeholder="Mesaj ekleyin (isteğe bağlı)"></textarea>
+    <div class="py-kisiler">
+      <button class="py-kisi" data-kime="grup"><img class="ekip-logo" src="${ekipLogoAdres}" alt=""><b>Ekip Sohbeti<small>Bütün ekip görür</small></b><span class="py-tik">✓</span></button>
+      ${kisiler.map((k) => `<button class="py-kisi" data-kime="${k.id}">${avatar(k, 46)}<b>${h(k.ad)}<small>Özel mesaj</small></b><span class="py-tik">✓</span></button>`).join("")}
+    </div>
+    <div class="py-alt"><button class="dugme yesil" id="py-gonder" disabled>Kime gideceğini seçin</button></div>`);
+  const ekleriCiz = () => {
+    const adresler = [];
+    $("#py-ekler").innerHTML = P.dosyalar.map((d) => resimMi(d) ? `<img src="${adresler[adresler.push(URL.createObjectURL(d)) - 1]}" alt="Gönderilecek fotoğraf">`
+      : `<span class="py-belge">📄 <b>${h(d.name)}<small>${boyut(d.size)}</small></b></span>`).join("");
+    $$("#py-ekler img").forEach((r) => r.onload = r.onerror = () => URL.revokeObjectURL(r.src));
+  };
+  ekleriCiz();
+  const yazi = $("#py-yazi"), tus = $("#py-gonder");
+  yazi.value = P.metin; yazi.oninput = () => { P.metin = yazi.value; };
+  const secimCiz = () => {
+    $$(".py-kisi").forEach((b) => b.classList.toggle("secili", b.dataset.kime === P.kime));
+    tus.disabled = !P.kime;
+    tus.textContent = !P.kime ? "Kime gideceğini seçin" : P.kime === "grup" ? "Ekip Sohbeti'ne gönder" : `Gönder: ${kisiAd(+P.kime)}`;
+  };
+  $$(".py-kisi").forEach((b) => b.onclick = () => { if (P.gidiyor) return; P.kime = b.dataset.kime; secimCiz(); });
+  secimCiz();
+  tus.onclick = async () => {
+    if (P.gidiyor || !P.kime) return;
+    const buyuk = P.dosyalar.find((d) => !resimMi(d) && d.size > 25 * 1024 * 1024);
+    if (buyuk) return toast(`${buyuk.name} 25 MB'tan büyük, gönderilemez.`, true);
+    if (!P.dosyalar.length && !P.metin.trim()) return toast("Mesaj boş.", true);
+    const ile = P.kime === "grup" ? null : +P.kime, toplam = P.dosyalar.length;
+    P.gidiyor = true; tus.disabled = true; yazi.disabled = true;
+    try {
+      // Fotoğrafta yazı açıklama olur; belgede ayrı mesaj olarak ardından gider
+      while (P.dosyalar.length) {
+        const d = P.dosyalar[0], resim = resimMi(d);
+        tus.textContent = toplam > 1 ? `Gönderiliyor… ${toplam - P.dosyalar.length + 1} / ${toplam}` : "Gönderiliyor…";
+        const yol = resim ? await fotoYukleBuyuk(d) : (await yukle(d)).yol;
+        const aciklama = resim ? P.metin.trim().slice(0, 1000) : "";
+        await api("sohbet_gonder", { tur: resim ? "resim" : "dosya", yol, dosya_adi: d.name, metin: aciklama, ile });
+        P.dosyalar.shift();
+        if (aciklama) P.metin = P.metin.trim().slice(1000);
+      }
+      if (P.metin.trim()) await api("sohbet_gonder", { metin: P.metin.trim(), ile });
+      if (paylasilan !== P) return; // gönderilirken başka ekrana geçildi
+      paylasilan = null; toast("Gönderildi.");
+      adresYaz(ile ? `sohbet-${ile}` : "sohbet"); yonlendir();
+    } catch (e) { // gidenler listeden çıktı; kalanlar için yeniden basılabilir
+      P.gidiyor = false; hata(e);
+      if (paylasilan === P && tus.isConnected) { yazi.disabled = false; yazi.value = P.metin; ekleriCiz(); secimCiz(); }
+    }
+  };
+}
 
 // ---------- Giriş ----------
 function girisEkrani(mesaj) {
@@ -2670,7 +2752,7 @@ if (DEMO) {
   document.head.append(s);
 } else {
   if (!bildirimIsareti() && location.hash.length > 1) adresYaz(""); // önceki açılıştan kalan ekran değil, ana ekran
-  baslat();
+  paylasimVarMi().then((v) => { if (v) { bildirimdenAn = Date.now(); adresYaz("paylas"); } baslat(); }); // Paylaş menüsünden gelindiyse
 }
 
 // Ekran görüntüsü / tanıtım için: ?demo&rol=kurucu doğrudan girer

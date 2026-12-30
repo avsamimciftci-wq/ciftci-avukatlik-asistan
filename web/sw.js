@@ -1,6 +1,7 @@
 // Bildirimleri gösterir ve uygulama kabuğunu önbellekte tutar.
-const SURUM = "ca-v106";
+const SURUM = "ca-v107";
 const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "logo.png", "logo-koyu-zemin.png", "icons/ikon-192.png", "icons/ozel-logo.png", "icons/durusma.png", "icons/ekip.svg", "icons/ekip-logo.svg"];
+const PAYLASIM = "paylasim"; // galeriden / dosyalardan "Paylaş" ile gelenler, uygulama açılıp alana kadar burada bekler
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(SURUM)
@@ -9,17 +10,31 @@ self.addEventListener("install", (e) => {
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys()
-    .then((adlar) => Promise.all(adlar.filter((a) => a !== SURUM).map((a) => caches.delete(a))))
+    .then((adlar) => Promise.all(adlar.filter((a) => a !== SURUM && a !== PAYLASIM).map((a) => caches.delete(a))))
     .then(() => self.clients.claim()));
 });
 // Önce ağ, olmazsa önbellek
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method === "POST" && url.origin === location.origin && url.pathname.endsWith("/paylas")) return e.respondWith(paylasimAl(e.request));
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(fetch(e.request, { cache: "no-cache" })
     .then((r) => { const k = r.clone(); caches.open(SURUM).then((c) => c.put(e.request, k)); return r; })
     .catch(() => caches.match(e.request)));
 });
+
+// Telefonun Paylaş menüsünden gelen dosyalar (Android): saklanır, uygulama "Kime gönderilsin" ekranıyla açılır
+async function paylasimAl(istek) {
+  try {
+    const f = await istek.formData();
+    await caches.delete(PAYLASIM);
+    const c = await caches.open(PAYLASIM), dosyalar = f.getAll("dosyalar").filter((d) => d && typeof d !== "string" && d.size);
+    const yazi = (ad) => String(f.get(ad) || "").trim();
+    for (let i = 0; i < dosyalar.length; i++) await c.put(`paylasilan/${i}`, new Response(dosyalar[i]));
+    await c.put("paylasilan/liste", new Response(JSON.stringify({ an: Date.now(), baslik: yazi("baslik"), metin: yazi("metin"), adres: yazi("adres"), dosyalar: dosyalar.map((d) => ({ ad: d.name, tip: d.type })) })));
+  } catch {}
+  return Response.redirect("./#paylas-b", 303);
+}
 
 self.addEventListener("push", (e) => {
   let v = {};
