@@ -270,7 +270,7 @@ function donusteAnaEkran() {
 function yonlendir() {
   bildirimIsareti();
   clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
-  document.body.classList.remove("sohbet-acik", "sohbet-ozel", "ana-acik", "tek-ekran", "ek-acik", "buro-acik", "sohbet-liste-acik");
+  document.body.classList.remove("sohbet-acik", "sohbet-ozel", "ana-acik", "tek-ekran", "ek-acik", "buro-acik", "sb-yaziliyor");
   sesIptal(); sesDurdur(); // ekrandan çıkınca ses kaydı gönderilmeden bırakılır, çalan ses durur
   // "Hemen sonra" seçiliyse: özel yazışmadan çıkınca bu telefonda okunan mesajlar silinir (yalnız okundu işareti konmuş olanlar)
   if (SB.ile && SB.ozelSil === 2 && S.kisi && SB.okuma?.get(S.kisi.id)) api("ozel_okundu_sil", { ile: SB.ile, son_id: SB.okuma.get(S.kisi.id) }).catch(() => {});
@@ -1008,10 +1008,29 @@ let ozelZamanlayici = null;
 async function ozelUyariGuncelle() {
   const k = $("#sb-ozel-uyari");
   if (!k) { clearInterval(ozelZamanlayici); ozelZamanlayici = null; return; }
-  const { ozel } = await api("sohbet_ozet");
-  const yeni = ozel.filter((o) => o.okunmamis > 0 && S.kisiler.some((x) => x.id === o.kisi_id));
+  const [{ ozel, gorulme }] = await Promise.all([api("sohbet_ozet"), rehberAl().catch(() => null)]);
+  if (!k.isConnected) return;
+  sohbetEkipCiz(ozel, gorulme);
+  const yeni =ozel.filter((o) => o.okunmamis > 0 && S.kisiler.some((x) => x.id === o.kisi_id));
   const html = yeni.map((o) => `<a class="sb-ozel-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b> size özel mesaj yazdı${o.okunmamis > 1 ? ` (${o.okunmamis})` : ""}</span><em>Aç ›</em></a>`).join("");
   if (k.dataset.imza !== html) { k.innerHTML = html; k.dataset.imza = html; k.hidden = !html; }
+}
+// Ekip Sohbeti'nin en üstünde ekibin satırları: WhatsApp · özel mesaj (Ç) · Ara; ada dokununca kişi bilgisi (Kurucu Avukat, 2026-12-30)
+function sohbetEkipCiz(ozel = [], gorulme = null) {
+  const k = $("#sb-ekip");
+  if (!k) return;
+  const kisiler = (rehberOnbellek?.kisiler ?? S.kisiler).filter((p) => p.id !== S.kisi.id);
+  // Fotoğraf adresleri her istekte yenilendiği için imzaya katılmaz
+  const imza = JSON.stringify([kisiler.map((p) => [p.id, p.ad, p.unvan, p.telefon, !!p.foto_adres]), !!rehberOnbellek, ozel.map((o) => [o.kisi_id, o.okunmamis]), kisiler.map((p) => !!gorulme?.[p.id]?.cevrimici)]);
+  if (k.dataset.imza === imza) return;
+  k.dataset.imza = imza;
+  k.innerHTML = ekipSatirlari(kisiler);
+  [...k.children].forEach((s, i) => {
+    const p = kisiler[i], o = ozel.find((x) => x.kisi_id === p.id && x.okunmamis > 0), t = $(".ek-tus.msj", s);
+    if (o && t) { t.classList.add("yanar"); t.insertAdjacentHTML("beforeend", `<span class="ozel-rozet">${o.okunmamis}</span>`); }
+    if (gorulme?.[p.id]?.cevrimici) $(".ek-bilgi b", s).insertAdjacentHTML("beforeend", `<i class="ek-nokta" title="çevrimiçi"></i>`);
+    [$(".avatar", s), $(".ek-bilgi", s)].forEach((e) => { if (e) e.onclick = () => kisiBilgisi(p.id); });
+  });
 }
 // Yalnız Kurucu Avukat: grubun ya da kendi özel yazışmasının tamamını herkesten kalıcı siler (ekli dosyalar dahil).
 // Geri alınamaz olduğu için iki kez sorulur.
@@ -1059,54 +1078,9 @@ const taslakAnahtar = (ile) => `ca_taslak_${S.kisi.id}_${ile || "grup"}`;
 const taslakAl = (ile) => depo.al(taslakAnahtar(ile)) || "";
 // Son görülme / çevrimiçi: sunucu yalnız Kurucu Avukata gönderir, diğerlerinde bu bilgi hiç yoktur
 const gorulmeYaz = (g) => { if (!g) return ""; if (g.cevrimici) return "çevrimiçi"; const gun = yerelGun(new Date(g.at)), ad = gunAdi(gun); return `son görülme ${ad === "Bugün" ? "bugün" : ad === "Dün" ? "dün" : trTarih(gun)} ${saatYaz(g.at)}`; };
-// Sohbetler (WhatsApp ana ekranı gibi): en üstte ekip grubu, hemen altında bütün üyeler (Kurucu Avukat, 2026-12-30)
-async function sohbetListesi() {
-  sayfa(`<span class="sb-baslik"><span><b>Sohbetler</b></span></span>`, `<div class="sb-liste" id="sb-liste">${bos("⏳", "Yükleniyor…")}</div>`,
-    {});
-  document.body.classList.add("sohbet-liste-acik");
-  window.onresize = sohbetListeSigdir;
-  sohbetZamanlayici = setInterval(() => { if (!document.hidden) sohbetListeYenile().catch(() => {}); }, 6000);
-  try { await sohbetListeYenile(); } catch (e) { const k = $("#sb-liste"); if (k && !k.dataset.imza) k.innerHTML = bos("📡", e.message); }
-}
-// Grup ve bütün üyeler kaydırmadan tek ekrana sığar: az kişi varsa kartlar büyür, çoksa küçülür (çok küçük ekranda liste kayar)
-function sohbetListeSigdir() {
-  const kutu = $(".sb-liste-uyeler"), ana = $("#icerik");
-  if (!kutu || !ana) return;
-  ana.style.height = `${Math.max(320, window.innerHeight - ana.getBoundingClientRect().top - window.scrollY)}px`;
-  const liste = $(".ekip-liste", kutu);
-  const tasar = () => ana.scrollHeight > ana.clientHeight + 1 || liste.scrollHeight > liste.clientHeight + 1 || [...liste.children].some((s) => s.scrollHeight > s.clientHeight + 1);
-  let olcek = 1;
-  const yaz = () => kutu.style.setProperty("--o", olcek.toFixed(2));
-  yaz();
-  while (!tasar() && olcek < 1.8) { olcek += 0.05; yaz(); }
-  while (tasar() && olcek > 0.6) { olcek -= 0.03; yaz(); }
-}
-async function sohbetListeYenile() {
-  if (!$("#sb-liste")) return;
-  const [{ grup, ozel, gorulme }, { kisiler }] = await Promise.all([api("sohbet_ozet"), api("rehber")]);
-  const k = $("#sb-liste");
-  if (!k) return;
-  // Değişiklik denetimi: fotoğraf adresleri her istekte yenilendiği için imzaya katılmaz (kartlar boşuna yeniden çizilmesin)
-  const imza = JSON.stringify([grup?.okunmamis, ozel.map((o) => [o.kisi_id, o.okunmamis]),
-    kisiler.map((p) => [p.id, p.ad, p.unvan, p.telefon, p.eposta, !!gorulme?.[p.id]?.cevrimici])]);
-  if (k.dataset.imza === imza) return;
-  k.dataset.imza = imza;
-  // Üyeler Büro ekibi kartlarıyla: WhatsApp · uygulama içi özel mesaj (Ç logosu) · Ara. Özel mesajın metni burada görünmez, yalnız sayısı
-  k.innerHTML = `<div class="sb-liste-grup"><a class="sbl sbg" href="#sohbet-grup">${IKON.sohbet}
-      <b class="sbg-ad">Ekip Sohbeti</b>${grup?.okunmamis ? `<span class="sbl-rozet">${grup.okunmamis}</span>` : ""}</a></div>
-    <div class="uyeler-tek sb-liste-uyeler ${kisiler.length <= 6 ? "iki-satir" : ""}"><div class="ekip-liste">${ekipSatirlari(kisiler)}</div></div>`;
-  for (const o of ozel) {
-    const t = o.okunmamis > 0 && $(`[data-ozel="${o.kisi_id}"]`, k);
-    if (t) { t.classList.add("yanar"); t.insertAdjacentHTML("beforeend", `<span class="ozel-rozet">${o.okunmamis}</span>`); }
-  }
-  for (const p of kisiler) if (p.id !== S.kisi.id && gorulme?.[p.id]?.cevrimici)
-    $(`[data-ozel="${p.id}"]`, k)?.closest(".ek-satir").querySelector(".ek-bilgi b").insertAdjacentHTML("beforeend", `<i class="ek-nokta" title="çevrimiçi"></i>`);
-  sohbetListeSigdir();
-}
-// #sohbet → sohbet listesi · #sohbet-grup → ekip grubu (herkes görür) · #sohbet-<kişi no> → o kişiyle birebir (özel) yazışma
+// #sohbet ve #sohbet-grup → ekip grubu (herkes görür; en üstte ekibin satırları) · #sohbet-<kişi no> → o kişiyle birebir (özel) yazışma
 async function sohbetEkrani(alt) {
-  if (!alt) return sohbetListesi();
-  const ile = alt === "grup" ? null : Number(alt);
+  const ile = !alt || alt === "grup" ? null : Number(alt);
   if (ile) { const no = SB.ekranNo; await rehberAl().catch(() => null); if (SB.ekranNo !== no) return; }
   const karsi = ile ? rehberKisi(ile) : null;
   if (ile && (!karsi || ile === S.kisi.id || !S.kisiler.some((k) => k.id === ile))) return git("sohbet");
@@ -1118,7 +1092,7 @@ async function sohbetEkrani(alt) {
   const grupAvatar = karsi ? `<span class="sb-kisi-avatar" id="sb-kisi-avatar">${avatar(karsi, 40)}</span>` : `<span class="sb-grup-avatar">${IKON.sohbet}</span>`;
   SB.uyeler = karsi ? (karsi.unvan || ROL_AD[karsi.rol]) : S.kisiler.map((k) => hitap(k.ad).replace(/^Av\.\s*/, "")).join(", ");
   sayfa(`<span class="sb-baslik" id="sb-baslik">${grupAvatar}<span><b>${karsi ? h(karsi.ad.replace(/^(Stj\.\s*)?Av\.\s*/, "")) : "Ekip Sohbeti"}</b><small id="sb-alt">${h(SB.uyeler)}</small></span></span>`,
-    `<div class="sb-duvar" id="sohbet"><div class="sohbet-yukleniyor">${bos("⏳", "Yükleniyor…")}</div></div>
+    `${karsi ? "" : `<div class="sb-ekip" id="sb-ekip"></div>`}<div class="sb-duvar" id="sohbet"><div class="sohbet-yukleniyor">${bos("⏳", "Yükleniyor…")}</div></div>
     <button class="sb-asagi" id="sb-asagi" hidden aria-label="En alta in">⌄<span class="rozet" id="sb-yeni" hidden></span></button>
     <div class="sb-yazma"><div class="sb-ic">
       <div class="sb-yanit-on" id="sb-yanit-on" hidden></div>
@@ -1135,13 +1109,22 @@ async function sohbetEkrani(alt) {
         ${EK_MENU.map(([k, ad, renk, ik]) => `<button class="sb-ek-tus" data-ek="${k}"><span class="sb-ek-ik" style="color:${renk}">${ik}</span><span>${ad}</span></button>`).join("")}
       </div></div>
       <input type="file" id="dosya" hidden><input type="file" id="galeri-dosya" accept="image/*" multiple hidden><input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
-    </div></div>${karsi ? "" : `<div class="sb-ozel-uyari" id="sb-ozel-uyari" hidden></div>`}`, { geri: "sohbet", sag: `<button class="sb-ust-tus" id="sb-ara" aria-label="Sohbette ara">${SB_IKON.ara}</button><button class="sb-ust-tus" id="sb-menu" aria-label="Menü">⋮</button>` });
+    </div></div>${karsi ? "" : `<div class="sb-ozel-uyari" id="sb-ozel-uyari" hidden></div>`}`, { geri: karsi ? "sohbet" : true, sag: `<button class="sb-ust-tus" id="sb-ara" aria-label="Sohbette ara">${SB_IKON.ara}</button><button class="sb-ust-tus" id="sb-menu" aria-label="Menü">⋮</button>` });
   document.body.classList.add("sohbet-acik");
   if (karsi) document.body.classList.add("sohbet-ozel");
   else {
-    // Size özel yazılmış okunmamış mesaj şeridi başlığın hemen altında durur
+    // Ekip satırları başlığın hemen altında sabit durur. Telefonda yazarken yer mesajlara kalsın diye gizlenir;
+    // o sırada özel mesaj gelirse yerinde şerit çıkar
     const u = $("#sb-ozel-uyari"), ust = $(".ust");
-    if (u && ust) u.style.top = Math.round(ust.getBoundingClientRect().bottom) + "px";
+    sohbetEkipCiz();
+    const yerlestir = () => {
+      const e = $("#sb-ekip");
+      if (!e || !ust) return;
+      if (u) u.style.top = Math.round(ust.getBoundingClientRect().bottom) + "px";
+      document.body.style.setProperty("--sb-ust", ust.offsetHeight + "px");
+      document.body.style.setProperty("--sb-ekip", e.offsetHeight + "px");
+    };
+    yerlestir(); window.onresize = yerlestir;
     clearInterval(ozelZamanlayici);
     ozelUyariGuncelle().catch(() => {});
     ozelZamanlayici = setInterval(() => { if (!document.hidden) ozelUyariGuncelle().catch(() => {}); }, 8000);
@@ -1199,6 +1182,10 @@ async function sohbetEkrani(alt) {
   };
   $("#sohbet").addEventListener("pointerdown", panelKapat);
   m.addEventListener("focus", panelKapat);
+  if (matchMedia("(pointer:coarse)").matches) {
+    m.addEventListener("focus", () => document.body.classList.add("sb-yaziliyor"));
+    m.addEventListener("blur", () => document.body.classList.remove("sb-yaziliyor"));
+  }
   $$("[data-ek]", panel).forEach((b) => b.onclick = () => {
     panelKapat();
     ({ galeri: () => $("#galeri-dosya").click(), kamera: () => $("#kamera-dosya").click(), belge: () => $("#dosya").click(),
@@ -1372,35 +1359,21 @@ async function sohbetYenile(ilk = false, kendim = false) {
     if (enAltta()) okunduIsaretle();
   } catch (e) { if (ilk) hata(e); }
 }
-// Özel yazışmada karşı tarafın henüz okumadığı kendi mesajım mı? (Dürt yalnız bunlarda)
+// Özel yazışmada karşı tarafın henüz okumadığı kendi mesajım mı? 
 const okunmadiMi = (x) => !!SB.ile && x.kisi_id === S.kisi.id && !x.bekliyor && !silindiMi(x) && (SB.okuma.get(SB.ile) ?? 0) < x.id;
-// En son okunmamış mesajımın altındaki satır: bildirimin durumu ve Dürt düğmesi (mesajdan 2 dakika sonra çıkar)
-function durtHtml() {
-  const x = SB.mesajlar.filter(okunmadiMi).at(-1);
-  if (!x || Date.now() - new Date(x.created_at) < 2 * 60000) return { html: "" };
-  const b = SB.bildirimler?.[x.id];
-  const durum = !b ? "Henüz okunmadı"
-    : b.ulasti_at ? `Bildirim telefonuna ulaştı (${saatYaz(b.ulasti_at)}), henüz okunmadı`
-    : b.giden ? "Bildirim gönderildi, henüz okunmadı"
-    : "⚠️ Telefonunda bildirimler kapalı, bildirim gitmedi";
-  const bekle = b?.durt_at && Date.now() - new Date(b.durt_at) < 2 * 60000;
-  return { id: x.id, html: `<div class="sb-durt"><span>${durum}${b?.durt_at ? ` · dürtüldü ${saatYaz(b.durt_at)}` : ""}</span><button type="button" data-durt="${x.id}" ${bekle ? "disabled" : ""}>🔔 ${b?.durt_at ? "Tekrar dürt" : "Dürt"}</button></div>` };
-}
-async function durt(id) {
-  try {
-    const { gonderilen } = await sapi("sohbet_durt", { id });
-    if (gonderilen) toast(`🔔 ${kisiAd(SB.ile)} dürtüldü.`);
-    else toast("Bildirim gitmedi: bu kişinin telefonunda bildirimler açık değil. Telefonla arayın.", true);
-    await sohbetYenile();
-  } catch (e) { hata(e); }
+// En son okunmamış mesajım için bildirim hiç gidemediyse altında uyarı (Dürt kaldırıldı: Kurucu Avukat, 2026-12-30)
+function gitmediHtml() {
+  const x = SB.mesajlar.filter(okunmadiMi).at(-1), b = x && SB.bildirimler?.[x.id];
+  if (!b || b.giden || b.ulasti_at || Date.now() - new Date(x.created_at) < 2 * 60000) return { html: "" };
+  return { id: x.id, html: `<div class="sb-gitmedi">⚠️ Telefonunda bildirimler kapalı, bildirim gitmedi</div>` };
 }
 const metinHtml = (t) => h(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, "<br>");
 // Değişiklik yoksa yeniden çizmez (kaydırma ve ses oynatma bozulmasın)
 function sohbetCiz(zorla = false) {
   const k = $("#sohbet");
   if (!k) return false;
-  const durtme = durtHtml();
-  const imza = JSON.stringify([durtme.html, SB.ozelSil, SB.bildirimler, [...(SB.tepkiler || [])], SB.mesajlar.map((x) => [x.id, x.metin, x.tur, x.duzenlendi_at]), [...SB.okuma], SB.bekleyen.length, [...SB.yildizlar], [...(SB.oylar || [])]]);
+  const gitmedi = gitmediHtml();
+  const imza = JSON.stringify([gitmedi.html, SB.ozelSil, SB.bildirimler, [...(SB.tepkiler || [])], SB.mesajlar.map((x) => [x.id, x.metin, x.tur, x.duzenlendi_at]), [...SB.okuma], SB.bekleyen.length, [...SB.yildizlar], [...(SB.oylar || [])]]);
   if (!zorla && imza === SB.imza) return false;
   SB.imza = imza;
   const liste = [...SB.mesajlar, ...SB.bekleyen];
@@ -1435,10 +1408,9 @@ function sohbetCiz(zorla = false) {
     html += `<div class="sb-balon ${benim ? "benim" : ""} ${grupBasi ? "kuyruk" : ""} ${x.tur === "resim" && !sil ? "resimli" : ""} ${x.veri && x.tur !== "ses" && !sil ? "ozel sb-" + x.tur : ""} ${tepki ? "tepkili" : ""}" data-mid="${x.id}">
       ${!benim && grupBasi && !SB.ile ? `<div class="sb-kim" style="color:${kisiRengi(x.kisi_id)}">${h(kisiAd(x.kisi_id))}</div>` : ""}${alinti}${ic}
       <span class="sb-zaman">${SB.yildizlar.has(x.id) ? "⭐ " : ""}${x.duzenlendi_at && !sil ? "düzenlendi · " : ""}${saatYaz(x.created_at)}${tik}</span>${tepki}<span class="sb-sec-daire">✓</span></div>`;
-    if (x.id === durtme.id) html += durtme.html;
+    if (x.id === gitmedi.id) html += gitmedi.html;
   }
   k.innerHTML = html;
-  $$("[data-durt]", k).forEach((d) => d.onclick = () => { d.disabled = true; durt(+d.dataset.durt).finally(() => { d.disabled = false; }); });
   for (const img of $$("[data-resim]", k)) dosyaAdresi(img.dataset.resim).then((a) => { img.src = a; img.onclick = (e) => { e.stopPropagation(); resimGoster(a, fotoAdi(img.dataset.resim)); }; }).catch(() => {});
   sesBagla(k);
   $$("[data-tepki]", k).forEach((b) => b.onclick = (e) => { e.stopPropagation(); tepkileriGoster(+b.dataset.tepki); });
@@ -1489,7 +1461,6 @@ function mesajMenusu(x) {
     <div class="sb-tepki-sec" id="tepki-kalan" hidden>${TEPKILER.slice(6).map(tepkiTus).join("")}</div>
     <div class="sb-menu-onizleme">${h(mesajOzet(x)).slice(0, 160)}</div>
     <div class="sb-menu">
-      ${okunmadiMi(x) ? `<button data-is="durt">🔔 Dürt (bildirimi tekrar gönder)</button>` : ""}
       <button data-is="yanit">↩️ Yanıtla</button>
       <button data-is="yildiz">${SB.yildizlar.has(x.id) ? "☆ Yıldızı kaldır" : "⭐ Yıldızla"}</button>
       <button data-is="ilet">↪️ İlet</button>
@@ -1506,7 +1477,6 @@ function mesajMenusu(x) {
     p.remove();
     const is = d.dataset.is;
     if (is === "yanit") yanitla(x);
-    else if (is === "durt") durt(x.id);
     else if (is === "kopya") { try { await navigator.clipboard.writeText(x.metin); toast("Kopyalandı."); } catch { toast("Kopyalanamadı.", true); } }
     else if (is === "duzen") { SB.duzen = x.id; SB.yanit = null; yanitCubugu(`✏️ Mesajı düzenle`, x.metin); const m = $("#mesaj"); m.value = x.metin; m.oninput(); m.focus(); }
     else if (is === "bilgi") mesajBilgisi(x);
@@ -2594,7 +2564,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !DEM
   navigator.serviceWorker.addEventListener("message", (e) => {
     if (e.data?.tip !== "bildirim") return;
     const ekran = location.hash.slice(1).split("-")[0];
-    if (String(e.data.sayfa || "").startsWith("sohbet") && ekran === "sohbet") { if ($("#sohbet")) sohbetYenile(); else sohbetListeYenile().catch(() => {}); }
+    if (String(e.data.sayfa || "").startsWith("sohbet") && ekran === "sohbet") { if ($("#sohbet")) sohbetYenile(); ozelUyariGuncelle().catch(() => {}); }
     else if (!ekran || ekran === "ana") anaEkran();
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { navigator.serviceWorker.controller?.postMessage({ tip: "temizle" }); surumDenetle(); } });
@@ -2606,7 +2576,7 @@ function onePlanaGeldi() {
   if (!S.kisi) return;
   const ekran = location.hash.slice(1).split("-")[0];
   if (!ekran || ekran === "ana") anaEkran();
-  else if (ekran === "sohbet") { if ($("#sohbet")) sohbetYenile(); else sohbetListeYenile().catch(() => {}); ozelUyariGuncelle().catch(() => {}); }
+  else if (ekran === "sohbet") { if ($("#sohbet")) sohbetYenile(); ozelUyariGuncelle().catch(() => {}); }
 }
 // ---------- Yeni sürüm denetimi ----------
 // Telefonda "kapatıp açmak" çoğu zaman uygulamayı yeniden yüklemez (arka planda kaldığı yerden sürer).
