@@ -1186,3 +1186,4 @@ body.ana-acik .bugun-kart:not(.bugun-var) { padding-top: 12px; padding-bottom: 1
 body.ana-acik .bugun-kart:not(.bugun-var) h3 { font-size: 16px; margin: 0; align-items: center; }
 .bk-sirada { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--soluk); }
 body.ana-acik .selam { justify-content: center; text-align: center; } /* yalnız tarih, ortada (Kurucu Avukat, 2026-12-30) */
+body.sohbet-ozel .sb-baslik small { font-size: clamp(12px, 3.3vw, 15px); letter-spacing: -.01em; } /* "son görülme bugün 18:15" kesilmesin */
