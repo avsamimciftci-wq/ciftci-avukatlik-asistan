@@ -1180,3 +1180,8 @@ body.sohbet-ozel .sb-balon, body.sohbet-ozel .sb-ayrac, body.sohbet-ozel .sohbet
 .sb-ekip .ek-nokta { width: 9px; height: 9px; margin-left: 5px; }
 @media (max-width: 389px) { .sb-ekip .ek-bilgi b { font-size: 13px; } .sb-ekip .ek-bilgi span { font-size: 10.5px; letter-spacing: -.02em; } }
 @media (max-width: 389px) { .sb-ekip .ek-tus { width: 44px; } }
+/* Duruşma kartı takvimin tek girişi: kutunun boşalan yerini kullanır (Kurucu Avukat, 2026-12-30) */
+body.ana-acik .bugun-kart { max-height: 36dvh; cursor: pointer; }
+body.ana-acik .bugun-kart:not(.bugun-var) { padding-top: 12px; padding-bottom: 12px; }
+body.ana-acik .bugun-kart:not(.bugun-var) h3 { font-size: 16px; margin: 0; align-items: center; }
+.bk-sirada { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--soluk); }

@@ -452,9 +452,10 @@ async function anaEkran() {
   // En üstte her zaman duruşmalar: bugün varsa bugünküler, yoksa sıradaki duruşma günü
   const [r, yakinDurusmalar] = await Promise.all([
     api("ben").catch(() => null),
-    benMi(...TAKVIM_ROL) ? api("takvim_liste", { bas: bugun(), bit: gunEkle(bugun(), 45) }).then((x) => x.kayitlar.filter((y) => y.durum === "bekliyor" && takvimdeMi(y))).catch(() => []) : [],
+    benMi(...TAKVIM_ROL) ? api("takvim_liste", { bas: bugun(), bit: gunEkle(bugun(), 45) }).then((x) => x.kayitlar.filter((y) => y.durum === "bekliyor" && takvimdeMi(y))).catch(() => null) : [],
   ]);
-  const ilkGun = yakinDurusmalar[0]?.tarih;
+  const takvimGelmedi = !yakinDurusmalar; // bağlantı yoksa "duruşma yok" denmez
+  const ilkGun = yakinDurusmalar?.[0]?.tarih;
   const bugunkuler = ilkGun ? kesifSona(yakinDurusmalar.filter((x) => x.tarih === ilkGun)) : [];
   const kesifSay = bugunkuler.filter((x) => x.tur === "kesif").length, arabSay = bugunkuler.filter((x) => gorTur(x) === "arabuluculuk").length, durusmaSay = bugunkuler.length - kesifSay - arabSay;
   if (r) { Object.assign(S, { kisiler: r.kisiler, sayilar: r.sayilar }); sohbetSesKontrol(r.sayilar); }
@@ -476,10 +477,15 @@ async function anaEkran() {
   const kutu = (hedef, ik, ad, alt, rozet = 0, altinMi = false, sinif = "") =>
     `<button class="kutu r-${hedef} ${sinif}" onclick="git('${hedef}')">${rozet ? `<span class="rozet ${altinMi ? "altin" : ""}">${rozet}</span>` : ""}<span class="ik">${IKON[hedef] || ik}</span><span class="metin"><b>${ad}</b><small>${alt}</small></span></button>`;
   const neler = durusmaSay ? "duruşmalar" : !arabSay ? "keşifler" : !kesifSay ? "arabuluculuklar" : "işler";
-  const gunYazi = ilkGun === bugun() ? `Bugünkü ${neler}` : ilkGun ? `Sıradaki ${neler} · ${gunAdi(ilkGun)}` : "";
+  // Ayrı Duruşma Takvimi kutusu yok: bütün takvim bu karta dokununca açılır; bugün duruşma yoksa yazar, altında sıradaki gün durur (Kurucu Avukat, 2026-12-30)
   const sayiYazi = durusmaSay ? [durusmaSay, arabSay && `${arabSay} arabuluculuk`, kesifSay && `${kesifSay} keşif`].filter(Boolean).join(" + ") : bugunkuler.length;
+  const bugunVar = ilkGun === bugun();
+  const kartBaslik = takvimGelmedi ? "Duruşmalar yüklenemedi · dokunup takvime bakın"
+    : bugunVar ? (durusmaSay ? `Bugünkü duruşmalar · ${sayiYazi}` : `Bugün duruşma yok · ${[arabSay && `${arabSay} arabuluculuk`, kesifSay && `${kesifSay} keşif`].filter(Boolean).join(" + ")} var`)
+    : "Bugün duruşma yok";
   const bugunKarti = `<div class="bugun-kart ${ilkGun === bugun() ? "bugun-var" : ""}${durusmaYan ? " yanip-son" : ""}" onclick="git('takvim')">
-    <h3><span>${ilkGun ? h(gunYazi) + ` · ${sayiYazi}` : "Yakın günlerde duruşma yok"}</span><span class="tum-takvim">Takvim ›</span></h3>
+    <h3><span>${kartBaslik}</span><span class="tum-takvim">Takvim ›</span></h3>
+    ${ilkGun && !bugunVar ? `<div class="bk-sirada">Sıradaki ${neler} · ${h(gunAdi(ilkGun))} · ${sayiYazi}</div>` : ""}
     <div class="bk-liste">${bugunkuler.map((x) =>
       `<div class="satir${turSinif(x)}"><b>${h(x.saat || "—")}</b> ${turSinif(x) ? `<span class="bk-tur">${turAd(x).toLocaleUpperCase("tr-TR")}</span> ` : ""}${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · "))}${x.muvekkil ? ` <span class="bk-muv">· ${h(x.muvekkil)}</span>` : ""}</div>`).join("")}</div></div>`;
   const sonKutu = !benMi("kurucu"); // kurucu dışında Ayarlar yok: son satırı Büro Bilgileri doldurur
@@ -488,8 +494,7 @@ async function anaEkran() {
     ${ozelden.slice(0, 1).map((o) => `<a class="mesaj-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b><small>size ${o.okunmamis > 1 ? `${o.okunmamis} özel mesaj` : "özel mesaj"} yazdı${ozelden.length > 1 ? ` · ${ozelden.length - 1} kişi daha` : ""}</small></span><em>Oku ›</em></a>`).join("")}
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
-      ${benMi(...TAKVIM_ROL) ? kutu("takvim", "", "Duruşma Takvimi", "Duruşma ve keşif programı", 0, false, "genis") : ""}
-      ${/* Ekip Rehberi ayrı kutu değil: sohbetin başlığına dokununca ekip, telefon, WhatsApp ve e-posta açılır; Duruşma Takviminin hemen altında (Kurucu Avukat, 2026-12-22) */
+      ${/* Ekip Rehberi ayrı kutu değil: sohbetin en üstünde ekip satırları durur; duruşma kartının hemen altında (Kurucu Avukat, 2026-12-22) */
         kutu("sohbet", "", "Ekip Sohbeti", s.ozel_yeni ? `${s.ozel_yeni} özel mesaj` + (s.sohbet > s.ozel_yeni ? " · grupta yeni mesaj" : "") : s.sohbet ? "Okunmamış mesaj" : "Yazışma · ekip telefon, WhatsApp, e-posta", s.sohbet || 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
       ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : gorevYan ? `${s.gorev_bugun} görevin son günü bugün` : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, gorevYan ? "yanip-son" : "")}
       ${benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", islerYan ? `${s.yakin_bugun} işin son günü bugün` : s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true, islerYan ? "yanip-son" : "") : ""}
