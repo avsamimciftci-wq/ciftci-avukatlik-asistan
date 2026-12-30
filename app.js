@@ -1040,7 +1040,7 @@ const taslakAnahtar = (ile) => `ca_taslak_${S.kisi.id}_${ile || "grup"}`;
 const taslakAl = (ile) => depo.al(taslakAnahtar(ile)) || "";
 // Son görülme / çevrimiçi: sunucu yalnız Kurucu Avukata gönderir, diğerlerinde bu bilgi hiç yoktur
 const gorulmeYaz = (g) => { if (!g) return ""; if (g.cevrimici) return "çevrimiçi"; const gun = yerelGun(new Date(g.at)), ad = gunAdi(gun); return `son görülme ${ad === "Bugün" ? "bugün" : ad === "Dün" ? "dün" : trTarih(gun)} ${saatYaz(g.at)}`; };
-// Sohbetler (WhatsApp ana ekranı gibi): en üstte ekip grubu, hemen altında bütün üyeler; yazışılanlar öne gelir (Kurucu Avukat, 2026-12-30)
+// Sohbetler (WhatsApp ana ekranı gibi): en üstte ekip grubu, hemen altında bütün üyeler (Kurucu Avukat, 2026-12-30)
 async function sohbetListesi() {
   sayfa(`<span class="sb-baslik"><span><b>Sohbetler</b></span></span>`, `<div class="sb-liste" id="sb-liste">${bos("⏳", "Yükleniyor…")}</div>`,
     {});
@@ -1068,17 +1068,21 @@ async function sohbetListeYenile() {
   const k = $("#sb-liste");
   if (!k) return;
   const zaman = (iso) => { const g = yerelGun(new Date(iso)), ad = gunAdi(g); return ad === "Bugün" ? saatYaz(iso) : ad === "Dün" ? "Dün" : trTarih(g); };
-  const x = grup?.son;
-  const son = x ? (x.kisi_id === S.kisi.id ? "Siz: " : hitap(kisiAd(x.kisi_id)).replace(/^Av\.\s*/, "") + ": ") + mesajOzet(x).slice(0, 90) : "Bütün büro çalışanları";
+  // Gruptaki son 3 mesaj, sohbetteki gibi en yenisi altta (kısa ekranda son 2); okunmamış olanlar kalın
+  let okunmamis = grup?.okunmamis || 0;
+  const sonlar = (grup?.sonlar ?? (grup?.son ? [grup.son] : [])).map((m, i) => {
+    const benim = m.kisi_id === S.kisi.id, yeni = !benim && okunmamis-- > 0;
+    return { id: m.id, kim: benim ? "Siz" : hitap(kisiAd(m.kisi_id)).replace(/^Av\.\s*/, ""), renk: kisiRengi(m.kisi_id), metin: mesajOzet(m).slice(0, 90), saat: zaman(m.created_at), sinif: `${yeni ? "yeni" : ""} ${i > 1 ? "eski" : ""}` };
+  }).reverse();
   // Değişiklik denetimi: fotoğraf adresleri her istekte yenilendiği için imzaya katılmaz (kartlar boşuna yeniden çizilmesin)
-  const imza = JSON.stringify([x?.id, son, x && zaman(x.created_at), grup?.okunmamis, ozel.map((o) => [o.kisi_id, o.okunmamis]),
+  const imza = JSON.stringify([sonlar, grup?.okunmamis, ozel.map((o) => [o.kisi_id, o.okunmamis]),
     kisiler.map((p) => [p.id, p.ad, p.unvan, p.telefon, p.eposta, !!gorulme?.[p.id]?.cevrimici])]);
   if (k.dataset.imza === imza) return;
   k.dataset.imza = imza;
   // Üyeler Büro ekibi kartlarıyla: WhatsApp · uygulama içi özel mesaj (Ç logosu) · Ara. Özel mesajın metni burada görünmez, yalnız sayısı
-  k.innerHTML = `<div class="sb-liste-grup"><a class="sbl ${grup?.okunmamis ? "yeni" : ""}" href="#sohbet-grup"><span class="sbl-resim"><span class="sb-grup-avatar">${IKON.personel}</span></span>
-      <span class="sbl-orta"><b>Ekip Sohbeti</b><small>${h(son)}</small></span>
-      <span class="sbl-sag"><small>${x ? zaman(x.created_at) : ""}</small>${grup?.okunmamis ? `<span class="sbl-rozet">${grup.okunmamis}</span>` : ""}</span></a></div>
+  k.innerHTML = `<div class="sb-liste-grup"><a class="sbl sbg" href="#sohbet-grup"><span class="sbg-filigran">${IKON.personel}</span>
+      <b class="sbg-ad">Ekip Sohbeti</b>${grup?.okunmamis ? `<span class="sbl-rozet">${grup.okunmamis}</span>` : ""}
+      <span class="sbg-sonlar">${sonlar.map((m) => `<span class="sbg-m ${m.sinif}"><span><b style="color:${m.renk}">${h(m.kim)}:</b> ${h(m.metin)}</span><small>${m.saat}</small></span>`).join("") || `<span class="sbg-bos">Bütün büro çalışanları</span>`}</span></a></div>
     <div class="uyeler-tek sb-liste-uyeler ${kisiler.length <= 6 ? "iki-satir" : ""}"><div class="ekip-liste">${ekipSatirlari(kisiler)}</div></div>`;
   for (const o of ozel) {
     const t = o.okunmamis > 0 && $(`[data-ozel="${o.kisi_id}"]`, k);

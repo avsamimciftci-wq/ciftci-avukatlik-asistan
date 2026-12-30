@@ -1149,18 +1149,30 @@ body.sohbet-liste-acik main { overflow-x: hidden; }
 .sb-liste { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
 .sb-liste-uyeler.uyeler-tek { flex: 1; min-height: 0; }
 .sb-liste-uyeler .ek-satir { border-radius: 14px; }
-/* Grup adı en büyük yazıdır, üye adları ondan küçük kalır */
-.sb-liste-grup .sbl { min-height: 80px; }
-.sb-liste-grup .sbl-resim .sb-grup-avatar { width: 58px; height: 58px; }
-.sb-liste-grup .sbl-orta b { font-size: 23px; font-weight: 700; line-height: 1.2; }
-.sb-liste-grup .sbl-orta small { font-size: 15.5px; }
+/* Grup kartı: ad ortada ve en büyük yazı, arkasında topluluk simgesi filigran, altında son mesajlar */
+.sb-liste-grup .sbg { position: relative; display: block; overflow: hidden; padding: 9px 14px 10px; }
+.sbg-filigran { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: .17; pointer-events: none; }
+.sbg-filigran .kalabalik-sar { font-size: 78px; }
+.sbg-filigran .kalabalik-sar em { display: none; }
+.sbg-ad { position: relative; display: block; text-align: center; font-size: 25px; font-weight: 700; line-height: 1.2; padding: 0 38px; }
+.sbg .sbl-rozet { position: absolute; right: 12px; top: 13px; }
+.sbg-sonlar { position: relative; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.sbg-m { display: flex; align-items: baseline; gap: 8px; font-size: 14.5px; line-height: 1.3; }
+.sbg-m > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbg-m > small { flex: none; font-size: 12px; color: var(--soluk); }
+.sbg-m.yeni > span { font-weight: 600; }
+.sbg-bos { text-align: center; color: var(--soluk); font-size: 14.5px; }
 .uyeler-tek.sb-liste-uyeler .ek-bilgi b { font-size: calc(15.5px * min(var(--o), 1)); }
 .uyeler-tek.sb-liste-uyeler .ek-bilgi span { font-size: calc(13px * min(var(--o), 1)); }
 .uyeler-tek.sb-liste-uyeler .ek-bilgi .ek-eposta { font-size: calc(12.5px * min(var(--o), 1)); }
 .uyeler-tek.sb-liste-uyeler.iki-satir .ek-bilgi b { font-size: max(13.5px, 15.5px * min(var(--o), 1)); }
 /* Kısa ekranlı telefon: grup kartı alçalır, yer üyelere kalır */
 @media (max-height: 700px) {
-  .sb-liste-grup .sbl { min-height: 62px; padding-top: 6px; padding-bottom: 6px; }
-  .sb-liste-grup .sbl-resim .sb-grup-avatar { width: 48px; height: 48px; }
-  .sb-liste-grup .sbl-orta b { font-size: 21px; }
+  .sb-liste-grup .sbg { padding-top: 5px; padding-bottom: 6px; min-height: 0; }
+  .sbg-filigran .kalabalik-sar { font-size: 60px; }
+  .sbg-ad { font-size: 22px; }
+  .sbg .sbl-rozet { top: 7px; }
+  .sbg-sonlar { margin-top: 2px; gap: 1px; }
+  .sbg-m { font-size: 13.5px; }
+  .sbg-m.eski { display: none; }
 }
