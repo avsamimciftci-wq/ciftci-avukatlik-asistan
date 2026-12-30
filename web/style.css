@@ -1165,3 +1165,18 @@ body.sohbet-ozel .sb-balon, body.sohbet-ozel .sb-ayrac, body.sohbet-ozel .sohbet
   .sb-ekip .ek-satir .avatar { width: 32px !important; height: 32px !important; }
   .sb-ekip .ek-tus { width: 38px; height: 31px; }
 }
+/* Personel satırlarındaki WhatsApp · Ç · Ara tuşları daha uzun ve büyük (Kurucu Avukat, 2026-12-30) */
+.sb-ekip .ek-satir { padding: 4px 6px; gap: 7px; }
+.sb-ekip .ek-bilgi span { font-size: 11px; }
+.sb-ekip .ek-tuslar { gap: 5px; }
+.sb-ekip .ek-tus { width: 52px; height: 40px; border-radius: 12px; }
+.sb-ekip .ek-tus svg { width: 23px; height: 23px; }
+.sb-ekip .ek-tus.msj .ozel-logo { width: 32px; height: 32px; }
+@media (max-width: 389px), (max-height: 700px) {
+  .sb-ekip .ek-satir { padding: 2px 6px; }
+  .sb-ekip .ek-tus { width: 46px; height: 36px; }
+}
+.sb-ekip .ek-bilgi b { font-size: 14px; letter-spacing: -.01em; }
+.sb-ekip .ek-nokta { width: 9px; height: 9px; margin-left: 5px; }
+@media (max-width: 389px) { .sb-ekip .ek-bilgi b { font-size: 13px; } .sb-ekip .ek-bilgi span { font-size: 10.5px; letter-spacing: -.02em; } }
+@media (max-width: 389px) { .sb-ekip .ek-tus { width: 44px; } }
