@@ -88,25 +88,28 @@ async function denemeHata(cihaz: string, ip: string) {
 
 // ---------- Bildirim ----------
 type Hedef = "hepsi" | Rol[] | number[]; // number[] = kişi id'leri
-async function bildir(hedef: Hedef, baslik: string, govde: string, ek: { sayfa?: string; haric?: number } = {}) {
+async function bildir(hedef: Hedef, baslik: string, govde: string, ek: { sayfa?: string; haric?: number; mesaj_id?: number; durt?: boolean } = {}) {
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) return 0;
   let q = db.from("abonelikler").select("endpoint, abonelik, kisi_id, kisiler!inner(rol, aktif)").eq("kisiler.aktif", true);
   if (Array.isArray(hedef) && hedef.length && typeof hedef[0] === "number") q = q.in("kisi_id", hedef as number[]);
   else if (Array.isArray(hedef)) { if (!hedef.length) return 0; q = q.in("kisiler.rol", hedef as string[]); }
   if (ek.haric) q = q.neq("kisi_id", ek.haric);
   const { data } = await q;
-  const mesaj = JSON.stringify({ baslik, govde, sayfa: ek.sayfa });
   let basarili = 0;
   const kayit: any[] = [];
   await Promise.all((data ?? []).map(async (a: any) => {
     const sunucu = (() => { try { return new URL(a.endpoint).host; } catch { return "?"; } })();
-    try { await webpush.sendNotification(a.abonelik, mesaj, { TTL: 86400, urgency: "high" }); basarili++; kayit.push({ kisi_id: a.kisi_id, sunucu, durum: 201, baslik }); }
+    // Özel mesajlarda telefon, bildirimi gösterince bu numarayla "ulaştı" der (sw.js)
+    const no = ek.mesaj_id ? crypto.randomUUID() : null;
+    const ortak = { kisi_id: a.kisi_id, sunucu, baslik, no, mesaj_id: ek.mesaj_id ?? null, durtme: !!ek.durt };
+    const mesaj = JSON.stringify({ baslik, govde, sayfa: ek.sayfa, ...(ek.durt ? { durt: true } : {}), ...(no ? { no, adres: `${Deno.env.get("SUPABASE_URL")}/functions/v1/api` } : {}) });
+    try { await webpush.sendNotification(a.abonelik, mesaj, { TTL: 86400, urgency: "high" }); basarili++; kayit.push({ ...ortak, durum: 201, hata: null }); }
     catch (e: any) {
-      kayit.push({ kisi_id: a.kisi_id, sunucu, durum: e?.statusCode ?? 0, hata: String(e?.body ?? e?.message ?? e).slice(0, 300), baslik });
+      kayit.push({ ...ortak, durum: e?.statusCode ?? 0, hata: String(e?.body ?? e?.message ?? e).slice(0, 300) });
       if (e?.statusCode === 404 || e?.statusCode === 410) await db.from("abonelikler").delete().eq("endpoint", a.endpoint);
     }
   }));
-  if (!kayit.length) kayit.push({ kisi_id: null, sunucu: "-", durum: -1, hata: "Gönderilecek abonelik bulunamadı", baslik });
+  if (!kayit.length) kayit.push({ kisi_id: null, sunucu: "-", durum: -1, hata: "Gönderilecek abonelik bulunamadı", baslik, mesaj_id: ek.mesaj_id ?? null, durtme: !!ek.durt });
   await db.from("bildirim_kayit").insert(kayit).then(() => {}, () => {});
   return basarili;
 }
@@ -303,6 +306,18 @@ async function isle(g: any, ip: string): Promise<unknown> {
     const n = await bildir(kisiler.length ? kisiler : "hepsi", "🔔 Deneme bildirimi", "Bildirimler çalışıyor.", { sayfa: "ana" });
     const { data } = await db.from("bildirim_kayit").select("*").order("id", { ascending: false }).limit(20);
     return { basarili: n, kayit: data };
+  }
+  if (eylem === "bildirim_ulasti") {
+    // Telefon bildirimi gösterdi. Oturum yok: rastgele numarayı yalnız o telefon bilir; hiçbir bilgi dönmez.
+    const no = String(g.no ?? "");
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(no)) return { tamam: true };
+    // Gönderim kaydı bütün telefonlara gönderim bitince yazılır; telefon daha hızlı davranırsa kısa süre beklenir
+    for (let i = 0; i < 3; i++) {
+      const { data } = await db.from("bildirim_kayit").update({ ulasti_at: new Date().toISOString() }).eq("no", no).is("ulasti_at", null).select("id");
+      if (data?.length) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    return { tamam: true };
   }
   if (eylem === "takvim_aktar") {
     // İcra Profesörü sunucusundaki aktarım programı çağırır; ayrı sırla korunur
@@ -549,7 +564,22 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const { data: oylar } = oyluIdler.length
         ? await db.from("sohbet_oy").select("mesaj_id, kisi_id, secenek").in("mesaj_id", oyluIdler)
         : { data: [] as any[] };
-      return { mesajlar: (data ?? []).reverse(), bos: !data?.length && !g.once_id && !g.sonra_id, okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id), oylar: oylar ?? [] };
+      // Özel yazışmada karşı tarafın okumadığı mesajlarımın bildirim durumu (gönderildi / telefona ulaştı / dürtüldü)
+      const bildirimler: Record<string, any> = {};
+      if (ile) {
+        const okudugu = (ok ?? []).find((x: any) => x.kisi_id === ile)?.son_id ?? 0;
+        const bekleyen = (data ?? []).filter((m: any) => m.kisi_id === ben.id && m.id > okudugu).map((m: any) => m.id);
+        const { data: bk } = bekleyen.length
+          ? await db.from("bildirim_kayit").select("at, mesaj_id, durum, durtme, ulasti_at").in("mesaj_id", bekleyen).order("id")
+          : { data: [] as any[] };
+        for (const b of bk ?? []) {
+          const d = bildirimler[b.mesaj_id] ??= { giden: 0, ulasti_at: null, durt_at: null };
+          if (b.durum === 201) d.giden++;
+          if (b.ulasti_at) d.ulasti_at = b.ulasti_at;
+          if (b.durtme) d.durt_at = b.at;
+        }
+      }
+      return { bildirimler, mesajlar: (data ?? []).reverse(), bos: !data?.length && !g.once_id && !g.sonra_id, okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id), oylar: oylar ?? [] };
     }
     case "sohbet_oy": {
       // Anket: seçeneğe oy ver / geri al (tek seçimli ankette önceki oy kalkar). Etkinlik: 0 katılıyorum, 1 katılamıyorum.
@@ -633,10 +663,24 @@ async function isle(g: any, ip: string): Promise<unknown> {
       // Mesaj kaydedildi; bildirim sorunu kullanıcıya hata olarak dönmesin
       // Özel mesaj yalnız alıcıya, grup mesajı herkese bildirilir
       try {
-        if (ile) await bildir([ile], `💬 ${ben.ad} · size özel`, ozet, { sayfa: `sohbet-${ben.id}` });
+        if (ile) await bildir([ile], `💬 ${ben.ad} · size özel`, ozet, { sayfa: `sohbet-${ben.id}`, mesaj_id: data.id });
         else await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet-grup", haric: ben.id });
       } catch (e) { console.error("bildirim", e); }
       return { id: data.id };
+    }
+    case "sohbet_durt": {
+      // Okunmamış özel mesaj için bildirimi yeniden gönderir (yalnız mesajı yazan; 2 dakikada bir)
+      const id = idMi(g.id);
+      const { data: m } = await db.from("sohbet").select("kisi_id, alici_id, metin, tur").eq("id", id).maybeSingle();
+      if (!m || m.kisi_id !== ben.id || !m.alici_id || (m.tur === "metin" && !m.metin)) throw new Hata("Mesaj bulunamadı.", 404);
+      const { data: o } = await db.from("ozel_okuma").select("son_id").eq("kisi_id", m.alici_id).eq("karsi_id", ben.id).maybeSingle();
+      if ((o?.son_id ?? 0) >= id) throw new Hata("Bu mesaj zaten okundu.");
+      const { data: s } = await db.from("bildirim_kayit").select("at").eq("mesaj_id", id).eq("durtme", true).order("id", { ascending: false }).limit(1);
+      if (s?.length && Date.now() - Date.parse(s[0].at) < 2 * 60000) throw new Hata("Az önce dürttünüz. 2 dakika sonra tekrar deneyin.");
+      const tek: Record<string, string> = { resim: "📷 Fotoğraf", dosya: "📎 Dosya", ses: "🎤 Sesli mesaj", konum: "📍 Konum" };
+      const gonderilen = await bildir([m.alici_id], `🔔 ${ben.ad} sizi bekliyor`, "Okunmamış mesajınız var: " + (m.metin ? String(m.metin).slice(0, 140) : tek[m.tur] ?? "Yeni mesaj"),
+        { sayfa: `sohbet-${ben.id}`, mesaj_id: id, durt: true });
+      return { gonderilen };
     }
     // ----- WhatsApp gibi: yıldızlı mesajlar ve sohbette arama -----
     case "sohbet_yildiz": {

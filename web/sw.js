@@ -1,5 +1,5 @@
 // Bildirimleri gösterir ve uygulama kabuğunu önbellekte tutar.
-const SURUM = "ca-v77";
+const SURUM = "ca-v78";
 const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "logo.png", "logo-koyu-zemin.png", "icons/ikon-192.png", "icons/ozel-logo.png", "icons/durusma.png", "icons/ekip.svg"];
 
 self.addEventListener("install", (e) => {
@@ -31,11 +31,13 @@ self.addEventListener("push", (e) => {
       badge: "icons/ikon-192.png",
       tag: (v.sayfa || "genel") + "-" + Date.now(),
       renotify: true,
-      requireInteraction: !String(v.sayfa || "").startsWith("sohbet"),
+      requireInteraction: !!v.durt || !String(v.sayfa || "").startsWith("sohbet"),
       silent: false, // her mesajda telefonun bildirim sesi çalar (her bildirimin etiketi ayrı olduğu için iPhone'da da)
-      vibrate: String(v.sayfa || "").startsWith("sohbet") ? [300, 120, 300, 120, 300] : [400, 150, 400],
+      vibrate: v.durt ? [700, 200, 700, 200, 700, 200, 700] : String(v.sayfa || "").startsWith("sohbet") ? [300, 120, 300, 120, 300] : [400, 150, 400],
       data: { sayfa: v.sayfa },
     });
+    // Gönderene "telefona ulaştı" bilgisi (mesajın içeriği değil, yalnız bildirim numarası gider)
+    if (v.no && v.adres) await fetch(v.adres, { method: "POST", mode: "no-cors", body: JSON.stringify({ eylem: "bildirim_ulasti", no: v.no }) }).catch(() => {});
     try { await self.navigator.setAppBadge?.((await self.registration.getNotifications()).length); } catch {}
     for (const p of await clients.matchAll({ type: "window", includeUncontrolled: true })) p.postMessage({ tip: "bildirim", sayfa: v.sayfa });
   })());
