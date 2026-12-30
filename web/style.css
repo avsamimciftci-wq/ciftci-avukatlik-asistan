@@ -1221,3 +1221,13 @@ body.ana-acik .bugun-kart.bugun-var h3 { font-size: clamp(11.5px, 3.1vw, 13px); 
   body.ana-acik .kutu, body.ana-acik .kutu.genis { gap: 2px; padding: 3px 8px; }
   body.ana-acik .kutu:not(.r-sohbet) .ik { width: 28px; height: 28px; }
 }
+/* Ekip satırlarında ad ve telefon hiçbir telefonda kesilmez: sığmazsa alt satıra geçer; dar ekranda (ör. TECNO) boşluklar daralır */
+.sb-ekip .ek-bilgi b, .sb-ekip .ek-bilgi span { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; text-wrap: balance; }
+@media (max-width: 390px) {
+  .sb-ekip .ek-satir { padding: 4px 6px; gap: 7px; }
+  .sb-ekip .ek-satir .avatar { width: 32px !important; height: 32px !important; font-size: 12px !important; }
+  .sb-ekip .ek-bilgi b { font-size: 13.5px; letter-spacing: -.01em; }
+  .sb-ekip .ek-bilgi span { font-size: 11px; }
+  .sb-ekip .ek-tuslar { gap: 5px; }
+  .sb-ekip .ek-tus { width: 40px; }
+}
