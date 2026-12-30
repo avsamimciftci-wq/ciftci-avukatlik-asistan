@@ -1124,3 +1124,25 @@ body.sb-secim .sb-sec-daire { display: flex; align-items: center; justify-conten
 body.sb-secim .sb-balon.benim .sb-sec-daire { right: auto; left: -42px; }
 body.sb-secim .sb-balon.secili { box-shadow: 0 0 0 3px #00a884; }
 body.sb-secim .sb-balon.secili .sb-sec-daire { background: #00a884; border-color: #00a884; }
+
+/* ---------- Sohbetler listesi (WhatsApp ana ekranı gibi) ---------- */
+body.sohbet-liste-acik { background: var(--kart); }
+body.sohbet-liste-acik .ust { background: var(--wa-baslik); box-shadow: none; }
+body.sohbet-liste-acik .ust h1 { color: #fff; }
+body.sohbet-liste-acik main { padding: 0 0 24px; }
+.sbl { display: flex; align-items: center; gap: 12px; padding: 11px 14px; color: var(--yazi); text-decoration: none; min-height: 72px; box-sizing: border-box; }
+.sbl:active { background: rgba(0,0,0,.06); }
+.sbl-resim { position: relative; flex: none; display: inline-flex; }
+.sbl-resim .sb-grup-avatar { width: 50px; height: 50px; }
+.sbl-resim > i { position: absolute; right: 0; bottom: 1px; width: 13px; height: 13px; border-radius: 50%; background: #25d366; border: 2.5px solid var(--kart); }
+.sbl-orta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.sbl-orta b { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbl-orta small { font-size: 14.5px; color: var(--soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbl-orta em { font-style: normal; font-weight: 600; color: #008069; }
+.sbl-orta .sb-tik.okundu { color: #1d8fc4; }
+.sbl-orta .sb-tik { margin: 0 4px 0 0; }
+.sbl-sag { flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding-top: 4px; }
+.sbl-sag small { font-size: 12.5px; color: var(--soluk); }
+.sbl.yeni .sbl-orta small { color: var(--yazi); font-weight: 600; }
+.sbl.yeni .sbl-sag small { color: #008069; font-weight: 700; }
+.sbl-rozet { min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: #1a8f4a; color: #fff; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }

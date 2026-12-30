@@ -234,7 +234,7 @@ function git(hedef) {
 window.git = git;
 function yonlendir() {
   clearInterval(sohbetZamanlayici); sohbetZamanlayici = null;
-  document.body.classList.remove("sohbet-acik", "sohbet-ozel", "ana-acik", "tek-ekran", "ek-acik", "buro-acik");
+  document.body.classList.remove("sohbet-acik", "sohbet-ozel", "ana-acik", "tek-ekran", "ek-acik", "buro-acik", "sohbet-liste-acik");
   sesIptal(); sesDurdur(); // ekrandan çıkınca ses kaydı gönderilmeden bırakılır, çalan ses durur
   // "Hemen sonra" seçiliyse: özel yazışmadan çıkınca bu telefonda okunan mesajlar silinir (yalnız okundu işareti konmuş olanlar)
   if (SB.ile && SB.ozelSil === 2 && S.kisi && SB.okuma?.get(S.kisi.id)) api("ozel_okundu_sil", { ile: SB.ile, son_id: SB.okuma.get(S.kisi.id) }).catch(() => {});
@@ -1004,10 +1004,41 @@ const taslakAnahtar = (ile) => `ca_taslak_${S.kisi.id}_${ile || "grup"}`;
 const taslakAl = (ile) => depo.al(taslakAnahtar(ile)) || "";
 // Son görülme / çevrimiçi: sunucu yalnız Kurucu Avukata gönderir, diğerlerinde bu bilgi hiç yoktur
 const gorulmeYaz = (g) => { if (!g) return ""; if (g.cevrimici) return "çevrimiçi"; const gun = yerelGun(new Date(g.at)), ad = gunAdi(gun); return `son görülme ${ad === "Bugün" ? "bugün" : ad === "Dün" ? "dün" : trTarih(gun)} ${saatYaz(g.at)}`; };
-// #sohbet (ya da eski bildirimlerdeki #sohbet-grup) → ekip grubu (herkes görür) · #sohbet-<kişi no> → o kişiyle birebir (özel) yazışma
-// Kurucu Avukat (2026-12-30): sohbet listesi istenmiyor; önce Ekip Sohbeti açılır, özel yazışma oradan seçilir
+// Sohbetler (WhatsApp ana ekranı gibi): en üstte ekip grubu, hemen altında bütün üyeler; yazışılanlar öne gelir (Kurucu Avukat, 2026-12-30)
+async function sohbetListesi() {
+  sayfa(`<span class="sb-baslik"><span><b>Sohbetler</b></span></span>`, `<div class="sb-liste" id="sb-liste">${bos("⏳", "Yükleniyor…")}</div>`,
+    { sag: `<button class="sb-ust-tus" id="sb-ekip" aria-label="Ekip rehberi">${EK_SVG('<circle cx="9" cy="8" r="3.6"/><path d="M2 20a7 7 0 0 1 14 0z"/><circle cx="17.2" cy="9" r="2.7"/><path d="M17.8 20H22a5 5 0 0 0-6.6-5.6A9 9 0 0 1 17.8 20z"/>')}</button>` });
+  document.body.classList.add("sohbet-liste-acik");
+  $("#sb-ekip").onclick = sohbetUyeleri;
+  sohbetZamanlayici = setInterval(() => { if (!document.hidden) sohbetListeYenile().catch(() => {}); }, 6000);
+  await rehberAl().catch(() => null);
+  try { await sohbetListeYenile(); } catch (e) { const k = $("#sb-liste"); if (k && !k.dataset.imza) k.innerHTML = bos("📡", e.message); }
+}
+async function sohbetListeYenile() {
+  if (!$("#sb-liste")) return;
+  const { grup, ozel, gorulme } = await api("sohbet_ozet");
+  const k = $("#sb-liste");
+  if (!k) return;
+  const zaman = (iso) => { const g = yerelGun(new Date(iso)), ad = gunAdi(g); return ad === "Bugün" ? saatYaz(iso) : ad === "Dün" ? "Dün" : trTarih(g); };
+  const satir = (ile, resim, ad, o, altYazi, g) => {
+    const x = o?.son, taslak = taslakAl(ile), benim = x && x.kisi_id === S.kisi.id;
+    const tik = ile && benim && !silindiMi(x) ? `<span class="sb-tik ${o.okundu ? "okundu" : ""}">${o.okundu ? "✓✓" : "✓"}</span> ` : "";
+    const kim = !ile && x ? (benim ? "Siz: " : hitap(kisiAd(x.kisi_id)).replace(/^Av\.\s*/, "") + ": ") : "";
+    const son = taslak ? `<em>Taslak:</em> ${h(taslak.slice(0, 90))}` : x ? tik + h(kim + mesajOzet(x).slice(0, 90)) : h(altYazi);
+    return `<a class="sbl ${o?.okunmamis ? "yeni" : ""}" href="#sohbet-${ile || "grup"}"><span class="sbl-resim">${resim}${g?.cevrimici ? `<i title="çevrimiçi"></i>` : ""}</span>
+      <span class="sbl-orta"><b>${h(ad)}</b><small>${son}</small></span>
+      <span class="sbl-sag"><small>${x ? zaman(x.created_at) : ""}</small>${o?.okunmamis ? `<span class="sbl-rozet">${o.okunmamis}</span>` : ""}</span></a>`;
+  };
+  const uyeler = S.kisiler.filter((p) => p.id !== S.kisi.id).map((p) => ({ p, o: ozel.find((o) => o.kisi_id === p.id) }))
+    .sort((a, b) => (b.o?.son.id ?? 0) - (a.o?.son.id ?? 0));
+  const html = satir(null, `<span class="sb-grup-avatar">${IKON.personel}</span>`, "Ekip Sohbeti", grup, "Bütün büro çalışanları")
+    + uyeler.map(({ p, o }) => satir(p.id, avatar(rehberKisi(p.id), 50), p.ad, o, p.unvan || ROL_AD[p.rol], gorulme?.[p.id])).join("");
+  if (k.dataset.imza !== html) { k.innerHTML = html; k.dataset.imza = html; }
+}
+// #sohbet → sohbet listesi · #sohbet-grup → ekip grubu (herkes görür) · #sohbet-<kişi no> → o kişiyle birebir (özel) yazışma
 async function sohbetEkrani(alt) {
-  const ile = !alt || alt === "grup" ? null : Number(alt);
+  if (!alt) return sohbetListesi();
+  const ile = alt === "grup" ? null : Number(alt);
   if (ile) { const no = SB.ekranNo; await rehberAl().catch(() => null); if (SB.ekranNo !== no) return; }
   const karsi = ile ? rehberKisi(ile) : null;
   if (ile && (!karsi || ile === S.kisi.id || !S.kisiler.some((k) => k.id === ile))) return git("sohbet");
@@ -1036,7 +1067,7 @@ async function sohbetEkrani(alt) {
         ${EK_MENU.map(([k, ad, renk, ik]) => `<button class="sb-ek-tus" data-ek="${k}"><span class="sb-ek-ik" style="color:${renk}">${ik}</span><span>${ad}</span></button>`).join("")}
       </div></div>
       <input type="file" id="dosya" hidden><input type="file" id="galeri-dosya" accept="image/*" multiple hidden><input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
-    </div></div>${karsi ? "" : `<div class="sb-ozel-uyari" id="sb-ozel-uyari" hidden></div>`}`, { geri: karsi ? "sohbet" : true, sag: `<button class="sb-ust-tus" id="sb-ara" aria-label="Sohbette ara">${SB_IKON.ara}</button><button class="sb-ust-tus" id="sb-menu" aria-label="Menü">⋮</button>` });
+    </div></div>${karsi ? "" : `<div class="sb-ozel-uyari" id="sb-ozel-uyari" hidden></div>`}`, { geri: "sohbet", sag: `<button class="sb-ust-tus" id="sb-ara" aria-label="Sohbette ara">${SB_IKON.ara}</button><button class="sb-ust-tus" id="sb-menu" aria-label="Menü">⋮</button>` });
   document.body.classList.add("sohbet-acik");
   if (karsi) document.body.classList.add("sohbet-ozel");
   else {
@@ -2494,7 +2525,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !DEM
   navigator.serviceWorker.addEventListener("message", (e) => {
     if (e.data?.tip !== "bildirim") return;
     const ekran = location.hash.slice(1).split("-")[0];
-    if (String(e.data.sayfa || "").startsWith("sohbet") && ekran === "sohbet") sohbetYenile();
+    if (String(e.data.sayfa || "").startsWith("sohbet") && ekran === "sohbet") { if ($("#sohbet")) sohbetYenile(); else sohbetListeYenile().catch(() => {}); }
     else if (!ekran || ekran === "ana") anaEkran();
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { navigator.serviceWorker.controller?.postMessage({ tip: "temizle" }); surumDenetle(); onePlanaGeldi(); } });
@@ -2505,7 +2536,7 @@ function onePlanaGeldi() {
   if (!S.kisi) return;
   const ekran = location.hash.slice(1).split("-")[0];
   if (!ekran || ekran === "ana") anaEkran();
-  else if (ekran === "sohbet") { sohbetYenile(); ozelUyariGuncelle().catch(() => {}); }
+  else if (ekran === "sohbet") { if ($("#sohbet")) sohbetYenile(); else sohbetListeYenile().catch(() => {}); ozelUyariGuncelle().catch(() => {}); }
 }
 // ---------- Yeni sürüm denetimi ----------
 // Telefonda "kapatıp açmak" çoğu zaman uygulamayı yeniden yüklemez (arka planda kaldığı yerden sürer).
