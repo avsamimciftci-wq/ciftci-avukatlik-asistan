@@ -88,6 +88,7 @@
   let tepkiler = [[3, 1, "👍"], [3, 6, "👍"], [3, 8, "❤️"], [7, 6, "🙏"], [16, 1, "👍"]]; // [mesaj, kişi, emoji]
   const tepkiListe = () => tepkiler.map(([mesaj_id, kisi_id, emoji]) => ({ mesaj_id, kisi_id, emoji }));
   const gorulmeler = (ben) => ben.rol === "kurucu" ? { 2: { at: new Date().toISOString(), cevrimici: true }, 6: { at: zaman(0, "08:12"), cevrimici: false }, 8: { at: zaman(-1, "18:40"), cevrimici: false } } : null;
+  let ozelSil = 0;
   let yeniId = 1000;
   const yildizlar = new Set([3]);
   const ad = (id) => kisiler.find((k) => k.id === id);
@@ -174,9 +175,11 @@
         for (const p of kisiler) if (p.id !== ben.id && (!m.alici_id || p.id === m.alici_id)) { const okundu = ((m.alici_id ? ozelOkuma.get(p.id + ":" + ben.id) : okuma.get(p.id)) ?? 0) >= m.id; k[p.id] = { okundu, okundu_at: okundu ? sonra(p.id * 3) : null, iletildi_at: okundu || p.id % 2 === 0 ? sonra(0) : null }; }
         return { gonderildi_at: m.created_at, kisiler: k }; }
       case "sohbet_durt": bildirimler[v.id] = { ...bildirimler[v.id], giden: 1, durt_at: new Date().toISOString() }; return { gonderilen: 1 };
-      case "sohbet_liste": if (v.ile) return { gorulme: gorulmeler(ben)?.[v.ile] ?? null, tepkiler: tepkiListe(), bildirimler: { ...bildirimler }, bos: !sohbet.some((m) => kanalda(m, v.ile)), mesajlar: sohbet.filter((m) => kanalda(m, v.ile) && (!v.once_id || m.id < v.once_id)).slice(-60).map((m) => ({ ...m })), okuma: [[ben.id, v.ile], [v.ile, ben.id]].map(([a, b]) => ({ kisi_id: a, son_id: ozelOkuma.get(a + ":" + b) ?? 0, yaziyor_at: null })), alintilar: [], yildizlar: [...yildizlar], oylar: [] };
+      case "sohbet_liste": if (v.ile) return { ozel_sil: ozelSil, gorulme: gorulmeler(ben)?.[v.ile] ?? null, tepkiler: tepkiListe(), bildirimler: { ...bildirimler }, bos: !sohbet.some((m) => kanalda(m, v.ile)), mesajlar: sohbet.filter((m) => kanalda(m, v.ile) && (!v.once_id || m.id < v.once_id)).slice(-60).map((m) => ({ ...m })), okuma: [[ben.id, v.ile], [v.ile, ben.id]].map(([a, b]) => ({ kisi_id: a, son_id: ozelOkuma.get(a + ":" + b) ?? 0, yaziyor_at: null })), alintilar: [], yildizlar: [...yildizlar], oylar: [] };
         return { tepkiler: tepkiListe(), bos: !sohbet.some((m) => !m.alici_id), mesajlar: sohbet.filter((m) => !m.alici_id && (!v.once_id || m.id < v.once_id)).slice(-60).map((m) => ({ ...m })), okuma: [...okuma].map(([kisi_id, son_id]) => ({ kisi_id, son_id, yaziyor_at: kisi_id === 6 ? new Date().toISOString() : null })), alintilar: [], yildizlar: [...yildizlar], oylar: oylar.map(([mesaj_id, kisi_id, secenek]) => ({ mesaj_id, kisi_id, secenek })) };
       case "sohbet_gonder": sohbet.push({ id: ++yeniId, kisi_id: ben.id, alici_id: v.ile || null, metin: v.tur === "kisi" ? v.veri.ad : v.metin || "", tur: v.tur || "metin", yol: v.yol || null, dosya_adi: v.dosya_adi || null, veri: v.veri || null, yanit_id: v.yanit_id || null, created_at: new Date().toISOString() }); if (v.ile) ozelOkuma.set(ben.id + ":" + v.ile, yeniId); else okuma.set(ben.id, yeniId); return { id: yeniId };
+      case "ozel_okundu_sil": window.DEMO_SILME = [v.ile, v.son_id, ozelSil]; return { silinen: 0 };
+      case "ozel_sil_ayar": if (ben.rol !== "kurucu") H("Yetkiniz yok."); if (v.dakika !== undefined) ozelSil = v.dakika; return { dakika: ozelSil };
       case "sohbet_tepki": tepkiler = tepkiler.filter((t) => !(t[0] === v.id && t[1] === ben.id)); if (v.emoji) tepkiler.push([v.id, ben.id, v.emoji]); return { tamam: true };
       case "sohbet_oy": {
         const m = sohbet.find((x) => x.id === v.id), var_ = oylar.some((o) => o[0] === v.id && o[1] === ben.id && o[2] === v.secenek);
