@@ -522,23 +522,26 @@ async function isle(g: any, ip: string): Promise<unknown> {
     // ----- Ekip sohbeti -----
     case "sohbet_ozet": {
       // Sohbetler listesi (WhatsApp gibi): ekip grubu ve her kişiyle özel yazışmanın son mesajı, okunmamış sayısı
-      const [{ data: son }, { data: gr }, { data: oo }] = await Promise.all([
+      const [{ data: son }, { data: gr }, { data: oo }, { data: ko }, gorulme] = await Promise.all([
         db.from("sohbet").select("id, kisi_id, alici_id, metin, tur, dosya_adi, created_at")
           .or(`alici_id.is.null,kisi_id.eq.${ben.id},alici_id.eq.${ben.id}`).order("id", { ascending: false }).limit(1000),
         db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle(),
         db.from("ozel_okuma").select("karsi_id, son_id").eq("kisi_id", ben.id),
+        db.from("ozel_okuma").select("kisi_id, son_id").eq("karsi_id", ben.id),
+        sonGorulme(ben),
       ]);
+      const karsiOkudu = new Map((ko ?? []).map((x: any) => [x.kisi_id, x.son_id]));
       const okunan = new Map((oo ?? []).map((x: any) => [x.karsi_id, x.son_id]));
       const grup: any = { son: null, okunmamis: 0 };
       const ozel = new Map<number, any>();
       for (const m of son ?? []) {
         if (!m.alici_id) { grup.son ??= m; if (m.kisi_id !== ben.id && m.id > (gr?.son_id ?? 0)) grup.okunmamis++; continue; }
         const karsi = m.kisi_id === ben.id ? m.alici_id : m.kisi_id;
-        const o = ozel.get(karsi) ?? { kisi_id: karsi, son: m, okunmamis: 0 };
+        const o = ozel.get(karsi) ?? { kisi_id: karsi, son: m, okunmamis: 0, okundu: (karsiOkudu.get(karsi) ?? 0) >= m.id };
         ozel.set(karsi, o);
         if (m.alici_id === ben.id && m.id > (okunan.get(karsi) ?? 0)) o.okunmamis++;
       }
-      return { grup, ozel: [...ozel.values()] };
+      return { grup, ozel: [...ozel.values()], gorulme };
     }
     case "sohbet_liste": {
       const ile = await kanalIle(g, ben);
@@ -579,7 +582,11 @@ async function isle(g: any, ip: string): Promise<unknown> {
           if (b.durtme) d.durt_at = b.at;
         }
       }
-      return { bildirimler, mesajlar: (data ?? []).reverse(), bos: !data?.length && !g.once_id && !g.sonra_id, okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id), oylar: oylar ?? [] };
+      const { data: tepkiler } = mesajIdler.length
+        ? await db.from("sohbet_tepki").select("mesaj_id, kisi_id, emoji").in("mesaj_id", mesajIdler).order("at")
+        : { data: [] as any[] };
+      const gorulme = ile ? (await sonGorulme(ben, ile))?.[ile] ?? null : null;
+      return { gorulme, tepkiler: tepkiler ?? [], bildirimler, mesajlar: (data ?? []).reverse(), bos: !data?.length && !g.once_id && !g.sonra_id, okuma: ok ?? [], alintilar: al ?? [], yildizlar: (yz ?? []).map((x: any) => x.mesaj_id), oylar: oylar ?? [] };
     }
     case "sohbet_oy": {
       // Anket: seçeneğe oy ver / geri al (tek seçimli ankette önceki oy kalkar). Etkinlik: 0 katılıyorum, 1 katılamıyorum.
@@ -600,6 +607,26 @@ async function isle(g: any, ip: string): Promise<unknown> {
       }
       const { data: oylar } = await db.from("sohbet_oy").select("mesaj_id, kisi_id, secenek").eq("mesaj_id", id);
       return { oylar: oylar ?? [] };
+    }
+    case "sohbet_tepki": {
+      // Mesaja emojiyle tepki: kişi başına bir tane; boş emoji tepkiyi geri alır
+      const id = idMi(g.id), emoji = String(g.emoji ?? "");
+      if (emoji && !TEPKILER.includes(emoji)) throw new Hata("Geçersiz tepki.");
+      const { data: m } = await db.from("sohbet").select("kisi_id, alici_id, metin, tur").eq("id", id).maybeSingle();
+      if (!m || !gorebilir(m, ben) || (m.tur === "metin" && !m.metin)) throw new Hata("Mesaj bulunamadı.", 404);
+      if (!emoji) await db.from("sohbet_tepki").delete().eq("mesaj_id", id).eq("kisi_id", ben.id);
+      else {
+        const { data: onceki } = await db.from("sohbet_tepki").select("emoji").eq("mesaj_id", id).eq("kisi_id", ben.id).maybeSingle();
+        const { error } = await db.from("sohbet_tepki").upsert({ mesaj_id: id, kisi_id: ben.id, emoji, at: new Date().toISOString() });
+        if (error) throw error;
+        // Yalnız ilk tepkide mesajı yazana haber verilir (emoji değiştirince yeniden bildirim gitmez)
+        if (!onceki && m.kisi_id && m.kisi_id !== ben.id) {
+          const tek: Record<string, string> = { resim: "📷 Fotoğraf", dosya: "📎 Dosya", ses: "🎤 Sesli mesaj", konum: "📍 Konum" };
+          try { await bildir([m.kisi_id], `${emoji} ${ben.ad} mesajınıza tepki verdi`, m.metin ? String(m.metin).slice(0, 140) : tek[m.tur] ?? "Mesaj", { sayfa: m.alici_id ? `sohbet-${ben.id}` : "sohbet-grup" }); }
+          catch (e) { console.error("bildirim", e); }
+        }
+      }
+      return { tamam: true };
     }
     case "sohbet_duzenle": {
       // WhatsApp gibi: kendi yazı mesajını 15 dakika içinde düzenleyebilir
@@ -642,6 +669,8 @@ async function isle(g: any, ip: string): Promise<unknown> {
         if (!tarih) throw new Hata("Etkinliğin tarihini seçin.");
         veri = { tarih, saat: saatMi(v.saat), yer: temiz(v.yer, 200), aciklama: temiz(v.aciklama, 1000) };
       }
+      // Sesli mesajın süresi (saniye): dinlemeden önce görünür
+      if (tur === "ses" && Number(v.sure) > 0) veri = { sure: Math.min(36000, Math.round(Number(v.sure))) };
       const ile = await kanalIle(g, ben);
       let yanit_id = g.yanit_id ? idMi(g.yanit_id) : null;
       if (yanit_id) {
@@ -654,7 +683,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       else await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: data.id, yaziyor_at: null });
       // Özet yalnız mesajın kendi türü için hazırlanır (önceden hepsi birden hesaplanıyor, etkinlik dışı türlerde hata veriyordu)
       const ozetler: Record<string, () => string> = {
-        metin: () => metin.slice(0, 140), resim: () => "📷 Fotoğraf", dosya: () => "📎 " + (dosyaAdi(g.dosya_adi) ?? "Dosya"),
+        metin: () => metin.slice(0, 140), resim: () => "📷 " + (metin.slice(0, 140) || "Fotoğraf"), dosya: () => "📎 " + (dosyaAdi(g.dosya_adi) ?? "Dosya"),
         ses: () => "🎤 Sesli mesaj", konum: () => "📍 Konum", kisi: () => "👤 Kişi: " + metin, anket: () => "📊 Anket: " + metin.slice(0, 120),
         etkinlik: () => `📅 Etkinlik: ${metin.slice(0, 100)} · ${trTarih(veri?.tarih)}${veri?.saat ? " " + veri.saat : ""}`,
       };
@@ -775,6 +804,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       }
       await db.from("sohbet").update({ metin: "", tur: "metin", yol: null, dosya_adi: null, veri: null }).eq("id", id);
       await db.from("sohbet_oy").delete().eq("mesaj_id", id);
+      await db.from("sohbet_tepki").delete().eq("mesaj_id", id);
       await dosyaSil(m.yol);
       return { tamam: true };
     }
@@ -930,6 +960,20 @@ async function isle(g: any, ip: string): Promise<unknown> {
 
 // ---------- Birebir yazışma (Kurucu Avukat, 2026-12-22) ----------
 // g.ile verilirse o kişiyle özel yazışma, verilmezse ekip grubu. Özel mesajları yalnız yazışan iki kişi görür.
+const TEPKILER = ["👍", "❤️", "😂", "😮", "😢", "🙏", "👏", "✅", "👌", "💪", "🎉", "😊", "🤔", "🌹", "❌", "⚖️"];
+// Son görülme / çevrimiçi: YALNIZ Kurucu Avukat görür (Kurucu Avukat, 2026-12-30); diğerlerine hiç gönderilmez
+async function sonGorulme(ben: Kisi, kisi?: number): Promise<Record<string, any> | null> {
+  if (ben.rol !== "kurucu") return null;
+  let q = db.from("cihazlar").select("kisi_id, son_gorulme").neq("kisi_id", ben.id);
+  if (kisi) q = q.eq("kisi_id", kisi);
+  const { data } = await q;
+  const s: Record<string, any> = {};
+  for (const x of data ?? []) {
+    if (!x.son_gorulme || Date.parse(s[x.kisi_id]?.at ?? 0) >= Date.parse(x.son_gorulme)) continue;
+    s[x.kisi_id] = { at: x.son_gorulme, cevrimici: Date.now() - Date.parse(x.son_gorulme) < 35000 };
+  }
+  return s;
+}
 async function kanalIle(g: any, ben: Kisi): Promise<number | null> {
   if (g.ile === undefined || g.ile === null || g.ile === "") return null;
   const id = idMi(g.ile);
