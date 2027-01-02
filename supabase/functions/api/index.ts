@@ -941,7 +941,21 @@ async function isle(g: any, ip: string): Promise<unknown> {
       // Ekip Sohbeti logosu: ekibin fotoğraflarından yapılmış çizgi film resmi. Yüzler tanındığı için açık sitede değil, yalnız oturum açana verilir
       const { data } = await db.from("ayarlar").select("deger").eq("ad", "ekip_logo").maybeSingle();
       const l = data?.deger ? JSON.parse(data.deger) : null;
-      return l && l.surum === g.surum ? { surum: l.surum } : { surum: l?.surum ?? null, svg: l?.svg ?? null };
+      return l && l.surum === g.surum ? { surum: l.surum } : { surum: l?.surum ?? null, svg: l?.svg ?? null, kisiler: l?.kisiler ?? null };
+    }
+    case "wa_grup": {
+      // Büronun WhatsApp grubu (davet bağlantısı): gizli sayılır, yalnız oturum açana verilir; yalnız Kurucu Avukat değiştirir
+      if (g.adres !== undefined) {
+        yetki(ben, ["kurucu"]);
+        const m = /^https:\/\/chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9_-]{10,60})(?:\?\S*)?$/.exec(temiz(g.adres, 200));
+        if (!m) throw new Hata("Bu bir WhatsApp grup bağlantısı değil. https://chat.whatsapp.com/ ile başlamalı.");
+        const adres = `https://chat.whatsapp.com/${m[1]}`;
+        const { error } = await db.from("ayarlar").upsert({ ad: "wa_grup", deger: JSON.stringify({ adres }) });
+        if (error) throw error;
+        return { adres };
+      }
+      const { data } = await db.from("ayarlar").select("deger").eq("ad", "wa_grup").maybeSingle();
+      return { adres: data?.deger ? JSON.parse(data.deger).adres : null };
     }
     case "rehber": {
       const { data } = await db.from("kisiler").select("id, ad, unvan, rol, telefon, eposta, foto").eq("aktif", true).order("id");
