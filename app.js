@@ -5,7 +5,7 @@ const AYAR = window.AYAR || {};
 const ARAMA = new URLSearchParams(location.search);
 // Supabase adresi girilmemişse ya da ?demo varsa deneme sürümü çalışır (veriler yalnızca bu tarayıcıda)
 const DEMO = ARAMA.has("demo") || !AYAR.supabaseUrl;
-const BURO = "Çiftçi Avukatlık Bürosu", BURO_IKI = "Çiftçi<br>Avukatlık Bürosu"; // sohbette iki satır
+const BURO = "Çiftçi Avukatlık Bürosu";
 // Büro bilgileri: www.samimciftci.av.tr (İletişim, Faaliyet Alanları sayfaları, Aralık 2026)
 const BURO_BILGI = {
   adres: "Remzi Oğuz Arık Mh. Atatürk Bulvarı No:199/1 (Sefaretler Apartmanı) Çankaya/ANKARA",
@@ -1179,7 +1179,7 @@ async function sohbetListeYenile() {
   if (!k.isConnected) return;
   // Mesajların metni listede gösterilmez; okunmamış varsa sayısı yazar. Satır sonundaki telefon doğrudan arar (Kurucu Avukat, 2027-01-02)
   const satir = ({ hedef, resim, ad, yazi, okunmamis = 0, ile, tel = "", cls = "" }) => `<div class="sl-satir ${cls}"><a class="sl-ac" href="#${hedef}"><span class="sl-resim" ${ile ? `data-kisi="${ile}"` : ""}>${resim}</span>
-      <span class="sl-orta"><b>${ad === BURO ? BURO_IKI : h(ad)}</b>${yazi ? `<small>${h(yazi)}</small>` : ""}</span>${okunmamis ? `<i class="sl-rozet" aria-label="${okunmamis} okunmamış mesaj">${okunmamis > 99 ? "99+" : okunmamis}</i>` : ""}</a>${ile ? (tel ? `<a class="sl-tel sl-wa" href="https://wa.me/${tel}" target="_blank" rel="noopener" aria-label="WhatsApp · ${h(ad)}">${ILETISIM_IKON.wa}</a>` : "")
+      <span class="sl-orta"><b>${h(ad)}</b>${yazi ? `<small>${h(yazi)}</small>` : ""}</span>${okunmamis ? `<i class="sl-rozet" aria-label="${okunmamis} okunmamış mesaj">${okunmamis > 99 ? "99+" : okunmamis}</i>` : ""}</a>${ile ? (tel ? `<a class="sl-tel sl-wa" href="https://wa.me/${tel}" target="_blank" rel="noopener" aria-label="WhatsApp · ${h(ad)}">${ILETISIM_IKON.wa}</a>` : "")
       : `<a class="sl-tel sl-wa" id="wa-grup" href="${h(waGrup || "#")}" target="_blank" rel="noopener" aria-label="WhatsApp grubu">${ILETISIM_IKON.wa}</a>`}${tel ? `<a class="sl-tel" href="tel:+${tel}" aria-label="Ara · ${h(ad)}">${ILETISIM_IKON.tel}</a>` : ""}</div>`;
   // Sıra sabittir, mesaj yazılınca değişmez: kurucular, avukatlar, stajyer, sekreter. Kişinin kendisi listede yoktur (Kurucu Avukat, 2027-01-02)
   const SIRA = ["kurucu", "avukat", "stajyer", "sekreter", "muhasebe"];
