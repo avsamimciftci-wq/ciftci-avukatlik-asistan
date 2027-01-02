@@ -1262,3 +1262,4 @@ body.sohbet-acik:not(.sohbet-ozel) .sb-baslik:has(.ekip-logo) b { font-size: cla
 .gorev-gun .gun-sec.secili span { background: #3a4656; border-color: #3a4656; color: #fff; font-weight: 600; }
 .gun-not { margin: 8px 0 0; }
 .gun-not button { border: 0; background: none; padding: 6px; font: inherit; color: #b3261e; text-decoration: underline; cursor: pointer; }
+body.ana-acik .selam, body.ana-acik .selam span { color: #14233a !important; opacity: 1; font-weight: 700; white-space: nowrap; }
