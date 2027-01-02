@@ -719,17 +719,29 @@ async function isle(g: any, ip: string): Promise<unknown> {
       try { ozet = ozetler[tur]?.() ?? ozet; } catch { /* özet hazırlanamazsa genel metin */ }
       // Mesaj kaydedildi; bildirim sorunu kullanıcıya hata olarak dönmesin
       // Özel mesaj yalnız alıcıya, grup mesajı herkese bildirilir. Özel mesajın metni bildirimde hiç yazmaz (Kurucu Avukat, 2026-12-30)
-      try {
-        // Başlıkta okunmamış mesaj sayısı: Android uygulama simgesinde sayı göstermeyebilir, bildirimde görünsün
-        let kac = 1;
-        if (ile) {
-          const { data: ko } = await db.from("ozel_okuma").select("son_id").eq("kisi_id", ile).eq("karsi_id", ben.id).maybeSingle();
-          const { count } = await db.from("sohbet").select("id", { count: "exact", head: true }).eq("kisi_id", ben.id).eq("alici_id", ile).gt("id", ko?.son_id ?? 0);
-          kac = count || 1;
-        }
-        if (ile) await bildir([ile], `${ben.ad} size mesaj yazdı`, kac > 1 ? `${kac} okunmamış mesajınız var` : "", { sayfa: `sohbet-${ben.id}`, mesaj_id: data.id });
-        else await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet-grup", haric: ben.id, mesaj_id: data.id });
-      } catch (e) { console.error("bildirim", e); }
+      const haberVer = async (bekle: number) => {
+        try {
+          if (bekle) {
+            // Gönderen bu sürede geri aldıysa (ya da mesaj okunup silindiyse) bildirim hiç çıkmaz
+            await new Promise((r) => setTimeout(r, bekle));
+            const { data: duruyor, error: hata } = await db.from("sohbet").select("id").eq("id", data.id).maybeSingle();
+            if (!duruyor && !hata) return;
+          }
+          // Başlıkta okunmamış mesaj sayısı: Android uygulama simgesinde sayı göstermeyebilir, bildirimde görünsün
+          let kac = 1;
+          if (ile) {
+            const { data: ko } = await db.from("ozel_okuma").select("son_id").eq("kisi_id", ile).eq("karsi_id", ben.id).maybeSingle();
+            const { count } = await db.from("sohbet").select("id", { count: "exact", head: true }).eq("kisi_id", ben.id).eq("alici_id", ile).gt("id", ko?.son_id ?? 0);
+            kac = count || 1;
+          }
+          if (ile) await bildir([ile], `${ben.ad} size mesaj yazdı`, kac > 1 ? `${kac} okunmamış mesajınız var` : "", { sayfa: `sohbet-${ben.id}`, mesaj_id: data.id });
+          else await bildir("hepsi", `💬 ${ben.ad}`, ozet, { sayfa: "sohbet-grup", haric: ben.id, mesaj_id: data.id });
+        } catch (e) { console.error("bildirim", e); }
+      };
+      // "Geri al" kullanabilenlerin özel mesajı hemen gider, yalnız bildirimi arka planda 6 saniye sonra çıkar
+      const arkaPlan = (globalThis as any).EdgeRuntime;
+      if (ile && GERI_ALABILEN.includes(ben.rol) && arkaPlan?.waitUntil) arkaPlan.waitUntil(haberVer(6000));
+      else await haberVer(0);
       return { id: data.id };
     }
     case "sohbet_bilgi": {
@@ -805,6 +817,16 @@ async function isle(g: any, ip: string): Promise<unknown> {
       }
       const { data: x } = await db.from("sohbet_okuma").select("son_id").eq("kisi_id", ben.id).maybeSingle();
       if (!x || son > x.son_id) await db.from("sohbet_okuma").upsert({ kisi_id: ben.id, son_id: son });
+      return { tamam: true };
+    }
+    case "sohbet_geri_al": {
+      // Yeni gönderilmiş kendi özel mesajı: karşı taraftan da iz bırakmadan kalkar (Kurucu Avukat ve sekreter)
+      yetki(ben, GERI_ALABILEN);
+      const { data: m, error } = await db.from("sohbet").delete().eq("id", idMi(g.id)).eq("kisi_id", ben.id).not("alici_id", "is", null)
+        .gte("created_at", new Date(Date.now() - 20000).toISOString()).select("yol").maybeSingle();
+      if (error) throw error;
+      if (!m) throw new Hata("Mesaj okunduğu ya da süresi geçtiği için geri alınamadı.");
+      await dosyaSil(m.yol);
       return { tamam: true };
     }
     case "sohbet_sil": {
@@ -1044,6 +1066,7 @@ async function okunanSil(ben: Kisi, ile: number, son: number): Promise<number[]>
   await dosyaSil(...(data ?? []).map((m: any) => m.yol));
   return (data ?? []).map((m: any) => m.id);
 }
+const GERI_ALABILEN: Rol[] = ["kurucu", "sekreter"];
 const OZEL_SIL_HEMEN = 2; // okuyan yazışmadan çıkınca silinir; çıkmazsa zamanlı iş 2 dakika dolunca siler
 const OZEL_SIL_SURE = [0, OZEL_SIL_HEMEN, 1, 60]; // dakika; 0 = kapalı (Kurucu Avukat, 2027-01-02: 1 dakika eklendi, 1 gün ve 1 hafta kaldırıldı)
 // Ayar yazışma bazındadır: {"yazismalar": {"1-5": {dakika, baslangic}}}. Listede olmayan yazışmadan mesaj silinmez (2026-12-30)
