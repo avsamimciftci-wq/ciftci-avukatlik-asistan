@@ -1257,10 +1257,8 @@ async function ozelSilPenceresi(ile, bitince = () => {}) {
   let simdi;
   try { simdi = (await api("ozel_sil_ayar", { ile })).dakika; } catch (e) { return hata(e); }
   const p = pencere(`<h2>⏱ Özel mesajların silinmesi</h2>
-    <p class="alt" style="margin:0 0 12px"><b>${h(kisiAd(ile))}</b> ile özel mesajlarınız <b>okunduktan</b> ne kadar sonra silinsin? Yalnız bu yazışma için geçerlidir.</p>
     <div class="ozel-sil-secim">${OZEL_SIL.map(([d, ad]) => `<label><input type="radio" name="ozelsil" value="${d}" ${d === simdi ? "checked" : ""}><span>${ad}</span></label>`).join("")}</div>
-    <p class="alt" style="margin:12px 0"><b>Hemen sonra:</b> mesaj okunduğu anda herkesten silinir. Okuyan bitirebilsin diye yalnız onun ekranında, yazışmadan çıkana kadar görünür.<br>Mesaj, fotoğraf, belge ve sesler iki taraftan da kalıcı silinir, geri getirilemez. Okunmayan mesajlar, grup mesajları ve ayarı açmadan önce yazılanlar silinmez.</p>
-    <div class="dugmeler"><button class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme" id="ozel-sil-kaydet">Kaydet</button></div>`);
+    <div class="dugmeler" style="margin-top:16px"><button class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme" id="ozel-sil-kaydet">Kaydet</button></div>`);
   $("#ozel-sil-kaydet", p).onclick = async () => {
     const dakika = Number($("input[name=ozelsil]:checked", p)?.value ?? simdi);
     if (dakika === simdi) return p.remove();
