@@ -327,7 +327,7 @@ async function paylasEkrani() {
     <textarea class="py-yazi" id="py-yazi" rows="2" maxlength="4000" placeholder="Mesaj ekleyin (isteğe bağlı)"></textarea>
     <div class="py-kisiler">
       <button class="py-kisi" data-kime="grup"><img class="ekip-logo" src="${ekipLogoAdres}" alt=""><b>Ekip Sohbeti<small>Bütün ekip görür</small></b><span class="py-tik">✓</span></button>
-      ${kisiler.map((k) => `<button class="py-kisi" data-kime="${k.id}">${avatar(k, 46)}<b>${h(k.ad)}<small>Özel mesaj</small></b><span class="py-tik">✓</span></button>`).join("")}
+      ${kisiler.map((k) => `<button class="py-kisi" data-kime="${k.id}">${cizimAvatar(k, 46)}<b>${h(k.ad)}<small>Özel mesaj</small></b><span class="py-tik">✓</span></button>`).join("")}
     </div>
     <div class="py-alt"><button class="dugme yesil" id="py-gonder" disabled>Kime gideceğini seçin</button></div>`);
   const ekleriCiz = () => {
@@ -492,11 +492,18 @@ const CALISAN_KADIN = (x, y, r) => {
     <circle cx="${x}" cy="${y + .15}" r="${r * .9}" fill="currentColor" stroke="none"/>`;
 };
 // Üyelerin fotoğraflarından yapılan asıl logo yalnız oturum açana sunucudan gelir ve telefonda saklanır; gelene kadar elle çizilmiş olan görünür
-let ekipLogoAdres = "icons/ekip-logo.svg", ekipLogoSoruldu = false;
+let ekipLogoAdres = "icons/ekip-logo.svg", ekipLogoSoruldu = false, cizimler = {};
 function ekipLogoKoy(svg) {
   ekipLogoAdres = svg ? URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })) : "icons/ekip-logo.svg";
   $$(".ekip-logo").forEach((r) => { r.src = ekipLogoAdres; });
+  // Yazışmalardaki kişi resimleri: aynı çizimden herkesin kendi yüzü (kişi no → katman, orta x, orta y, yarıçap)
+  Object.values(cizimler).forEach((a) => URL.revokeObjectURL(a)); cizimler = {};
+  const katman = String(svg || "").match(/<g class="sal"[\s\S]*?<image [^>]*>/g) || [];
+  if (katman.length === 3) for (const [no, [kat, x, y, r]] of Object.entries({ 1: [2, 117, 52, 38], 2: [2, 188, 61, 38], 3: [0, 241, 68, 27], 4: [1, 67, 82, 29], 5: [0, 288, 82, 26] }))
+    cizimler[no] = URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="${x - r} ${y - r} ${2 * r} ${2 * r}"><rect x="0" y="0" width="400" height="200" fill="#f3e6cc"/>${katman[kat].slice(katman[kat].indexOf("<image "))}</svg>`], { type: "image/svg+xml" }));
+  sohbetListeYenile().catch(() => {});
 }
+const cizimAvatar = (k, boy) => avatar(cizimler[k.id] ? { ...k, foto_adres: cizimler[k.id] } : k, boy);
 async function ekipLogoAl() {
   if (ekipLogoSoruldu) return;
   ekipLogoSoruldu = true;
@@ -1116,25 +1123,16 @@ async function sohbetListeYenile() {
   if (!k) return;
   const [{ grup, ozel, gorulme }] = await Promise.all([api("sohbet_ozet"), rehberAl().catch(() => null)]);
   if (!k.isConnected) return;
-  const zaman = (m) => { if (!m) return ""; const g = yerelGun(new Date(m.created_at)), ad = gunAdi(g); return ad === "Bugün" ? saatYaz(m.created_at) : ad === "Dün" ? "Dün" : trTarih(g); };
-  const satir = ({ hedef, resim, ad, son, yazi, okunmamis = 0, ile, cls = "" }) => {
-    const taslak = taslakAl(ile);
-    return `<a class="sl-satir ${cls} ${okunmamis ? "yeni" : ""}" href="#${hedef}"><span class="sl-resim" ${ile ? `data-kisi="${ile}"` : ""}>${resim}</span>
-      <span class="sl-orta"><span class="sl-ust"><b>${h(ad)}</b><small>${zaman(son)}</small></span>
-      <span class="sl-alt"><span>${taslak ? `<em>Taslak:</em> ${h(taslak)}` : yazi}</span>${okunmamis ? `<i class="sl-rozet">${okunmamis > 99 ? "99+" : okunmamis}</i>` : ""}</span></span></a>`;
-  };
-  const g = grup.son, kisiler = (rehberOnbellek?.kisiler ?? S.kisiler).filter((p) => p.id !== S.kisi.id)
+  // Mesajların metni listede gösterilmez; okunmamış varsa sayısı yazar. Satır sonundaki telefon doğrudan arar (Kurucu Avukat, 2027-01-02)
+  const satir = ({ hedef, resim, ad, yazi, okunmamis = 0, ile, tel = "", cls = "" }) => `<div class="sl-satir ${cls}"><a class="sl-ac" href="#${hedef}"><span class="sl-resim" ${ile ? `data-kisi="${ile}"` : ""}>${resim}</span>
+      <span class="sl-orta"><b>${h(ad)}</b><small>${h(yazi)}</small></span>${okunmamis ? `<i class="sl-rozet" aria-label="${okunmamis} okunmamış mesaj">${okunmamis > 99 ? "99+" : okunmamis}</i>` : ""}</a>${tel ? `<a class="sl-tel" href="tel:+${tel}" aria-label="Ara · ${h(ad)}">${ILETISIM_IKON.tel}</a>` : ""}</div>`;
+  const kisiler = (rehberOnbellek?.kisiler ?? S.kisiler).filter((p) => p.id !== S.kisi.id)
     .map((p) => ({ p, o: ozel.find((x) => x.kisi_id === p.id) })).sort((a, b) => (b.o?.son.id ?? 0) - (a.o?.son.id ?? 0));
-  const html = satir({ hedef: "sohbet-grup", cls: "sl-grup", resim: `<span class="sb-grup-avatar">${IKON.sohbet}</span>`, ad: "Ekip Sohbeti", son: g, okunmamis: grup.okunmamis,
-      yazi: g ? `${g.kisi_id === S.kisi.id ? "Siz" : h(hitap(kisiAd(g.kisi_id)).replace(/^Av\.\s*/, ""))}: ${h(mesajOzet(g))}` : "Bütün ekip görür" })
-    + kisiler.map(({ p, o }) => {
-      const m = o?.son, benim = m?.kisi_id === S.kisi.id;
-      // Okunmamış özel mesajın metni listede gösterilmez: okundu sayılmadan (ve okununca silinmeden) okunmasın
-      const yazi = !m ? h(p.unvan || ROL_AD[p.rol]) : o.okunmamis ? "Yeni özel mesaj" : `${benim && !silindiMi(m) ? `<span class="sb-tik ${o.okundu ? "okundu" : ""}">${o.okundu ? "✓✓" : "✓"}</span> ` : ""}${h(mesajOzet(m))}`;
-      return satir({ hedef: `sohbet-${p.id}`, ile: p.id, ad: p.ad, son: m, yazi, okunmamis: o?.okunmamis, resim: avatar(p, 50) + (gorulme?.[p.id]?.cevrimici ? `<i class="ek-nokta" title="çevrimiçi"></i>` : "") });
-    }).join("");
+  const html = satir({ hedef: "sohbet-grup", cls: "sl-grup", resim: `<span class="sb-grup-avatar">${IKON.sohbet}</span>`, ad: "Ekip Sohbeti", yazi: "Bütün ekip görür", okunmamis: grup.okunmamis })
+    + kisiler.map(({ p, o }) => satir({ hedef: `sohbet-${p.id}`, ile: p.id, ad: p.ad, yazi: p.unvan || ROL_AD[p.rol], okunmamis: o?.okunmamis, tel: telUluslararasi(p.telefon),
+      resim: cizimAvatar(p, 50) + (gorulme?.[p.id]?.cevrimici ? `<i class="ek-nokta" title="çevrimiçi"></i>` : "") })).join("");
   // Fotoğraf adresleri her istekte yenilendiği için imzaya katılmaz
-  const imza = html.replace(/src="[^"]*"/g, "");
+  const imza = Object.values(cizimler).join() + html.replace(/src="[^"]*"/g, "");
   if (k.dataset.imza === imza) return;
   k.dataset.imza = imza; k.innerHTML = html;
   $$("[data-kisi]", k).forEach((r) => r.onclick = (e) => { e.preventDefault(); e.stopPropagation(); kisiBilgisi(+r.dataset.kisi); });
@@ -1226,7 +1224,7 @@ async function sohbetEkrani(alt) {
   Object.assign(SB, { mesajlar: [], okuma: new Map(), alintilar: new Map(), yildizlar: new Set(), yanit: null, duzen: null, ayrac: null, imza: "", dahaVar: false, bekleyen: [] });
   // WhatsApp grup başlığı gibi: grup simgesi, "Ekip Sohbeti", altında üyeler ya da "… yazıyor…"
   // Birebir yazışmada: kişinin resmi ve adı, altında unvanı ya da "yazıyor…"
-  const grupAvatar = karsi ? `<span class="sb-kisi-avatar" id="sb-kisi-avatar">${avatar(karsi, 40)}</span>` : `<span class="sb-grup-avatar">${IKON.sohbet}</span>`;
+  const grupAvatar = karsi ? `<span class="sb-kisi-avatar" id="sb-kisi-avatar">${cizimAvatar(karsi, 40)}</span>` : `<span class="sb-grup-avatar">${IKON.sohbet}</span>`;
   SB.uyeler = karsi ? (karsi.unvan || ROL_AD[karsi.rol]) : S.kisiler.map((k) => hitap(k.ad).replace(/^Av\.\s*/, "")).join(", ");
   sayfa(`<span class="sb-baslik" id="sb-baslik">${grupAvatar}<span><b>${karsi ? h(karsi.ad.replace(/^(Stj\.\s*)?Av\.\s*/, "")) : "Ekip Sohbeti"}</b><small id="sb-alt">${h(SB.uyeler)}</small></span></span>`,
     `<div class="sb-duvar" id="sohbet"><div class="sohbet-yukleniyor">${bos("⏳", "Yükleniyor…")}</div></div>
