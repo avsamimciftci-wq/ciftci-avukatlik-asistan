@@ -19,7 +19,7 @@ const BURO_BILGI = {
 const PERSONEL_EPOSTA = [[/\bsamim\b/i, "avsamimciftci@gmail.com"], [/\bsevda\b/i, "sevdaalacam@hotmail.com"]];
 const kisiEposta = (ad) => (PERSONEL_EPOSTA.find(([re]) => re.test(ad)) || [])[1] || "";
 
-const ROL_AD = { kurucu: "Kurucu Avukat", avukat: "Avukat", stajyer: "Stajyer Avukat", sekreter: "Sekreter", muhasebe: "Muhasebe" };
+const ROL_AD = { kurucu: "Avukat", avukat: "Avukat", stajyer: "Stajyer Avukat", sekreter: "Sekreter", muhasebe: "Muhasebe" };
 const TUR_AD = { durusma: "Duruşma", kesif: "Keşif", kesin_sure: "Kesin süre", toplanti: "Toplantı", diger: "Diğer" };
 // Kişi ayrımı yok: takvimi ve işleri büroda herkes görür (Kurucu Avukatın isteği, 2026-12-04)
 const TAKVIM_ROL = ["kurucu", "avukat", "stajyer", "sekreter", "muhasebe"];
@@ -383,11 +383,11 @@ function girisEkrani(mesaj) {
       <img class="logo" src="logo.png" alt="${BURO}">
       <div class="alt-baslik">BÜRO ASİSTANI</div>
       <form class="kutu-giris" id="giris-form">
-        <p>Kurucu Avukatın size verdiği kişisel giriş kodunu yazın. Bu telefonda bir kez girmeniz yeterlidir.</p>
+        <p>Büro yöneticisinin size verdiği kişisel giriş kodunu yazın. Bu telefonda bir kez girmeniz yeterlidir.</p>
         <label class="alan"><span>Giriş kodu</span>
           <input name="kod" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ca-xxxx-xxxx-xxxx" required></label>
         <button class="dugme tam">Giriş</button>
-        ${DEMO ? `<div class="bilgi" style="margin:14px 0 0">Deneme sürümü: bir görev seçerek girin.<div class="dugmeler">${Object.entries(ROL_AD).map(([r, a]) => `<button type="button" class="dugme ikincil" data-demo="${r}">${a}</button>`).join("")}</div></div>` : ""}
+        ${DEMO ? `<div class="bilgi" style="margin:14px 0 0">Deneme sürümü: bir görev seçerek girin.<div class="dugmeler">${Object.entries(ROL_AD).map(([r, a]) => `<button type="button" class="dugme ikincil" data-demo="${r}">${r === "kurucu" ? "Avukat (yönetici)" : a}</button>`).join("")}</div></div>` : ""}
       </form>
     </div>`;
   if (mesaj) toast(mesaj, true);
@@ -1156,7 +1156,7 @@ function waGrupAc(e) {
     return;
   }
   e.preventDefault();
-  if (!benMi("kurucu")) return toast("WhatsApp grubu henüz eklenmedi. Bağlantıyı Kurucu Avukat ekler.", true);
+  if (!benMi("kurucu")) return toast("WhatsApp grubu henüz eklenmedi. Bağlantıyı büro yöneticisi ekler.", true);
   const p = pencere(`<h2>WhatsApp Grubu</h2>
     <p class="alt" style="margin:0 0 12px">Bir kez yapmanız yeterli, sonra bu tuş herkeste grubu açar.<br><br>WhatsApp'ta büro grubunu açın › üstteki grup adına dokunun › <b>Bağlantıyla davet et</b> › <b>Bağlantıyı kopyala</b>. Sonra buraya yapıştırın.</p>
     <label class="alan">Grup bağlantısı<input id="wa-grup-adres" type="url" inputmode="url" autocomplete="off" placeholder="https://chat.whatsapp.com/…"></label>
@@ -2512,12 +2512,12 @@ function kodPaylas(k) {
 function kisiForm(k = {}) {
   const p = pencere(`<form id="f"><h2>${k.id ? "Kişiyi düzenle" : "Yeni kişi"}</h2>
     <label class="alan"><span>Ad soyad</span><input name="ad" required value="${h(k.ad || "")}" placeholder="Av. Ayşe YILMAZ"></label>
-    <label class="alan"><span>Görevi</span><select name="rol" required>${Object.entries(ROL_AD).map(([r, a]) => `<option value="${r}" ${(k.rol || "avukat") === r ? "selected" : ""}>${a}</option>`).join("")}</select></label>
+    <label class="alan"><span>Görevi</span><select name="rol" required>${Object.entries(ROL_AD).map(([r, a]) => `<option value="${r}" ${(k.rol || "avukat") === r ? "selected" : ""}>${r === "kurucu" ? "Avukat (yönetici)" : a}</option>`).join("")}</select></label>
     <label class="alan"><span>Unvan (ekranda görünür)</span><input name="unvan" value="${h(k.unvan || "")}" placeholder="Örn. Kıdemli Avukat"></label>
     <label class="alan"><span>Cep telefonu (WhatsApp, arama, SMS ve kod gönderme için)</span><input name="telefon" type="tel" value="${h(k.telefon || "")}" placeholder="05xx xxx xx xx"></label>
     <label class="alan"><span>E-posta (Ekip Rehberi'nde görünür, dokununca e-posta açılır)</span><input name="eposta" type="email" value="${h(k.eposta || kisiEposta(k.ad || ""))}" placeholder="ad.soyad@ornek.com"></label>
     <label class="alan"><span>Fotoğraf (Ekip Sohbeti › grup adı › personel listesinde görünür)</span><input name="foto_dosya" type="file" accept="image/*"></label>
-    <div class="bilgi"><b>Görevlere göre yetkiler</b><br>Herkes duruşma takvimini, yakın tarihli işleri ve bütün görevleri görür, bütün bildirimleri alır. Kurucu Avukat ayrıca ekip ve kodları yönetir; Kurucu Avukat, avukat ve sekreter başkasına iş verebilir.</div>
+    <div class="bilgi"><b>Görevlere göre yetkiler</b><br>Herkes duruşma takvimini, yakın tarihli işleri ve bütün görevleri görür, bütün bildirimleri alır. Yönetici ayrıca ekip ve kodları yönetir; yönetici, avukat ve sekreter başkasına iş verebilir.</div>
     <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme">Kaydet</button></div></form>`);
   const f = $("#f", p);
   f.onsubmit = async (e) => {
