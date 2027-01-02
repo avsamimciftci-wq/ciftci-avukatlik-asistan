@@ -1223,7 +1223,7 @@ body.ana-acik .bugun-kart.bugun-var h3 { font-size: clamp(11.5px, 3.1vw, 13px); 
 .sl-rozet { flex: none; min-width: 26px; height: 26px; box-sizing: border-box; padding: 0 7px; border-radius: 13px; background: #25d366; color: #fff; font-size: 15px; font-weight: 700; font-style: normal; line-height: 26px; text-align: center; }
 .sl-tel { flex: none; display: grid; place-items: center; width: 46px; height: 46px; margin-right: 10px; border-radius: 50%; background: #0b57d0; color: #fff; }
 .sl-tel:active { background: #083e96; }
-.sl-tel svg { width: 23px; height: 23px; }
+.sl-tel svg { width: 27px; height: 27px; }
 @media (max-width: 389px) { .sl-ac { gap: 9px; padding-left: 9px; padding-right: 7px; } .sl-orta b { font-size: 15.5px; } .sl-tel { width: 42px; height: 42px; margin-right: 8px; } }
 /* Özel mesajda "Geri al": yeni gönderilen mesaja 5 saniye içinde dokununca altında çıkar */
 .sb-geri-al { display: block; margin: 4px 4px 8px auto; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #1f2c34; color: #fff; font: inherit; font-size: 16.5px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.25); cursor: pointer; }
@@ -1262,7 +1262,7 @@ body.ana-acik .selam, body.ana-acik .selam span { color: #14233a !important; opa
 .buro-satir b { font-size: 1.15em; font-weight: 600; white-space: nowrap; }
 .buro-satir b.eposta { font-size: min(.98em, 3.9vw); letter-spacing: -.01em; }
 /* Sohbetler, az kişi: ekip resmi en üstte büyük, adı altında ortalı; kişiler sık satırlarda, sağda WhatsApp ve telefon (Kurucu Avukat, 2027-01-02) */
-.sl-az { --yuz: 92px; --ekip: 220px; --tus: 46px; margin-bottom: -94px; }
+.sl-az { --yuz: 92px; --ekip: 220px; --tus: 54px; margin-bottom: -94px; }
 .sl-az .sl-ac { padding: 6px 6px 6px 10px; gap: 11px; }
 .sl-az .sl-resim { width: var(--yuz); height: var(--yuz); }
 .sl-az .sl-resim .avatar { width: var(--yuz) !important; height: var(--yuz) !important; font-size: calc(var(--yuz) * .34) !important; }
@@ -1272,7 +1272,7 @@ body.ana-acik .selam, body.ana-acik .selam span { color: #14233a !important; opa
 .sl-az .sl-tel { width: var(--tus); height: var(--tus); margin-right: 8px; }
 .sl-wa { background: #25d366; }
 .sl-wa:active { background: #1da851; }
-.sl-wa svg { width: 27px !important; height: 27px !important; }
+.sl-wa svg { width: 32px !important; height: 32px !important; }
 .sl-az .sl-ac { position: relative; }
 .sl-az .sl-rozet { position: absolute; top: 5px; left: calc(10px + var(--yuz) - 22px); box-shadow: 0 0 0 2px var(--kart); }
 .sl-az .sl-grup .sl-ac { flex-direction: column; justify-content: center; gap: 5px; padding: 10px 6px 9px; }
@@ -1280,8 +1280,8 @@ body.ana-acik .selam, body.ana-acik .selam span { color: #14233a !important; opa
 .sl-az .sl-grup .sl-orta { flex: none; text-align: center; }
 .sl-az .sl-grup .sl-orta b { font-size: 17.5px; }
 .sl-az .sl-grup .sl-rozet { left: calc(50% + var(--ekip) / 2 - 24px); top: 6px; }
-@media (max-width: 389px) { .sl-az { --yuz: 86px; --ekip: 204px; --tus: 43px; } .sl-az .sl-tel { margin-right: 7px; } .sl-az .sl-ac { gap: 9px; } .sl-az .sl-orta b { font-size: 16px; } .sl-az .sl-orta small { font-size: 14px; } }
-@media (max-width: 349px) { .sl-az { --yuz: 74px; --ekip: 176px; --tus: 40px; } .sl-az .sl-tel { margin-right: 6px; } .sl-az .sl-orta b { font-size: 15px; } .sl-az .sl-orta small { font-size: 13.5px; } }
+@media (max-width: 389px) { .sl-az { --yuz: 86px; --ekip: 204px; --tus: 51px; } .sl-az .sl-tel { margin-right: 7px; } .sl-az .sl-ac { gap: 9px; } .sl-az .sl-orta b { font-size: 16px; } .sl-az .sl-orta small { font-size: 14px; } }
+@media (max-width: 349px) { .sl-az { --yuz: 74px; --ekip: 176px; --tus: 47px; } .sl-az .sl-tel { margin-right: 6px; } .sl-az .sl-orta b { font-size: 15px; } .sl-az .sl-orta small { font-size: 13.5px; } }
 body.ana-acik .selam em { font-style: normal; color: #b3400a; }
 /* Yazışmaların yazı boyutu (⋮ › Yazı boyutu): --sb-oran app.js'te konur (Kurucu Avukat, 2027-01-02) */
 #sohbet .sb-balon, .sb-kutu #mesaj { font-size: calc(17.5px * var(--sb-oran, 1.15)); }
