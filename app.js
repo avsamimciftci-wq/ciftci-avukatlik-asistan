@@ -584,7 +584,7 @@ async function anaEkran() {
       `<div class="satir${turSinif(x)}"><b>${h(x.saat || "—")}</b> ${turSinif(x) ? `<span class="bk-tur">${turAd(x).toLocaleUpperCase("tr-TR")}</span> ` : ""}${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · "))}${x.muvekkil ? ` <span class="bk-muv">· ${h(x.muvekkil)}</span>` : ""}</div>`).join("")}</div></div>`;
   const sonKutu = !benMi("kurucu"); // kurucu dışında Ayarlar yok: son satırı Büro Bilgileri doldurur
   sayfa(`<img class="ust-logo ana-logo" src="logo.png" alt="${BURO}">`, `
-    <div class="selam"><span>${GUNLER[new Date().getDay()]}, ${new Date().getDate()} ${AYLAR[new Date().getMonth()]}</span></div>
+    <div class="selam"><span>${new Date().getDate()} ${AYLAR[new Date().getMonth()]} ${new Date().getFullYear()} ${GUNLER[new Date().getDay()]}</span></div>
     ${ozelden.slice(0, 1).map((o) => `<a class="mesaj-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b><small>size ${o.okunmamis > 1 ? `${o.okunmamis} özel mesaj` : "özel mesaj"} yazdı${ozelden.length > 1 ? ` · ${ozelden.length - 1} kişi daha` : ""}</small></span><em>Oku ›</em></a>`).join("")}
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
