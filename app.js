@@ -1586,10 +1586,10 @@ function sohbetCiz(zorla = false) {
   if (!zorla && imza === SB.imza) return false;
   SB.imza = imza;
   const liste = [...SB.mesajlar, ...SB.bekleyen];
-  const kilit = SB.ile ? `🔒 Bu yazışmayı yalnızca siz ve ${h(kisiAd(SB.ile))} görürsünüz.` : "🔒 Bu sohbet yalnızca büro çalışanlarına açıktır.";
-  if (!liste.length) { k.innerHTML = `<div class="sb-bilgi">${kilit}</div>${bos("💬", "İlk mesajı siz yazın.")}`; return true; }
+  const kilit = SB.ile ? "" : `<div class="sb-bilgi">🔒 Bu sohbet yalnızca büro çalışanlarına açıktır.</div>`; // özelde yazmaz (Kurucu Avukat, 2027-01-02)
+  if (!liste.length) { k.innerHTML = `${kilit}${bos("💬", "İlk mesajı siz yazın.")}`; return true; }
   const digerleri = SB.ile ? S.kisiler.filter((p) => p.id === SB.ile) : S.kisiler.filter((p) => p.id !== S.kisi.id);
-  let gun = "", onceki = null, html = SB.dahaVar ? `<button class="sb-eski" id="sb-eski">Önceki mesajları yükle</button>` : `<div class="sb-bilgi">${kilit}</div>`;
+  let gun = "", onceki = null, html = SB.dahaVar ? `<button class="sb-eski" id="sb-eski">Önceki mesajları yükle</button>` : kilit;
   for (const x of liste) {
     const g = yerelGun(new Date(x.created_at));
     if (g !== gun) { gun = g; onceki = null; html += `<div class="sohbet-gun">${gunAdi(g) === "Bugün" || gunAdi(g) === "Dün" ? gunAdi(g) : trTarih(g)}</div>`; }
