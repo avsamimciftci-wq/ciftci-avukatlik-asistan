@@ -1279,3 +1279,10 @@ body.ana-acik .selam, body.ana-acik .selam span { color: #14233a !important; opa
 @media (max-width: 389px) { .sl-az { --sutun: 104px; --yuz: 90px; } .sl-az .sl-orta b { font-size: 16.5px; } .sl-az .sl-grup .sl-orta b { font-size: 15px; } .sl-az .sl-tel { width: 46px; height: 46px; } }
 @media (max-width: 349px) { .sl-az { --sutun: 78px; --yuz: 72px; } .sl-az .sl-orta b { font-size: 15.5px; } .sl-az .sl-grup .sl-orta b { font-size: 14px; } .sl-az .sl-orta small { font-size: 13.5px; } .sl-az .sl-tel { width: 42px; height: 42px; } }
 @media (max-height: 700px) { .sl-az { --yuz: min(80px, var(--sutun)); } }
+/* Yazışmaların yazı boyutu (⋮ › Yazı boyutu): --sb-oran app.js'te konur (Kurucu Avukat, 2027-01-02) */
+#sohbet .sb-balon, .sb-kutu #mesaj { font-size: calc(17.5px * var(--sb-oran, 1.15)); }
+#sohbet .sb-kim, #sohbet .sb-alinti b { font-size: calc(14.5px * var(--sb-oran, 1.15)); }
+#sohbet .sb-alinti { font-size: calc(15px * var(--sb-oran, 1.15)); }
+#sohbet .sb-zaman { font-size: calc(12.5px * var(--sb-oran, 1.15)); }
+#sohbet .sb-anket-soru { font-size: calc(16.5px * var(--sb-oran, 1.15)); }
+#sohbet .sb-sec-ad { font-size: calc(15.5px * var(--sb-oran, 1.15)); }
