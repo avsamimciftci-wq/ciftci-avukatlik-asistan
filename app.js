@@ -1301,10 +1301,11 @@ async function sohbetEkrani(alt) {
     const p = pencere(`<div class="sb-menu">
       <button data-m="yildiz">⭐ Yıldızlı mesajlar</button>
       <button data-m="grup">${karsi ? "👤 Kişi bilgisi" : "👥 Grup bilgisi"}</button>
+      <button data-m="yazi">🔠 Yazı boyutu</button>
       ${benMi("kurucu") ? `<button data-m="sec">☑️ Mesaj seç ve sil</button>` : ""}
       ${karsi && benMi("kurucu") ? `<button data-m="ozelsil">⏱ Okununca silinme süresi</button>` : ""}
       ${benMi("kurucu") ? `<button data-m="temizle" class="tehlike-yazi">🗑️ ${karsi ? "Bu yazışmanın tamamını sil" : "Gruptaki tüm mesajları sil"}</button>` : ""}</div>`);
-    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ yildiz: yildizliMesajlar, grup: bilgi, sec: () => secimBaslat(), ozelsil: () => ozelSilPenceresi(karsi.id, () => sohbetYenile()), temizle: () => sohbetiTemizle(karsi) })[d.dataset.m](); });
+    $$("[data-m]", p).forEach((d) => d.onclick = () => { p.remove(); ({ yildiz: yildizliMesajlar, grup: bilgi, yazi: yaziBoyuPenceresi, sec: () => secimBaslat(), ozelsil: () => ozelSilPenceresi(karsi.id, () => sohbetYenile()), temizle: () => sohbetiTemizle(karsi) })[d.dataset.m](); });
   };
   const m = $("#mesaj"), tus = $("#sb-tus");
   const tusGuncelle = () => { const dolu = !!m.value.trim() || !!SB.duzen; tus.innerHTML = dolu ? SB_IKON.gonder : SB_IKON.mikrofon; tus.setAttribute("aria-label", dolu ? "Gönder" : "Sesli mesaj"); };
@@ -2787,7 +2788,18 @@ function ayarlarEkrani() {
     depo.yaz("ca_anahtar", null); S.kisi = null; location.hash = ""; girisEkrani();
   };
 }
+// Yazışmaların yazı boyutu: sohbet › ⋮ › Yazı boyutu, yalnız bu telefonda (Kurucu Avukat, 2027-01-02)
+const YAZI_BOYU = { normal: ["Normal", 1], buyuk: ["Büyük", 1.15], cok: ["Çok Büyük", 1.32] };
+const yaziBoyu = () => YAZI_BOYU[depo.al("ca_yazi")] ? depo.al("ca_yazi") : "buyuk";
+const yaziBoyuUygula = () => document.documentElement.style.setProperty("--sb-oran", YAZI_BOYU[yaziBoyu()][1]);
+function yaziBoyuPenceresi() {
+  const p = pencere(`<h2>🔠 Yazı Boyutu</h2><div class="sb-menu">${Object.entries(YAZI_BOYU).map(([k, [ad, oran]]) =>
+    `<button data-yb="${k}" style="font-size:${17.5 * oran}px">${k === yaziBoyu() ? "✅" : "⚪"} ${ad}</button>`).join("")}</div>
+    <div class="alt" style="margin-top:10px">Yalnız bu telefondaki yazışmaları etkiler.</div>`);
+  $$("[data-yb]", p).forEach((b) => b.onclick = () => { depo.yaz("ca_yazi", b.dataset.yb); yaziBoyuUygula(); p.remove(); });
+}
 function temaUygula() {
+  yaziBoyuUygula();
   const t = depo.al("ca_tema");
   if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
 }
