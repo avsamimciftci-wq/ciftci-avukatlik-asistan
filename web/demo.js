@@ -4,8 +4,8 @@
   const g = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const zaman = (gun, saat) => new Date(`${g(gun)}T${saat}:00`).toISOString();
   const kisiler = [
-    { id: 1, ad: "Av. Samim ÇİFTÇİ", unvan: "Kurucu Avukat", rol: "kurucu", kod: "ca-kur1-demo-0001", telefon: "", aktif: true },
-    { id: 2, ad: "Av. Sevda ÇİFTÇİ", unvan: "Kurucu Ortak Avukat", rol: "avukat", kod: "ca-avk2-demo-0002", telefon: "", aktif: true },
+    { id: 1, ad: "Av. Samim ÇİFTÇİ", unvan: "Avukat", rol: "kurucu", kod: "ca-kur1-demo-0001", telefon: "", aktif: true },
+    { id: 2, ad: "Av. Sevda ÇİFTÇİ", unvan: "Avukat", rol: "avukat", kod: "ca-avk2-demo-0002", telefon: "", aktif: true },
     { id: 3, ad: "Av. Mehmet Tahir ÇİFTÇİ", unvan: "Avukat", rol: "avukat", kod: "ca-avk3-demo-0003", telefon: "", aktif: true },
     { id: 4, ad: "Av. Zeynep ARSLAN", unvan: "Avukat", rol: "avukat", kod: "ca-avk4-demo-0004", telefon: "", aktif: true },
     { id: 5, ad: "Av. Burak ŞAHİN", unvan: "Avukat", rol: "avukat", kod: "ca-avk5-demo-0005", telefon: "", aktif: true },

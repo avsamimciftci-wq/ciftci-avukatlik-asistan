@@ -138,13 +138,13 @@ async function giris(g: any, ip: string) {
     const ilk = kodTemiz(Deno.env.get("KURUCU_KODU"));
     const { count } = await db.from("kisiler").select("id", { count: "exact", head: true }).eq("rol", "kurucu");
     if (ilk && !count && esitMi(kod, ilk)) {
-      const { data: yeni, error } = await db.from("kisiler").insert({ ad: "Kurucu Avukat", unvan: "Kurucu Avukat", rol: "kurucu", kod: gucluKod() })
+      const { data: yeni, error } = await db.from("kisiler").insert({ ad: "Avukat", unvan: "Avukat", rol: "kurucu", kod: gucluKod() })
         .select("id, ad, unvan, rol, kod, telefon, aktif").single();
       if (error) throw error;
       kisi = yeni;
     }
   }
-  if (!kisi) { await denemeHata(cihaz, ip); throw new Hata("Kod hatalı. Kodunuzu Kurucu Avukattan alabilirsiniz.", 401); }
+  if (!kisi) { await denemeHata(cihaz, ip); throw new Hata("Kod hatalı. Kodunuzu büro yöneticisinden alabilirsiniz.", 401); }
   await db.from("giris_denemeleri").delete().eq("anahtar", "c:" + cihaz);
   const anahtar = rastgele();
   await db.from("cihazlar").upsert({ cihaz, anahtar, kisi_id: kisi.id, aciklama: temiz(g.aciklama, 120) || null, son_gorulme: new Date().toISOString() });
@@ -435,7 +435,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const id = idMi(g.id);
       const { data: t } = await db.from("takvim").select("ekleyen_id").eq("id", id).maybeSingle();
       if (!t) throw new Hata("Kayıt bulunamadı.", 404);
-      if (ben.rol !== "kurucu" && t.ekleyen_id !== ben.id) throw new Hata("Yalnızca kaydı giren ya da Kurucu Avukat silebilir.", 403);
+      if (ben.rol !== "kurucu" && t.ekleyen_id !== ben.id) throw new Hata("Yalnızca kaydı giren ya da büro yöneticisi silebilir.", 403);
       await db.from("takvim").update({ sonraki_id: null }).eq("sonraki_id", id);
       await db.from("takvim").delete().eq("id", id);
       return { tamam: true };
@@ -848,7 +848,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
     }
     case "sohbet_toplu_sil": {
       // Yalnız Kurucu Avukat: seçilen mesajlar ekleriyle birlikte herkesten iz bırakmadan silinir (göremediği özel yazışmalara dokunamaz)
-      if (ben.rol !== "kurucu") throw new Hata("Bu işlem yalnız Kurucu Avukata açıktır.", 403);
+      if (ben.rol !== "kurucu") throw new Hata("Bu işlem yalnız büro yöneticisine açıktır.", 403);
       const idler = [...new Set((Array.isArray(g.idler) ? g.idler : []).map(Number).filter((x: number) => Number.isInteger(x) && x > 0))].slice(0, 200);
       if (!idler.length) throw new Hata("Mesaj seçilmedi.");
       const { data } = await db.from("sohbet").select("id, kisi_id, alici_id, yol").in("id", idler);
@@ -888,7 +888,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
     case "sohbet_temizle": {
       // Yalnız Kurucu Avukat: ekip grubundaki bütün mesajları ya da kendi özel yazışmasının tamamını herkesten kalıcı siler.
       // Başkalarının kendi aralarındaki özel yazışmalarına dokunamaz (göremediği gibi).
-      if (ben.rol !== "kurucu") throw new Hata("Bu işlem yalnız Kurucu Avukata açıktır.", 403);
+      if (ben.rol !== "kurucu") throw new Hata("Bu işlem yalnız büro yöneticisine açıktır.", 403);
       const ile = await kanalIle(g, ben);
       let silinen = 0;
       // Parça parça: ekli dosyalar depodan da silinir
@@ -937,7 +937,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const id = idMi(g.id);
       const { data: m } = await db.from("masraflar").select("giren_id, islendi, yol").eq("id", id).maybeSingle();
       if (!m) throw new Hata("Kayıt bulunamadı.", 404);
-      if (ben.rol !== "kurucu" && (m.giren_id !== ben.id || m.islendi)) throw new Hata("Muhasebeye işlenmiş kaydı yalnızca Kurucu Avukat silebilir.", 403);
+      if (ben.rol !== "kurucu" && (m.giren_id !== ben.id || m.islendi)) throw new Hata("Muhasebeye işlenmiş kaydı yalnızca büro yöneticisi silebilir.", 403);
       await db.from("masraflar").delete().eq("id", id);
       await dosyaSil(m.yol);
       return { tamam: true };
@@ -1012,7 +1012,7 @@ async function isle(g: any, ip: string): Promise<unknown> {
       if (g.foto !== undefined) v.foto = g.foto ? yolMu(g.foto) : null;
       if (g.id) {
         const id = idMi(g.id);
-        if (id === ben.id && rol !== "kurucu") throw new Hata("Kendi Kurucu Avukat yetkinizi kaldıramazsınız.");
+        if (id === ben.id && rol !== "kurucu") throw new Hata("Kendi yönetici yetkinizi kaldıramazsınız.");
         await db.from("kisiler").update(v).eq("id", id);
         return { id };
       }
