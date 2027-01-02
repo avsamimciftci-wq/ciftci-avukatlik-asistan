@@ -1264,3 +1264,18 @@ body.ana-acik .selam, body.ana-acik .selam span { color: #14233a !important; opa
 .buro-satir { align-items: center; margin-top: 0; }
 .buro-satir b { font-size: 1.15em; font-weight: 600; white-space: nowrap; }
 .buro-satir b.eposta { font-size: min(.98em, 3.9vw); letter-spacing: -.01em; }
+/* Sohbetler, az kişi: satırlar eşit yükseklikte ekranı doldurur; bütün resimler aynı sütunda ortalı (Kurucu Avukat, 2027-01-02) */
+.sl-az { --sutun: 118px; --yuz: 100px; display: flex; flex-direction: column; margin-bottom: -94px; }
+.sl-az .sl-satir { flex: 1 1 0; min-height: 84px; max-height: 150px; }
+.sl-az .sl-satir .sl-resim { width: var(--sutun); height: auto; display: flex; align-items: center; justify-content: center; }
+.sl-az .sl-resim .avatar { width: var(--yuz) !important; height: var(--yuz) !important; font-size: calc(var(--yuz) * .34) !important; }
+.sl-az .sl-grup .sl-resim .ekip-logo { width: var(--sutun); }
+.sl-az .sl-resim .ek-nokta { width: 15px; height: 15px; right: calc((var(--sutun) - var(--yuz)) / 2 + 6px); bottom: 6px; }
+.sl-az .sl-orta b { font-size: 18px; }
+.sl-az .sl-grup .sl-orta b { font-size: 16px; letter-spacing: -.01em; }
+.sl-az .sl-orta small { font-size: 15px; }
+.sl-az .sl-tel { width: 50px; height: 50px; }
+.sl-az .sl-tel svg { width: 25px; height: 25px; }
+@media (max-width: 389px) { .sl-az { --sutun: 104px; --yuz: 90px; } .sl-az .sl-orta b { font-size: 16.5px; } .sl-az .sl-grup .sl-orta b { font-size: 15px; } .sl-az .sl-tel { width: 46px; height: 46px; } }
+@media (max-width: 349px) { .sl-az { --sutun: 78px; --yuz: 72px; } .sl-az .sl-orta b { font-size: 15.5px; } .sl-az .sl-grup .sl-orta b { font-size: 14px; } .sl-az .sl-orta small { font-size: 13.5px; } .sl-az .sl-tel { width: 42px; height: 42px; } }
+@media (max-height: 700px) { .sl-az { --yuz: min(80px, var(--sutun)); } }
