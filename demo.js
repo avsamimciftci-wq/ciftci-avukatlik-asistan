@@ -225,6 +225,7 @@
       case "sohbet_ara": { const s = String(v.metin || "").toLocaleLowerCase("tr"); return { mesajlar: s.length < 2 ? [] : sohbet.filter((m) => (v.ile ? kanalda(m, v.ile) : !m.alici_id) && (m.metin + " " + (m.dosya_adi || "")).toLocaleLowerCase("tr").includes(s)).reverse() }; }
       case "kisi_foto": ad(v.id).foto = v.foto; return { tamam: true };
       // Deneme değerleri (gerçek bilgiler yalnızca sunucuda)
+      case "wa_grup": if (v.adres) window.DEMO_WA = v.adres; return { adres: window.DEMO_WA || null };
       case "buro_gizli": return { vekalet: { avukatlar: [{ ad: "Av. Örnek AVUKAT", tc: "11111111110", sicil: "00000" }], adres: "Örnek Mh. Örnek Cad. No:1 Çankaya/Ankara" }, iban: { iban: "TR00 0000 0000 0000 0000 0000 00" } };
       case "rehber": return { kisiler: kisiler.filter((k) => k.aktif).map((k, i) => ({ ...k, telefon: k.telefon || (i % 4 === 3 ? "" : `0532 ${String(100 + i * 37).padStart(3, "0")} ${10 + i} ${20 + i}`), foto_adres: k.foto || null })) };
       case "profil_guncelle": if (v.foto !== undefined) ben.foto = v.foto; if (v.telefon !== undefined) ben.telefon = v.telefon; return { tamam: true };

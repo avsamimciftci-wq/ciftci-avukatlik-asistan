@@ -493,7 +493,7 @@ const CALISAN_KADIN = (x, y, r) => {
 };
 // Üyelerin fotoğraflarından yapılan asıl logo yalnız oturum açana sunucudan gelir ve telefonda saklanır; gelene kadar elle çizilmiş olan görünür
 let ekipLogoAdres = "icons/ekip-logo.svg", ekipLogoSoruldu = false, cizimler = {};
-function ekipLogoKoy(svg) {
+function ekipLogoKoy(svg, kisiler) {
   ekipLogoAdres = svg ? URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })) : "icons/ekip-logo.svg";
   $$(".ekip-logo").forEach((r) => { r.src = ekipLogoAdres; });
   // Yazışmalardaki kişi resimleri: aynı çizimden herkesin kendi yüzü (kişi no → katman, orta x, orta y, yarıçap)
@@ -501,6 +501,11 @@ function ekipLogoKoy(svg) {
   const katman = String(svg || "").match(/<g class="sal"[\s\S]*?<image [^>]*>/g) || [];
   if (katman.length === 3) for (const [no, [kat, x, y, r]] of Object.entries({ 1: [2, 117, 52, 38], 2: [2, 188, 61, 38], 3: [0, 241, 68, 27], 4: [1, 67, 82, 29], 5: [0, 288, 82, 26] }))
     cizimler[no] = URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="${x - r} ${y - r} ${2 * r} ${2 * r}"><rect x="0" y="0" width="400" height="200" fill="#f3e6cc"/>${katman[kat].slice(katman[kat].indexOf("<image "))}</svg>`], { type: "image/svg+xml" }));
+  // Herkesin omuz ve göğsüyle ayrı çizilmiş resmi varsa o kullanılır (Kurucu Avukat, 2027-01-02)
+  for (const [no, veri] of Object.entries(kisiler || {})) if (/^[A-Za-z0-9+/=]+$/.test(veri)) {
+    if (cizimler[no]) URL.revokeObjectURL(cizimler[no]);
+    cizimler[no] = URL.createObjectURL(new Blob([Uint8Array.from(atob(veri), (c) => c.charCodeAt(0))], { type: "image/webp" }));
+  }
   sohbetListeYenile().catch(() => {});
 }
 const cizimAvatar = (k, boy) => avatar(cizimler[k.id] ? { ...k, foto_adres: cizimler[k.id] } : k, boy);
@@ -509,12 +514,12 @@ async function ekipLogoAl() {
   ekipLogoSoruldu = true;
   let eski = null;
   try { eski = JSON.parse(depo.al("ca_ekip_logo")); } catch {}
-  if (eski?.svg) ekipLogoKoy(eski.svg);
+  if (eski?.svg) ekipLogoKoy(eski.svg, eski.kisiler);
   try {
     const y = await api("ekip_logo", { surum: eski?.surum });
     if (!S.kisi || y.surum === eski?.surum) return;
     depo.yaz("ca_ekip_logo", y.svg ? JSON.stringify(y) : null);
-    ekipLogoKoy(y.svg);
+    ekipLogoKoy(y.svg, y.kisiler);
   } catch { ekipLogoSoruldu = false; }
 }
 const KALABALIK ='<span class="kalabalik"><i>👩‍💼</i><i>👨‍💼</i><i>🧑‍💼</i><i>👩‍💼</i><i>👨‍💼</i></span>';
@@ -596,7 +601,7 @@ async function anaEkran() {
   const serit = ozelden.slice(0, 1).map((o) => `<a class="mesaj-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b><small>size ${o.okunmamis > 1 ? `${o.okunmamis} özel mesaj` : "özel mesaj"} yazdı${ozelden.length > 1 ? ` · ${ozelden.length - 1} kişi daha` : ""}</small></span><em>Oku ›</em></a>`).join("");
   const baslik = `<img class="ust-logo ana-logo" src="logo.png" alt="${BURO}">`;
   const govde = (serit) => `
-    <div class="selam"><span>${new Date().getDate()} ${AYLAR[new Date().getMonth()]} ${new Date().getFullYear()} ${GUNLER[new Date().getDay()]}</span></div>
+    <div class="selam"><span>${new Date().getDate()} ${AYLAR[new Date().getMonth()]} ${new Date().getFullYear()} – <em>${GUNLER[new Date().getDay()]}</em></span></div>
     ${serit}
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
@@ -1141,9 +1146,30 @@ async function ozelUyariGuncelle() {
 }
 // Sohbet listesi, WhatsApp'taki gibi: en üstte büro grubu, altında kişiler (sabit sırayla).
 // Satıra dokununca yazışma, resme dokununca kişi bilgisi (WhatsApp · Ara) açılır (Kurucu Avukat, 2027-01-02)
+// Büronun WhatsApp grubu: davet bağlantısı açık kodda değil, sunucuda durur; bir kez Kurucu Avukat yapıştırır
+let waGrup = "";
+const waGrupAl = async () => { waGrup = (await api("wa_grup")).adres || ""; };
+function waGrupAc(e) {
+  if (waGrup) { // Android'de bireysel WhatsApp'ta açılır; iPhone'da bağlantı WhatsApp'a kendisi geçer
+    if (!/Android/i.test(navigator.userAgent)) return;
+    e.preventDefault();
+    location.href = `intent://${waGrup.replace("https://", "")}#Intent;scheme=https;package=com.whatsapp;S.browser_fallback_url=${encodeURIComponent(waGrup)};end`;
+    return;
+  }
+  e.preventDefault();
+  if (!benMi("kurucu")) return toast("WhatsApp grubu henüz eklenmedi. Bağlantıyı Kurucu Avukat ekler.", true);
+  const p = pencere(`<h2>WhatsApp Grubu</h2>
+    <p class="alt" style="margin:0 0 12px">Bir kez yapmanız yeterli, sonra bu tuş herkeste grubu açar.<br><br>WhatsApp'ta büro grubunu açın › üstteki grup adına dokunun › <b>Bağlantıyla davet et</b> › <b>Bağlantıyı kopyala</b>. Sonra buraya yapıştırın.</p>
+    <label class="alan">Grup bağlantısı<input id="wa-grup-adres" type="url" inputmode="url" autocomplete="off" placeholder="https://chat.whatsapp.com/…"></label>
+    <div class="dugmeler" style="margin-top:12px"><button class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme" id="wa-grup-kaydet">Kaydet</button></div>`);
+  $("#wa-grup-kaydet", p).onclick = async () => {
+    try { waGrup = (await api("wa_grup", { adres: $("#wa-grup-adres", p).value.trim() })).adres; p.remove(); toast("Grup eklendi. Tuşa basınca açılır."); await sohbetListeYenile(); } catch (x) { hata(x); }
+  };
+}
 async function sohbetListesi() {
   sayfa("Sohbetler", `<div class="sl" id="sb-liste">${bos("⏳", "Yükleniyor…")}</div>`);
   sohbetListeYenile().catch(hata);
+  waGrupAl().then(sohbetListeYenile).catch(() => {});
   sohbetZamanlayici = setInterval(() => { if (!document.hidden) sohbetListeYenile().catch(() => {}); }, 5000);
 }
 async function sohbetListeYenile() {
@@ -1153,7 +1179,8 @@ async function sohbetListeYenile() {
   if (!k.isConnected) return;
   // Mesajların metni listede gösterilmez; okunmamış varsa sayısı yazar. Satır sonundaki telefon doğrudan arar (Kurucu Avukat, 2027-01-02)
   const satir = ({ hedef, resim, ad, yazi, okunmamis = 0, ile, tel = "", cls = "" }) => `<div class="sl-satir ${cls}"><a class="sl-ac" href="#${hedef}"><span class="sl-resim" ${ile ? `data-kisi="${ile}"` : ""}>${resim}</span>
-      <span class="sl-orta"><b>${ad === BURO ? BURO_IKI : h(ad)}</b>${yazi ? `<small>${h(yazi)}</small>` : ""}</span>${okunmamis ? `<i class="sl-rozet" aria-label="${okunmamis} okunmamış mesaj">${okunmamis > 99 ? "99+" : okunmamis}</i>` : ""}</a>${tel ? `<a class="sl-tel" href="tel:+${tel}" aria-label="Ara · ${h(ad)}">${ILETISIM_IKON.tel}</a>` : ""}</div>`;
+      <span class="sl-orta"><b>${ad === BURO ? BURO_IKI : h(ad)}</b>${yazi ? `<small>${h(yazi)}</small>` : ""}</span>${okunmamis ? `<i class="sl-rozet" aria-label="${okunmamis} okunmamış mesaj">${okunmamis > 99 ? "99+" : okunmamis}</i>` : ""}</a>${ile ? (tel ? `<a class="sl-tel sl-wa" href="https://wa.me/${tel}" target="_blank" rel="noopener" aria-label="WhatsApp · ${h(ad)}">${ILETISIM_IKON.wa}</a>` : "")
+      : `<a class="sl-tel sl-wa" id="wa-grup" href="${h(waGrup || "#")}" target="_blank" rel="noopener" aria-label="WhatsApp grubu">${ILETISIM_IKON.wa}</a>`}${tel ? `<a class="sl-tel" href="tel:+${tel}" aria-label="Ara · ${h(ad)}">${ILETISIM_IKON.tel}</a>` : ""}</div>`;
   // Sıra sabittir, mesaj yazılınca değişmez: kurucular, avukatlar, stajyer, sekreter. Kişinin kendisi listede yoktur (Kurucu Avukat, 2027-01-02)
   const SIRA = ["kurucu", "avukat", "stajyer", "sekreter", "muhasebe"];
   const kisiler = (rehberOnbellek?.kisiler ?? S.kisiler).filter((p) => p.id !== S.kisi.id)
@@ -1166,10 +1193,8 @@ async function sohbetListeYenile() {
   const imza = Object.values(cizimler).join() + html.replace(/src="[^"]*"/g, "");
   if (k.dataset.imza === imza) return;
   k.dataset.imza = imza; k.innerHTML = html;
-  // Az kişi varsa satırlar ekranı dolduracak kadar büyür, kişi resimleri ekip resmiyle aynı hizada durur (Kurucu Avukat, 2027-01-02)
-  const az = kisiler.length <= 6;
-  k.classList.toggle("sl-az", az);
-  k.style.minHeight = az ? `calc(100dvh - ${Math.round(k.getBoundingClientRect().top + window.scrollY)}px - 12px - env(safe-area-inset-bottom))` : "";
+  k.classList.add("sl-az"); // büyük resimli, sık satırlı düzen (Kurucu Avukat, 2027-01-02)
+  $("#wa-grup", k).onclick = waGrupAc;
   $$("[data-kisi]", k).forEach((r) => r.onclick = (e) => { e.preventDefault(); e.stopPropagation(); kisiBilgisi(+r.dataset.kisi); });
 }
 // Özel mesajda "Geri al": mesaj 5 saniye bekletilir, bu sürede geri alınırsa karşı tarafa hiç gitmez, bildirimi de çıkmaz.
