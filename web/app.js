@@ -930,7 +930,7 @@ function gorevForm() {
     <div class="alan"><input type="hidden" name="son_tarih" value="">
       <div class="secenekler gorev-gun"><label><input type="checkbox" name="oncelik" value="acil"><span>🔴 Acil</span></label>
         <label class="gun-sec"><span id="gun-yazi">📅 Gün seç</span><input type="date" id="gun-sec" min="${b}" aria-label="Takvimden gün seç"></label></div>
-      <p class="alt gun-not" id="gun-not" hidden><span></span> <button type="button" id="gun-sil">Kaldır</button></p></div>
+      <p class="alt gun-not" id="gun-not" hidden><span></span> <button type="button" id="gun-duzelt">Düzelt</button></p></div>
     <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme" id="gonder">${veren ? "Gönder" : "Kaydet"}</button></div></form>`);
   const f = $("#f", p);
   const ekMenu = (ac) => { $("#ek-menu", f).hidden = !ac; $("#atas", f).setAttribute("aria-expanded", ac); };
@@ -944,7 +944,8 @@ function gorevForm() {
     $("#gun-not", f).hidden = !g;
     $("#gun-not span", f).textContent = g > b ? "⏰ Sabah 09:00'da hatırlatılacak." : "Son gün bugün.";
   };
-  $("#gun-sil", f).onclick = () => gunKoy("");
+  // Düzelt: takvim yeniden açılır; gün değiştirilir ya da takvimin kendi Temizle/Sıfırla tuşuyla silinir
+  $("#gun-duzelt", f).onclick = () => { try { takvim.showPicker(); } catch { takvim.focus(); takvim.click(); } };
   takvim.onclick = () => { try { takvim.showPicker?.(); } catch { /* telefon takvimi kendisi açar */ } };
   takvim.onchange = () => { if (takvim.value && takvim.value < b) { toast("Geçmiş bir gün seçilemez."); takvim.value = ""; } gunKoy(takvim.value); };
   // Fotoğraflar: kamera ya da galeri, en çok 6; gönderirken yüklenir
@@ -1884,27 +1885,31 @@ function konumGonder(secince = (konum) => ozelGonder("konum", "", konum), dugmeY
   $("#konum-gonder", p).onclick = async (e) => { await mesgul(e.target, async () => { try { await secince(konum); p.remove(); } catch (er) { hata(er); } }); };
 }
 async function kisiGonder(secince = (ad, tel) => ozelGonder("kisi", ad, { ad, tel }), baslik = "👤 Kişi gönder", dugmeYazi = "Gönder") {
-  const rehberVar = "contacts" in navigator && "select" in navigator.contacts;
-  const p = pencere(`<h2>${baslik}</h2>
-    ${rehberVar ? `<button class="dugme tam" id="rehber-sec" style="margin-bottom:12px">📒 Telefon rehberinden seç</button>` : ""}
-    <div class="gun-baslik">Büro ekibi</div><div id="ekip-kisiler">${bos("⏳", "Yükleniyor…")}</div>
-    <div class="gun-baslik">Başka bir kişi</div>
-    <form id="f"><label class="alan"><span>Ad soyad</span><input name="ad" required maxlength="120"></label>
-    <label class="alan"><span>Telefon</span><input name="tel" type="tel" required maxlength="40" placeholder="05xx xxx xx xx"></label>
+  // WhatsApp gibi: doğrudan telefonun rehberi açılır (Kurucu Avukat, 2027-01-02)
+  if (navigator.contacts?.select) {
+    try {
+      disariCikiyor();
+      const [c] = await navigator.contacts.select(["name", "tel"], { multiple: false });
+      if (!c) return; // vazgeçildi
+      const teller = [...new Map((c.tel || []).filter((t) => t?.trim()).map((t) => [t.replace(/\D/g, "").slice(-10), t.trim()])).values()];
+      const ad = (c.name?.[0] || teller[0] || "").trim();
+      if (!teller.length) return toast("Bu kişinin telefon numarası yok.", true);
+      if (teller.length === 1) return await secince(ad, teller[0]);
+      // Kişinin birden çok numarası varsa hangisi olduğu sorulur
+      const p = pencere(`<h2>👤 ${h(ad)}</h2><div class="alt" style="margin-bottom:8px">Hangi numara?</div>
+        ${teller.map((t, i) => `<button class="sb-sonuc" data-no="${i}"><span class="sb-sonuc-ust"><b>${h(t)}</b></span></button>`).join("")}
+        <button class="dugme ikincil tam" data-kapat>Vazgeç</button>`);
+      $$("[data-no]", p).forEach((b) => b.onclick = async () => { p.remove(); try { await secince(ad, teller[+b.dataset.no]); } catch (er) { hata(er); } });
+    } catch (er) { if (er?.name !== "AbortError") hata(er); }
+    return;
+  }
+  // iPhone, web uygulamalarına rehberi açmıyor: orada yalnız ad ve numara yazılır
+  const p = pencere(`<form id="f"><h2>${baslik}</h2>
+    <div class="alt" style="margin-bottom:10px">Bu telefon uygulamaya rehberi açmıyor. Ad ve numarayı yazın.</div>
+    <label class="alan"><span>Ad soyad</span><input name="ad" required maxlength="120" autocomplete="name"></label>
+    <label class="alan"><span>Telefon</span><input name="tel" type="tel" required maxlength="40" autocomplete="tel" placeholder="05xx xxx xx xx"></label>
     <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme yesil">${dugmeYazi}</button></div></form>`);
-  const gonder = async (ad, tel) => { try { await secince(ad, tel); p.remove(); } catch (er) { hata(er); } };
-  $("#f", p).onsubmit = (e) => { e.preventDefault(); gonder(e.target.ad.value.trim(), e.target.tel.value.trim()); };
-  if (rehberVar) $("#rehber-sec", p).onclick = async () => {
-    try { disariCikiyor(); const [c] = await navigator.contacts.select(["name", "tel"], { multiple: false }); if (c?.tel?.[0]) gonder(c.name?.[0] || c.tel[0], c.tel[0]); }
-    catch (er) { if (er?.name !== "AbortError") hata(er); }
-  };
-  try {
-    const { kisiler } = await api("rehber");
-    const telli = kisiler.filter((k) => k.telefon);
-    $("#ekip-kisiler", p).innerHTML = telli.map((k) => `<button class="sb-sonuc" data-kisi-tel="${h(k.telefon)}" data-kisi-ad="${h(k.ad)}"><span class="sb-sonuc-ust"><b>${h(k.ad)}</b><small>${h(k.telefon)}</small></span></button>`).join("")
-      || `<div class="alt">Telefonu kayıtlı çalışan yok.</div>`;
-    $$("[data-kisi-tel]", p).forEach((b) => b.onclick = () => gonder(b.dataset.kisiAd, b.dataset.kisiTel));
-  } catch { $("#ekip-kisiler", p).innerHTML = ""; }
+  $("#f", p).onsubmit = async (e) => { e.preventDefault(); const f = e.target; try { await secince(f.ad.value.trim(), f.tel.value.trim()); p.remove(); } catch (er) { hata(er); } };
 }
 function anketForm() {
   const p = pencere(`<form id="f"><h2>📊 Anket oluştur</h2>
