@@ -1031,7 +1031,7 @@ async function okunanSil(ben: Kisi, ile: number, son: number): Promise<number[]>
   return (data ?? []).map((m: any) => m.id);
 }
 const OZEL_SIL_HEMEN = 2; // okuyan yazışmadan çıkınca silinir; çıkmazsa zamanlı iş 2 dakika dolunca siler
-const OZEL_SIL_SURE = [0, OZEL_SIL_HEMEN, 60, 1440, 10080]; // dakika; 0 = kapalı
+const OZEL_SIL_SURE = [0, OZEL_SIL_HEMEN, 1, 60]; // dakika; 0 = kapalı (Kurucu Avukat, 2027-01-02: 1 dakika eklendi, 1 gün ve 1 hafta kaldırıldı)
 // Ayar yazışma bazındadır: {"yazismalar": {"1-5": {dakika, baslangic}}}. Listede olmayan yazışmadan mesaj silinmez (2026-12-30)
 type OzelSil = { dakika: number; baslangic?: string };
 const ozelCift = (a: number, b: number) => `${Math.min(a, b)}-${Math.max(a, b)}`;
