@@ -1128,7 +1128,7 @@ async function ozelUyariGuncelle() {
   const html = yeni.map((o) => `<a class="sb-ozel-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b> size özel mesaj yazdı${o.okunmamis > 1 ? ` (${o.okunmamis})` : ""}</span><em>Aç ›</em></a>`).join("");
   if (k.dataset.imza !== html) { k.innerHTML = html; k.dataset.imza = html; k.hidden = !html; }
 }
-// Sohbet listesi, WhatsApp'taki gibi: en üstte Ekip Sohbeti grubu, altında kişiler (son yazışılan üstte).
+// Sohbet listesi, WhatsApp'taki gibi: en üstte büro grubu, altında kişiler (sabit sırayla).
 // Satıra dokununca yazışma, resme dokununca kişi bilgisi (WhatsApp · Ara) açılır (Kurucu Avukat, 2027-01-02)
 async function sohbetListesi() {
   sayfa("Sohbetler", `<div class="sl" id="sb-liste">${bos("⏳", "Yükleniyor…")}</div>`);
@@ -1143,8 +1143,11 @@ async function sohbetListeYenile() {
   // Mesajların metni listede gösterilmez; okunmamış varsa sayısı yazar. Satır sonundaki telefon doğrudan arar (Kurucu Avukat, 2027-01-02)
   const satir = ({ hedef, resim, ad, yazi, okunmamis = 0, ile, tel = "", cls = "" }) => `<div class="sl-satir ${cls}"><a class="sl-ac" href="#${hedef}"><span class="sl-resim" ${ile ? `data-kisi="${ile}"` : ""}>${resim}</span>
       <span class="sl-orta"><b>${ad === BURO ? BURO_IKI : h(ad)}</b>${yazi ? `<small>${h(yazi)}</small>` : ""}</span>${okunmamis ? `<i class="sl-rozet" aria-label="${okunmamis} okunmamış mesaj">${okunmamis > 99 ? "99+" : okunmamis}</i>` : ""}</a>${tel ? `<a class="sl-tel" href="tel:+${tel}" aria-label="Ara · ${h(ad)}">${ILETISIM_IKON.tel}</a>` : ""}</div>`;
+  // Sıra sabittir, mesaj yazılınca değişmez: kurucular, avukatlar, stajyer, sekreter. Kişinin kendisi listede yoktur (Kurucu Avukat, 2027-01-02)
+  const SIRA = ["kurucu", "avukat", "stajyer", "sekreter", "muhasebe"];
   const kisiler = (rehberOnbellek?.kisiler ?? S.kisiler).filter((p) => p.id !== S.kisi.id)
-    .map((p) => ({ p, o: ozel.find((x) => x.kisi_id === p.id) })).sort((a, b) => (b.o?.son.id ?? 0) - (a.o?.son.id ?? 0));
+    .map((p) => ({ p, o: ozel.find((x) => x.kisi_id === p.id) }))
+    .sort((a, b) => SIRA.indexOf(a.p.rol) - SIRA.indexOf(b.p.rol) || a.p.id - b.p.id);
   const html = satir({ hedef: "sohbet-grup", cls: "sl-grup", resim: `<span class="sb-grup-avatar">${IKON.sohbet}</span>`, ad: BURO, okunmamis: grup.okunmamis, tel: telUluslararasi(BURO_BILGI.telefonlar[0]) }) // telefon ofisi arar
     + kisiler.map(({ p, o }) => satir({ hedef: `sohbet-${p.id}`, ile: p.id, ad: p.ad, yazi: p.unvan || ROL_AD[p.rol], okunmamis: o?.okunmamis, tel: telUluslararasi(p.telefon),
       resim: cizimAvatar(p, 50) + (gorulme?.[p.id]?.cevrimici ? `<i class="ek-nokta" title="çevrimiçi"></i>` : "") })).join("");
