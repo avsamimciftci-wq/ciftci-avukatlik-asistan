@@ -492,6 +492,19 @@ const CALISAN_KADIN = (x, y, r) => {
 };
 // Üyelerin fotoğraflarından yapılan asıl logo yalnız oturum açana sunucudan gelir ve telefonda saklanır; gelene kadar elle çizilmiş olan görünür
 let ekipLogoAdres = "icons/ekip-logo.svg", ekipLogoSoruldu = false, cizimler = {};
+// Kişi resimleri de ekip resmi gibi göz kırpar: kişi no → gecikme (sn), sonra her göz için orta x, orta y, yarı en, yarı boy, ten rengi (300×300 çizime göre; çizim değişirse yenilenir)
+const GOZLER = {
+  1: [0, [126.5, 110.5, 13, 6, "#f4b48b"], [171.5, 110.5, 13, 6, "#f4b58b"]],
+  2: [2.1, [127, 97.5, 14, 7.5, "#f9b891"], [174, 97.5, 15, 7.5, "#f9b891"]],
+  3: [3.2, [123.5, 108, 12.5, 6, "#f7be97"], [171.5, 108, 12.5, 6, "#f7be97"]],
+  4: [.9, [133.5, 101, 17, 8.5, "#f8c69c"], [186.5, 101, 15, 8.5, "#f8c69c"]],
+  5: [1.5, [117, 106, 14, 8, "#f9c99f"], [167, 100.5, 17, 8.5, "#f9c99f"]],
+};
+function gozKirpan(no, veri) {
+  const [bekle, ...gozler] = GOZLER[no] || [0];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300"><style>.k{opacity:0;animation:k 5.2s ${bekle}s infinite}@keyframes k{0%,95.5%,100%{opacity:0}96.5%,98.5%{opacity:1}}@media(prefers-reduced-motion:reduce){.k{animation:none}}</style><image width="300" height="300" href="data:image/webp;base64,${veri}"/><g class="k">${
+    gozler.map(([x, y, en, boy, ten]) => `<ellipse cx="${x}" cy="${y}" rx="${en}" ry="${boy}" fill="${ten}"/><path d="M${x - en + 1} ${y + 1}Q${x} ${y + boy + 2} ${x + en - 1} ${y + 1}" fill="none" stroke="#2a1717" stroke-width="2.4" stroke-linecap="round"/>`).join("")}</g></svg>`;
+}
 function ekipLogoKoy(svg, kisiler) {
   ekipLogoAdres = svg ? URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })) : "icons/ekip-logo.svg";
   $$(".ekip-logo").forEach((r) => { r.src = ekipLogoAdres; });
@@ -503,7 +516,7 @@ function ekipLogoKoy(svg, kisiler) {
   // Herkesin omuz ve göğsüyle ayrı çizilmiş resmi varsa o kullanılır (Kurucu Avukat, 2027-01-02)
   for (const [no, veri] of Object.entries(kisiler || {})) if (/^[A-Za-z0-9+/=]+$/.test(veri)) {
     if (cizimler[no]) URL.revokeObjectURL(cizimler[no]);
-    cizimler[no] = URL.createObjectURL(new Blob([Uint8Array.from(atob(veri), (c) => c.charCodeAt(0))], { type: "image/webp" }));
+    cizimler[no] = URL.createObjectURL(new Blob([gozKirpan(no, veri)], { type: "image/svg+xml" }));
   }
   sohbetListeYenile().catch(() => {});
 }
