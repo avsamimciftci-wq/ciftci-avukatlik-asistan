@@ -2769,6 +2769,12 @@ function ayarlarEkrani() {
     </div>
     <div class="gun-baslik">Görünüm</div>
     <div class="secenekler">${[["oto", "Telefona göre"], ["light", "Açık"], ["dark", "Koyu"]].map(([k, a]) => `<label><input type="radio" name="tema" value="${k}" ${tema === k ? "checked" : ""}><span>${a}</span></label>`).join("")}</div>
+    <div class="gun-baslik">Özel mesajların silinmesi</div>
+    <div class="kart" style="cursor:default;font-size:15px">
+      Süreyi her kişi için ayrı seçersiniz: özel yazışmayı açın › sağ üstteki ⋮ › <i>Okununca silinme süresi</i>.<br>
+      <b>Hemen sonra:</b> mesaj okunduğu anda herkesten silinir. Okuyan bitirebilsin diye yalnız onun ekranında, yazışmadan çıkana kadar görünür.<br>
+      Mesaj, fotoğraf, belge ve sesler iki taraftan da kalıcı silinir, geri getirilemez. Okunmayan mesajlar, grup mesajları ve ayarı açmadan önce yazılanlar silinmez.
+    </div>
     <div class="gun-baslik">Telefona kurma</div>
     <div class="kart" style="cursor:default;font-size:15px">
       <b>iPhone:</b> Safari'de bu sayfayı açın › alttaki Paylaş (□↑) › <i>Ana Ekrana Ekle</i>.<br>
