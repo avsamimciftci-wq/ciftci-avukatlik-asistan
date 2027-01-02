@@ -3,6 +3,7 @@
 // sunucunun ürettiği gizli anahtarla çalışır. Tarayıcıya hiçbir tablo açık değildir.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
+import { hatirlatIstiyor, hatirlatmaZamani } from "./hatirlat.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC") ?? "";
@@ -293,10 +294,10 @@ async function isle(g: any, ip: string): Promise<unknown> {
 
   // Oturumsuz işlemler
   if (eylem === "giris") return giris(g, ip);
-  if (eylem === "sabah_ozet" || eylem === "aksam_hatirlat") {
+  if (eylem === "sabah_ozet" || eylem === "aksam_hatirlat" || eylem === "gorev_hatirlat") {
     const cron = Deno.env.get("CRON_ANAHTARI");
     if (!cron || !esitMi(temiz(g.cron, 200), cron)) throw new Hata("Yetkisiz.", 401);
-    return eylem === "sabah_ozet" ? sabahOzet() : aksamHatirlat();
+    return eylem === "sabah_ozet" ? sabahOzet() : eylem === "gorev_hatirlat" ? gorevHatirlat() : aksamHatirlat();
   }
   if (eylem === "ozel_sil") {
     // Zamanlı iş (dakikada bir): okunup süresi dolan özel mesajlar ekleriyle birlikte kalıcı silinir
@@ -445,14 +446,14 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const kapsam = String(g.kapsam ?? "hepsi");
       let q = db.from("gorevler").select("*");
       if (kapsam === "verdigim") q = q.eq("veren_id", ben.id);
-      else if (kapsam === "bana") q = q.eq("atanan_id", ben.id); // "hepsi": bütün büronun işleri, herkese açık
+      else if (kapsam === "bana") q = q.or(`atanan_id.eq.${ben.id},atanan_id.is.null`); // atananı olmayan iş herkesindir. "hepsi": bütün büronun işleri, herkese açık
       if (g.yapilanlar) q = q.eq("durum", "yapildi").order("yapildi_at", { ascending: false }).limit(50);
       else q = q.eq("durum", "acik").order("son_tarih", { nullsFirst: false }).order("id");
       const { data } = await q;
       return { gorevler: data ?? [] };
     }
     case "gorev_ekle": {
-      const atanan = idMi(g.atanan_id);
+      const atanan = g.atanan_id === "herkes" ? null : idMi(g.atanan_id); // null = herkes
       if (atanan !== ben.id) yetki(ben, GOREV_VEREN); // herkes kendine not alabilir
       const baslik = temiz(g.baslik, 200);
       const resimler = (Array.isArray(g.resimler) ? g.resimler : []).map(yolMu).filter(Boolean).slice(0, 6) as string[];
@@ -470,19 +471,20 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const ilkEk: any = ekler[0];
       const varsayilan = resimler.length ? "📷 Fotoğraflı iş" : ilkEk?.tur === "dosya" ? "📄 " + ilkEk.ad : ilkEk?.tur === "kisi" ? "👤 " + ilkEk.ad : ilkEk ? "📍 Konum" : "";
       const v = { baslik: baslik || varsayilan, aciklama: temiz(g.aciklama, 2000), veren_id: ben.id, atanan_id: atanan,
-        son_tarih: gunMu(g.son_tarih), oncelik: g.oncelik === "acil" ? "acil" : "normal", resimler, ekler };
+        son_tarih: gunMu(g.son_tarih), oncelik: g.oncelik === "acil" ? "acil" : "normal", resimler, ekler,
+        hatirlat_at: hatirlatmaZamani(`${baslik}\n${temiz(g.aciklama, 2000)}`)?.toISOString() ?? null };
       const { data, error } = await db.from("gorevler").insert(v).select("id").single();
       if (error) throw error;
-      const kime = (await kisiAdlari()).find((k: any) => k.id === atanan)?.ad ?? "";
+      const kime = atanan === null ? "Herkes" : (await kisiAdlari()).find((k: any) => k.id === atanan)?.ad ?? "";
       await bildir("hepsi", `${v.oncelik === "acil" ? "🔴 ACİL iş" : "📌 Yeni iş"} · ${ben.ad}${atanan !== ben.id && kime ? " → " + kime : ""}`,
         v.baslik + (resimler.length ? ` · 📷 ${resimler.length} fotoğraf` : "") + (ekler.length ? ` · 📎 ${ekler.length} ek` : "") + (v.son_tarih ? ` (son gün ${trTarih(v.son_tarih)})` : ""), { sayfa: "gorevler", haric: ben.id });
-      return { id: data.id };
+      return { id: data.id, hatirlat_at: v.hatirlat_at, gun_yok: !v.hatirlat_at && hatirlatIstiyor(`${baslik}\n${v.aciklama}`) };
     }
     case "gorev_yapildi": {
       const id = idMi(g.id);
       const { data: t } = await db.from("gorevler").select("*").eq("id", id).maybeSingle();
       if (!t) throw new Hata("İş bulunamadı.", 404);
-      if (t.atanan_id !== ben.id && t.veren_id !== ben.id && ben.rol !== "kurucu") throw new Hata("Bu iş size ait değil.", 403);
+      if (t.atanan_id && t.atanan_id !== ben.id && t.veren_id !== ben.id && ben.rol !== "kurucu") throw new Hata("Bu iş size ait değil.", 403);
       const geri = !!g.geri;
       await db.from("gorevler").update(geri ? { durum: "acik", yapildi_at: null } :
         { durum: "yapildi", yapildi_not: temiz(g.not, 1000), yapildi_at: new Date().toISOString() }).eq("id", id);
@@ -1161,6 +1163,20 @@ async function sabahOzet() {
     if ((gec ?? []).length) satir.push(`📌 Büroda ${(gec ?? []).length} işin son günü geldi/geçti`);
     if (satir.length) gonderilen += await bildir([k.id], "☀️ Günaydın · Bugünün özeti", satirlar(satir), { sayfa: "ana" });
   }));
+  return { gonderilen };
+}
+// Dakikada bir: "pazartesi hatırlat" gibi yazılmış işlerin zamanı gelince herkese bildirim. Önce işaretlenir, iki kez gitmez.
+async function gorevHatirlat() {
+  const simdi = new Date().toISOString();
+  const { data, error } = await db.from("gorevler").update({ hatirlatildi_at: simdi })
+    .lte("hatirlat_at", simdi).is("hatirlatildi_at", null).eq("durum", "acik").select("baslik, aciklama, veren_id");
+  if (error) throw error;
+  const kisiler = (data ?? []).length ? await kisiAdlari() : [];
+  let gonderilen = 0;
+  for (const t of data ?? []) {
+    const kim = (kisiler as any[]).find((k) => k.id === t.veren_id)?.ad;
+    gonderilen += await bildir("hepsi", `⏰ Hatırlatma${kim ? " · " + kim : ""}`, (t.aciklama || t.baslik).slice(0, 300), { sayfa: "gorevler" });
+  }
   return { gonderilen };
 }
 // Akşam 16:30: yarınki duruşma, keşif ve kesin süreler herkese

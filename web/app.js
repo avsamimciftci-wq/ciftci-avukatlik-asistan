@@ -831,6 +831,10 @@ async function islerEkrani() {
 
 
 // ---------- Görevler ----------
+const atananAd = (t) => t.atanan_id ? kisiAd(t.atanan_id) : "Herkes"; // kişi seçilmemiş iş herkesindir
+// Sunucunun yazıdan bulduğu hatırlatma anı: "4 Ocak Pazartesi 09:00"
+const hatirlatYazi = (z) => { const d = new Date(z), s = (o) => d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", ...o });
+  return `${s({ day: "numeric", month: "long", weekday: "long" })} ${s({ hour: "2-digit", minute: "2-digit" })}`; };
 async function gorevlerEkrani(alt) {
   const sekme = alt || "hepsi";
   gorevGoruldu(); hatirlatmaGoruldu("gorevler");
@@ -846,8 +850,8 @@ async function gorevlerEkrani(alt) {
     $("#liste").innerHTML = gorevler.map((t) => {
       const gecti = t.durum === "acik" && t.son_tarih && t.son_tarih < b;
       const kim = sekme === "bana" ? (t.veren_id && t.veren_id !== S.kisi.id ? "Veren: " + kisiAd(t.veren_id) : "Kendi notunuz")
-        : sekme === "verdigim" ? "Kime: " + kisiAd(t.atanan_id) : `${kisiAd(t.veren_id)} → ${kisiAd(t.atanan_id)}`;
-      const sure = t.son_tarih ? ` · Son gün: ${gunAdi(t.son_tarih)}` : "";
+        : sekme === "verdigim" ? "Kime: " + atananAd(t) : `${kisiAd(t.veren_id)} → ${atananAd(t)}`;
+      const sure = (t.son_tarih ? ` · Son gün: ${gunAdi(t.son_tarih)}` : "") + (t.durum === "acik" && t.hatirlat_at && !t.hatirlatildi_at ? ` · ⏰ ${hatirlatYazi(t.hatirlat_at)}` : "");
       const bugunSon = t.durum === "acik" && t.son_tarih === b; // son günü bugün: kart kırmızı yanıp söner
       // Resimler listede de küçük olarak doğrudan görünür; belgeler yalnız 📎 sayısıyla (Kurucu Avukat, 2026-12-23)
       const resimler = gorevResimleri(t), belgeSay = (t.ekler || []).length - (resimler.length - (t.resimler || []).length);
@@ -885,7 +889,7 @@ function gorevDetay(t, sekme) {
   // Belge olarak eklenmiş resimler de fotoğraflarla birlikte doğrudan görünür; PDF vb. belgeler satır olarak kalır
   const tumResimler = gorevResimleri(t);
   const p = pencere(`<div class="detay"><h2>${t.oncelik === "acil" ? `<span class="etiket e-acil">ACİL</span> ` : ""}${h(t.baslik)}</h2>
-    <dl>${satir("Açıklama", t.aciklama)}${satir("Veren", kisiAd(t.veren_id))}${satir("Kime", kisiAd(t.atanan_id))}${satir("Son gün", t.son_tarih ? trTarih(t.son_tarih) : "")}
+    <dl>${satir("Açıklama", t.aciklama)}${satir("Veren", kisiAd(t.veren_id))}${satir("Kime", atananAd(t))}${satir("Son gün", t.son_tarih ? trTarih(t.son_tarih) : "")}${satir("Hatırlatma", t.hatirlat_at ? `⏰ ${hatirlatYazi(t.hatirlat_at)}${t.hatirlatildi_at ? " (hatırlatıldı)" : ""}` : "")}
     ${satir("Verildi", zamanYaz(t.created_at))}${t.durum === "yapildi" ? satir("Yapıldı", zamanYaz(t.yapildi_at)) + satir("Not", t.yapildi_not) : ""}</dl>
     ${tumResimler.length ? `<div class="gorev-resimler buyuk">${tumResimler.map((y) => `<div class="gr-kutu"><img data-gr="${h(y)}" alt="Fotoğraf"></div>`).join("")}</div>` : ""}
     ${(t.ekler || []).map((x, i) => resimEkMi(x) ? "" : x.tur === "dosya"
@@ -912,8 +916,8 @@ function gorevDetay(t, sekme) {
 function gorevForm() {
   const veren = benMi(...GOREV_VEREN), b = bugun();
   const p = pencere(`<form id="f"><h2>${veren ? "İş ver" : "Kendime not"}</h2>
-    ${veren ? `<label class="alan"><span>Kime</span><select name="atanan_id" required><option value="">— Seçin —</option>${kisiSecenekleri(null)}</select></label>` : `<input type="hidden" name="atanan_id" value="${S.kisi.id}">`}
-    <label class="alan"><span>İş</span><textarea name="is" rows="4" placeholder="Örn. 2026/45 E. dosyasından tensip zaptını al. Bilirkişi ücretini de sor."></textarea></label>
+    ${veren ? `<label class="alan"><span>Kime</span><select name="atanan_id" required><option value="herkes" selected>Herkes</option>${kisiSecenekleri(null)}</select></label>` : `<input type="hidden" name="atanan_id" value="${S.kisi.id}">`}
+    <label class="alan"><span>İş</span><textarea name="is" rows="4" placeholder="Örn. 2026/45 E. dosyasından tensip zaptını al. Pazartesi hatırlat."></textarea></label>
     <div class="alan"><span>Ekle (isteğe bağlı)</span>
       <div class="gorev-ek-izgara">${GOREV_EK.map(([k, ad, renk, ik]) => `<button type="button" class="sb-ek-tus" data-gek="${k}"><span class="sb-ek-ik" style="color:${renk}">${ik}</span><span>${ad}</span></button>`).join("")}</div>
       <div class="gorev-resimler" id="onizle"></div>
@@ -994,7 +998,9 @@ function gorevForm() {
           else if (x.tur === "kisi") v.ekler.push({ tur: "kisi", ad: x.ad, tel: x.tel });
           else v.ekler.push({ tur: "konum", enlem: x.enlem, boylam: x.boylam, hassasiyet: x.hassasiyet });
         }
-        await api("gorev_ekle", v); p.remove(); toast(+v.atanan_id === S.kisi.id ? "Kaydedildi." : "İş gönderildi, bildirim gitti."); gorevlerEkrani(+v.atanan_id === S.kisi.id ? "" : "verdigim"); } catch (er) { hata(er); }
+        const s = await api("gorev_ekle", v); p.remove();
+        toast((+v.atanan_id === S.kisi.id ? "Kaydedildi." : "İş gönderildi, bildirim gitti.")
+          + (s?.hatirlat_at ? ` ⏰ ${hatirlatYazi(s.hatirlat_at)} hatırlatılacak.` : s?.gun_yok ? " Hatırlatma kurulmadı: hangi gün olduğunu da yazın (örn. pazartesi)." : "")); gorevlerEkrani(+v.atanan_id === S.kisi.id ? "" : "verdigim"); } catch (er) { hata(er); }
     });
   };
 }
