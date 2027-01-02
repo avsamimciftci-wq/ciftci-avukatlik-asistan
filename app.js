@@ -1166,6 +1166,10 @@ async function sohbetListeYenile() {
   const imza = Object.values(cizimler).join() + html.replace(/src="[^"]*"/g, "");
   if (k.dataset.imza === imza) return;
   k.dataset.imza = imza; k.innerHTML = html;
+  // Az kişi varsa satırlar ekranı dolduracak kadar büyür, kişi resimleri ekip resmiyle aynı hizada durur (Kurucu Avukat, 2027-01-02)
+  const az = kisiler.length <= 6;
+  k.classList.toggle("sl-az", az);
+  k.style.minHeight = az ? `calc(100dvh - ${Math.round(k.getBoundingClientRect().top + window.scrollY)}px - 12px - env(safe-area-inset-bottom))` : "";
   $$("[data-kisi]", k).forEach((r) => r.onclick = (e) => { e.preventDefault(); e.stopPropagation(); kisiBilgisi(+r.dataset.kisi); });
 }
 // Özel mesajda "Geri al": mesaj 5 saniye bekletilir, bu sürede geri alınırsa karşı tarafa hiç gitmez, bildirimi de çıkmaz.
