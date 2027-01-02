@@ -1238,3 +1238,8 @@ body.ana-acik .bugun-kart.bugun-var h3 { font-size: clamp(11.5px, 3.1vw, 13px); 
 .geri-al span b { display: inline-block; min-width: 24px; line-height: 24px; margin-right: 6px; border-radius: 12px; background: rgba(255,255,255,.18); text-align: center; }
 .geri-al button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 11px; background: #25d366; color: #06281a; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
 body.geri-al-var .sb-duvar { padding-bottom: 64px; }
+/* Ekip Sohbeti resmi yuvarlağa alınmaz, satıra doğru geniş durur: ekibin tamamı görünür (Kurucu Avukat, 2027-01-02) */
+.sb-grup-avatar:has(.ekip-logo), .sl-resim .sb-grup-avatar:has(.ekip-logo) { width: auto; height: auto; background: none; border-radius: 0; overflow: visible; box-shadow: none; border: 0; }
+.sb-grup-avatar .ekip-logo { width: 74px; height: auto; margin: 0; object-fit: contain; }
+.sl-grup .sl-resim { width: 112px; height: auto; display: flex; align-items: center; }
+.sl-grup .sl-resim .ekip-logo { width: 112px; }
