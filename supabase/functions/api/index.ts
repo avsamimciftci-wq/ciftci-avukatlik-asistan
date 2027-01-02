@@ -1091,7 +1091,7 @@ async function sonGorulme(ben: Kisi, kisi?: number): Promise<Record<string, any>
   const s: Record<string, any> = {};
   for (const x of data ?? []) {
     if (!x.son_gorulme || Date.parse(s[x.kisi_id]?.at ?? 0) >= Date.parse(x.son_gorulme)) continue;
-    s[x.kisi_id] = { at: x.son_gorulme, cevrimici: Date.now() - Date.parse(x.son_gorulme) < 35000 };
+    s[x.kisi_id] = { at: x.son_gorulme, cevrimici: Date.now() - Date.parse(x.son_gorulme) < 20000 }; // ana ekran 15 sn arayla sorar; daha kısası noktayı yanıp söndürür
   }
   return s;
 }
