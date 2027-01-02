@@ -544,7 +544,17 @@ function hitap(ad) {
 }
 
 // ---------- Ana ekran ----------
+let sonAna = null; // son çizilen ana ekran: { kisi, gun, baslik, govde }
+function anaCiz({ baslik, govde }) {
+  sayfa(baslik, govde, { geri: false });
+  // Ana ekran tek ekrana sığar (Android ve iPhone): kalan yüksekliği kutular paylaşır
+  document.body.classList.add("ana-acik");
+  const ekranaSigdir = () => { const m = $("#icerik"), u = $(".ust"); if (m && u && document.body.classList.contains("ana-acik")) m.style.height = `calc(100dvh - ${Math.round(u.getBoundingClientRect().bottom + window.scrollY)}px)`; };
+  ekranaSigdir(); window.onresize = ekranaSigdir;
+}
 async function anaEkran() {
+  // Başka ekrandan dönünce yeni bilgiler beklenmeden son hali hemen çizilir; yoksa önceki ekran bir süre görünür kalır
+  if (sonAna?.kisi === S.kisi.id && sonAna.gun === bugun() && !document.body.classList.contains("ana-acik")) anaCiz(sonAna);
   // En üstte her zaman duruşmalar: bugün varsa bugünküler, yoksa sıradaki duruşma günü
   const [r, yakinDurusmalar] = await Promise.all([
     api("ben").catch(() => null),
@@ -583,9 +593,11 @@ async function anaEkran() {
     <div class="bk-liste">${bugunkuler.map((x) =>
       `<div class="satir${turSinif(x)}"><b>${h(x.saat || "—")}</b> ${turSinif(x) ? `<span class="bk-tur">${turAd(x).toLocaleUpperCase("tr-TR")}</span> ` : ""}${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · "))}${x.muvekkil ? ` <span class="bk-muv">· ${h(x.muvekkil)}</span>` : ""}</div>`).join("")}</div></div>`;
   const sonKutu = !benMi("kurucu"); // kurucu dışında Ayarlar yok: son satırı Büro Bilgileri doldurur
-  sayfa(`<img class="ust-logo ana-logo" src="logo.png" alt="${BURO}">`, `
+  const serit = ozelden.slice(0, 1).map((o) => `<a class="mesaj-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b><small>size ${o.okunmamis > 1 ? `${o.okunmamis} özel mesaj` : "özel mesaj"} yazdı${ozelden.length > 1 ? ` · ${ozelden.length - 1} kişi daha` : ""}</small></span><em>Oku ›</em></a>`).join("");
+  const baslik = `<img class="ust-logo ana-logo" src="logo.png" alt="${BURO}">`;
+  const govde = (serit) => `
     <div class="selam"><span>${new Date().getDate()} ${AYLAR[new Date().getMonth()]} ${new Date().getFullYear()} ${GUNLER[new Date().getDay()]}</span></div>
-    ${ozelden.slice(0, 1).map((o) => `<a class="mesaj-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b><small>size ${o.okunmamis > 1 ? `${o.okunmamis} özel mesaj` : "özel mesaj"} yazdı${ozelden.length > 1 ? ` · ${ozelden.length - 1} kişi daha` : ""}</small></span><em>Oku ›</em></a>`).join("")}
+    ${serit}
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
       ${/* Yaklaşan İşler ile Görevler duruşma kartının hemen altında (Kurucu Avukat, 2026-12-30) */
@@ -595,11 +607,9 @@ async function anaEkran() {
         kutu("sohbet", "", "Ekip Sohbeti", s.ozel_yeni ? `${s.ozel_yeni} özel mesaj` + (s.sohbet > s.ozel_yeni ? " · grupta yeni mesaj" : "") : s.sohbet ? "Okunmamış mesaj" : "", s.sohbet || 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
       ${kutu("buro", "", "Büro Bilgileri", "Adres, vekâlet, IBAN", 0, false, sonKutu ? "genis" : "")}
       ${benMi("kurucu") ? kutu("ayarlar", "", "Yönetim", "Kullanıcılar ve ayarlar") : ""}
-    </div>`, { geri: false });
-  // Ana ekran tek ekrana sığar (Android ve iPhone): kalan yüksekliği kutular paylaşır
-  document.body.classList.add("ana-acik");
-  const ekranaSigdir = () => { const m = $("#icerik"), u = $(".ust"); if (m && u && document.body.classList.contains("ana-acik")) m.style.height = `calc(100dvh - ${Math.round(u.getBoundingClientRect().bottom + window.scrollY)}px)`; };
-  ekranaSigdir(); window.onresize = ekranaSigdir;
+    </div>`;
+  anaCiz({ baslik, govde: govde(serit) });
+  sonAna = { kisi: k.id, gun: bugun(), baslik, govde: govde("") }; // özel mesaj şeridi saklanmaz: okunmuş olabilir
   // Ana ekran açıkken 15 sn'de bir yeni mesaj / iş var mı bakılır (bildirim kapalı telefonlar için de)
   clearInterval(sohbetZamanlayici);
   sohbetZamanlayici = setInterval(async () => {
@@ -2509,7 +2519,7 @@ function buroEkrani() {
     <div class="kart buro-iletisim" style="cursor:default"><div class="buro-adres">${h(b.adres)}</div>
       ${ikiliTus(b.adres, "📋 Adresi kopyala", `${b.adres}\n📍 ${b.harita}`)}</div>
     <div class="gun-baslik">İletişim</div>
-    ${b.telefonlar.slice(0, 1).map((t) => `<a class="kart buro-telefon" href="tel:${t.replace(/\s/g, "")}"><b>${h(t)}</b><span>📞 Ara</span></a>`).join("")}
+    ${b.telefonlar.slice(0, 1).map((t) => `<div class="kart" style="cursor:default"><div class="buro-eposta-tuslar buro-satir"><b>${h(t)}</b><a class="vekalet-kopya" href="tel:${t.replace(/\s/g, "")}">📞 Ara</a></div></div>`).join("")}
     <div id="buro-gizli"></div></div>`);
   document.body.classList.add("buro-acik");
   const sigdir = () => {
@@ -2540,8 +2550,7 @@ function buroEkrani() {
     }
     // Büro e-postası ayrı bölüm: Vekâletname bilgileri ile IBAN arasında (Kurucu Avukat, 2026-12-22)
     html += `<div class="gun-baslik">Büro e-postası</div>
-      <div class="kart buro-eposta-kart" style="cursor:default"><a class="buro-eposta-adres" href="mailto:${b.eposta}">✉️ ${h(b.eposta)}</a>
-        <div class="buro-eposta-tuslar"><a class="vekalet-kopya" href="mailto:${b.eposta}">✉️ E-posta yaz</a></div></div>`;
+      <div class="kart buro-eposta-kart" style="cursor:default"><div class="buro-eposta-tuslar buro-satir"><b class="eposta">${h(b.eposta)}</b><a class="vekalet-kopya" href="mailto:${b.eposta}">✉️ E-posta yaz</a></div></div>`;
     if (iban?.iban) html += `<div class="gun-baslik">IBAN</div>
       <div class="kart vekalet-toplu" style="cursor:default"><span class="iban">${h(iban.iban)}</span>
         ${iban.sahibi ? `<span class="alt" style="display:block">${h(iban.sahibi)}</span>` : ""}
@@ -2814,7 +2823,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !DEM
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { navigator.serviceWorker.controller?.postMessage({ tip: "temizle" }); surumDenetle(); } });
   surumDenetle();
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden) arkaPlanaGecti(); else if (!donusteAnaEkran() && !DEMO) onePlanaGeldi(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { arkaPlanaGecti(); if (!gizlenmeAyri) donusteAnaEkran(); /* çıkarken ana ekrana geçilir: geri gelince eski ekran görünmez */ } else if (!donusteAnaEkran() && !DEMO) onePlanaGeldi(); });
 // Uygulama öne gelince ekran beklemeden yenilenir: yeni mesaj sayısı ve yanıp sönen uyarılar hemen görünür
 function onePlanaGeldi() {
   if (!S.kisi) return;
