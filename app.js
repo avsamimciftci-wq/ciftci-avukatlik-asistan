@@ -605,7 +605,7 @@ async function anaEkran() {
     ${benMi(...TAKVIM_ROL) ? bugunKarti : ""}
     <div class="kutular">
       ${/* Yaklaşan İşler ile Görevler duruşma kartının hemen altında (Kurucu Avukat, 2026-12-30) */
-        benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", islerYan ? `${s.yakin_bugun} işin son günü bugün` : s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true, islerYan ? "yanip-son" : "") : ""}
+        benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", islerYan ? `${s.yakin_bugun} İşin son günü bugün` : s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true, islerYan ? "yanip-son" : "") : ""}
       ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : gorevYan ? `${s.gorev_bugun} görevin son günü bugün` : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, (benMi(...TAKVIM_ROL) ? "" : "genis ") + (gorevYan ? "yanip-son" : ""))}
       ${/* Ekip Rehberi ayrı kutu değil: sohbetin en üstünde ekip satırları durur */
         kutu("sohbet", "", "Ekip Sohbeti", s.ozel_yeni ? `${s.ozel_yeni} özel mesaj` + (s.sohbet > s.ozel_yeni ? " · grupta yeni mesaj" : "") : s.sohbet ? "Okunmamış mesaj" : "", s.sohbet || 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
