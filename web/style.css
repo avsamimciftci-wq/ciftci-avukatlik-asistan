@@ -1225,8 +1225,8 @@ body.ana-acik .bugun-kart.bugun-var h3 { font-size: clamp(11.5px, 3.1vw, 13px); 
 .sl-orta b { font-size: 16.5px; line-height: 1.2; }
 .sl-orta small { font-size: 14px; color: var(--soluk); }
 .sl-rozet { flex: none; min-width: 26px; height: 26px; box-sizing: border-box; padding: 0 7px; border-radius: 13px; background: #25d366; color: #fff; font-size: 15px; font-weight: 700; font-style: normal; line-height: 26px; text-align: center; }
-.sl-tel { flex: none; display: grid; place-items: center; width: 46px; height: 46px; margin-right: 10px; border-radius: 50%; background: #e3f4ea; color: #128c4a; }
-.sl-tel:active { background: #c3e8d1; }
+.sl-tel { flex: none; display: grid; place-items: center; width: 46px; height: 46px; margin-right: 10px; border-radius: 50%; background: #e1edfc; color: #1565c0; }
+.sl-tel:active { background: #bfd8f8; }
 .sl-tel svg { width: 23px; height: 23px; }
 @media (max-width: 389px) { .sl-ac { gap: 9px; padding-left: 9px; padding-right: 7px; } .sl-orta b { font-size: 15.5px; } .sl-tel { width: 42px; height: 42px; margin-right: 8px; } }
 /* Özel mesajda 5 saniyelik "Geri al" */
@@ -1240,3 +1240,8 @@ body.geri-al-var .sb-duvar { padding-bottom: 64px; }
 .sb-grup-avatar .ekip-logo { width: 74px; height: auto; margin: 0; object-fit: contain; }
 .sl-grup .sl-resim { width: 112px; height: auto; display: flex; align-items: center; }
 .sl-grup .sl-resim .ekip-logo { width: 112px; }
+.kutu small:empty { display: none; }
+/* Grubun adı uzun: başlıkta iki satıra geçer, kesilmez */
+body.sohbet-acik:not(.sohbet-ozel) .sb-baslik b { white-space: normal; line-height: 1.15; text-wrap: balance; }
+body.sohbet-acik:not(.sohbet-ozel) .sb-baslik:has(.ekip-logo) b { font-size: clamp(13.5px, 3.9vw, 17px); }
+@media (max-width: 389px) { body.sohbet-acik .sb-grup-avatar .ekip-logo { width: 60px; } }
