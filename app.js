@@ -842,7 +842,7 @@ async function gorevlerEkrani(alt) {
   sayfa("Görevler", `
     <div class="sekmeler">${sekmeler.map(([k, a]) => `<button class="sekme ${k === sekme ? "secili" : ""}" onclick="git('gorevler${k === "hepsi" ? "" : "-" + k}')">${a}</button>`).join("")}</div>
     <div id="liste">${bos("⏳", "Yükleniyor…")}</div>
-    <button class="dugme yuzen" onclick="gorevForm()">${benMi(...GOREV_VEREN) ? "+ İş ver" : "+ Not al"}</button>`);
+    <button class="dugme yuzen" onclick="gorevForm()">${benMi(...GOREV_VEREN) ? "+ İş Ver" : "+ Not Al"}</button>`);
   try {
     const { gorevler } = await api("gorev_liste", sekme === "yapilan" ? { kapsam: "hepsi", yapilanlar: true } : { kapsam: sekme });
     if (!gorevler.length) { $("#liste").innerHTML = bos(sekme === "yapilan" ? "🗂️" : "🎉", sekme === "bana" ? "Açık işiniz yok." : sekme === "hepsi" ? "Büroda açık iş yok." : "Kayıt yok."); return; }
@@ -915,7 +915,7 @@ function gorevDetay(t, sekme) {
 }
 function gorevForm() {
   const veren = benMi(...GOREV_VEREN), b = bugun();
-  const p = pencere(`<form id="f"><h2>${veren ? "İş ver" : "Kendime not"}</h2>
+  const p = pencere(`<form id="f"><h2>${veren ? "İş Ver" : "Kendime Not"}</h2>
     ${veren ? `<label class="alan"><span>Kime</span><select name="atanan_id" required><option value="herkes" selected>Herkes</option>${kisiSecenekleri(null)}</select></label>` : `<input type="hidden" name="atanan_id" value="${S.kisi.id}">`}
     <!-- Ekler ve gün: WhatsApp gibi ataş simgesi, yalnız Acil ve küçük takvim (Kurucu Avukat, 2027-01-02) -->
     <label class="alan gorev-is"><span>İş</span><textarea name="is" rows="4" placeholder="Örn. 2026/45 E. dosyasından tensip zaptını al. Pazartesi hatırlat."></textarea>

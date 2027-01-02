@@ -1,5 +1,5 @@
 // Bildirimleri gösterir ve uygulama kabuğunu önbellekte tutar.
-const SURUM = "ca-v120";
+const SURUM = "ca-v121";
 const KABUK = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.json", "logo.png", "logo-koyu-zemin.png", "icons/ikon-192.png", "icons/ozel-logo.png", "icons/durusma.png", "icons/ekip.svg", "icons/ekip-logo.svg"];
 const PAYLASIM = "paylasim"; // galeriden / dosyalardan "Paylaş" ile gelenler, uygulama açılıp alana kadar burada bekler
 
