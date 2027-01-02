@@ -1225,12 +1225,9 @@ body.ana-acik .bugun-kart.bugun-var h3 { font-size: clamp(11.5px, 3.1vw, 13px); 
 .sl-tel:active { background: #083e96; }
 .sl-tel svg { width: 23px; height: 23px; }
 @media (max-width: 389px) { .sl-ac { gap: 9px; padding-left: 9px; padding-right: 7px; } .sl-orta b { font-size: 15.5px; } .sl-tel { width: 42px; height: 42px; margin-right: 8px; } }
-/* Özel mesajda 5 saniyelik "Geri al" */
-.geri-al { position: fixed; left: 10px; right: 10px; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 60; max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 14px; background: #1f2c34; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
-.geri-al span { flex: 1 1 auto; min-width: 0; font-size: 14.5px; line-height: 1.25; }
-.geri-al span b { display: inline-block; min-width: 24px; line-height: 24px; margin-right: 6px; border-radius: 12px; background: rgba(255,255,255,.18); text-align: center; }
-.geri-al button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 11px; background: #25d366; color: #06281a; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
-body.geri-al-var .sb-duvar { padding-bottom: 64px; }
+/* Özel mesajda "Geri al": yeni gönderilen mesaja 5 saniye içinde dokununca altında çıkar */
+.sb-geri-al { display: block; margin: 4px 4px 8px auto; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #1f2c34; color: #fff; font: inherit; font-size: 16.5px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.25); cursor: pointer; }
+.sb-geri-al:active { background: #000; }
 /* Ekip Sohbeti resmi yuvarlağa alınmaz, satıra doğru geniş durur: ekibin tamamı görünür (Kurucu Avukat, 2027-01-02) */
 .sb-grup-avatar:has(.ekip-logo), .sl-resim .sb-grup-avatar:has(.ekip-logo) { width: auto; height: auto; background: none; border-radius: 0; overflow: visible; box-shadow: none; border: 0; }
 .sb-grup-avatar .ekip-logo { width: 74px; height: auto; margin: 0; object-fit: contain; }

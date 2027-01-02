@@ -188,6 +188,7 @@
       }
       case "sohbet_duzenle": Object.assign(sohbet.find((m) => m.id === v.id), { metin: v.metin, duzenlendi_at: new Date().toISOString() }); return { tamam: true };
       case "sohbet_okundu": if (v.ile) ozelOkuma.set(ben.id + ":" + v.ile, v.son_id); else okuma.set(ben.id, v.son_id); if (v.ile && v.sakla && ozelSil[v.ile] === 2) { const s = sohbet.filter((m) => m.kisi_id === v.ile && m.alici_id === ben.id && m.id <= v.son_id).map((m) => m.id); for (const id of s) sohbet.splice(sohbet.findIndex((m) => m.id === id), 1); return { tamam: true, silinen: s }; } return { tamam: true, silinen: [] };
+      case "sohbet_geri_al": { const i = sohbet.findIndex((m) => m.id === v.id && m.kisi_id === ben.id && m.alici_id); if (i < 0) H("Mesaj okunduğu ya da süresi geçtiği için geri alınamadı."); sohbet.splice(i, 1); return { tamam: true }; }
       case "sohbet_sil": if (ben.rol === "kurucu") { sohbet.splice(sohbet.findIndex((m) => m.id === v.id), 1); return { tamam: true, tamamen: true }; }
         Object.assign(sohbet.find((m) => m.id === v.id), { metin: "", tur: "metin", yol: null, veri: null }); return { tamam: true };
       case "sohbet_toplu_sil": { if (ben.rol !== "kurucu") H("Yetkiniz yok."); const once = sohbet.length; for (const id of v.idler) { const i = sohbet.findIndex((m) => m.id === id); if (i >= 0) sohbet.splice(i, 1); } return { silinen: once - sohbet.length }; }
