@@ -326,7 +326,7 @@ async function paylasEkrani() {
     <div class="py-ekler" id="py-ekler"></div>
     <textarea class="py-yazi" id="py-yazi" rows="2" maxlength="4000" placeholder="Mesaj ekleyin (isteğe bağlı)"></textarea>
     <div class="py-kisiler">
-      <button class="py-kisi" data-kime="grup"><img class="ekip-logo" src="${ekipLogoAdres}" alt=""><b>Ekip Sohbeti<small>Bütün ekip görür</small></b><span class="py-tik">✓</span></button>
+      <button class="py-kisi" data-kime="grup"><img class="ekip-logo" src="${ekipLogoAdres}" alt=""><b>${BURO}</b><span class="py-tik">✓</span></button>
       ${kisiler.map((k) => `<button class="py-kisi" data-kime="${k.id}">${cizimAvatar(k, 46)}<b>${h(k.ad)}<small>Özel mesaj</small></b><span class="py-tik">✓</span></button>`).join("")}
     </div>
     <div class="py-alt"><button class="dugme yesil" id="py-gonder" disabled>Kime gideceğini seçin</button></div>`);
@@ -342,7 +342,7 @@ async function paylasEkrani() {
   const secimCiz = () => {
     $$(".py-kisi").forEach((b) => b.classList.toggle("secili", b.dataset.kime === P.kime));
     tus.disabled = !P.kime;
-    tus.textContent = !P.kime ? "Kime gideceğini seçin" : P.kime === "grup" ? "Ekip Sohbeti'ne gönder" : `Gönder: ${kisiAd(+P.kime)}`;
+    tus.textContent = !P.kime ? "Kime gideceğini seçin" : P.kime === "grup" ? `Gönder: ${BURO} (bütün ekip)` : `Gönder: ${kisiAd(+P.kime)}`;
   };
   $$(".py-kisi").forEach((b) => b.onclick = () => { if (P.gidiyor) return; P.kime = b.dataset.kime; secimCiz(); });
   secimCiz();
@@ -592,7 +592,7 @@ async function anaEkran() {
         benMi(...TAKVIM_ROL) ? kutu("isler", "", "Yaklaşan İşler", islerYan ? `${s.yakin_bugun} işin son günü bugün` : s.yakin ? `Bugün ve yarın · ${s.yakin}` : "Bugün ve yarın", s.yakin, true, islerYan ? "yanip-son" : "") : ""}
       ${kutu("gorevler", "", "Görevler", yeniGorev ? "Yeni görev var" : gorevYan ? `${s.gorev_bugun} görevin son günü bugün` : s.geciken ? `${s.geciken} görev gecikmede` : s.gorev ? `${s.gorev} açık görev` : "Açık görev yok", s.gorev, false, (benMi(...TAKVIM_ROL) ? "" : "genis ") + (gorevYan ? "yanip-son" : ""))}
       ${/* Ekip Rehberi ayrı kutu değil: sohbetin en üstünde ekip satırları durur */
-        kutu("sohbet", "", "Ekip Sohbeti", s.ozel_yeni ? `${s.ozel_yeni} özel mesaj` + (s.sohbet > s.ozel_yeni ? " · grupta yeni mesaj" : "") : s.sohbet ? "Okunmamış mesaj" : "Yazışma · ekip telefon, WhatsApp, e-posta", s.sohbet || 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
+        kutu("sohbet", "", "Ekip Sohbeti", s.ozel_yeni ? `${s.ozel_yeni} özel mesaj` + (s.sohbet > s.ozel_yeni ? " · grupta yeni mesaj" : "") : s.sohbet ? "Okunmamış mesaj" : "", s.sohbet || 0, false, "genis" + (s.sohbet ? " yanip-son" : ""))}
       ${kutu("buro", "", "Büro Bilgileri", "Adres, vekâlet, IBAN", 0, false, sonKutu ? "genis" : "")}
       ${benMi("kurucu") ? kutu("ayarlar", "", "Yönetim", "Kullanıcılar ve ayarlar") : ""}
     </div>`, { geri: false });
@@ -1125,10 +1125,10 @@ async function sohbetListeYenile() {
   if (!k.isConnected) return;
   // Mesajların metni listede gösterilmez; okunmamış varsa sayısı yazar. Satır sonundaki telefon doğrudan arar (Kurucu Avukat, 2027-01-02)
   const satir = ({ hedef, resim, ad, yazi, okunmamis = 0, ile, tel = "", cls = "" }) => `<div class="sl-satir ${cls}"><a class="sl-ac" href="#${hedef}"><span class="sl-resim" ${ile ? `data-kisi="${ile}"` : ""}>${resim}</span>
-      <span class="sl-orta"><b>${h(ad)}</b><small>${h(yazi)}</small></span>${okunmamis ? `<i class="sl-rozet" aria-label="${okunmamis} okunmamış mesaj">${okunmamis > 99 ? "99+" : okunmamis}</i>` : ""}</a>${tel ? `<a class="sl-tel" href="tel:+${tel}" aria-label="Ara · ${h(ad)}">${ILETISIM_IKON.tel}</a>` : ""}</div>`;
+      <span class="sl-orta"><b>${h(ad)}</b>${yazi ? `<small>${h(yazi)}</small>` : ""}</span>${okunmamis ? `<i class="sl-rozet" aria-label="${okunmamis} okunmamış mesaj">${okunmamis > 99 ? "99+" : okunmamis}</i>` : ""}</a>${tel ? `<a class="sl-tel" href="tel:+${tel}" aria-label="Ara · ${h(ad)}">${ILETISIM_IKON.tel}</a>` : ""}</div>`;
   const kisiler = (rehberOnbellek?.kisiler ?? S.kisiler).filter((p) => p.id !== S.kisi.id)
     .map((p) => ({ p, o: ozel.find((x) => x.kisi_id === p.id) })).sort((a, b) => (b.o?.son.id ?? 0) - (a.o?.son.id ?? 0));
-  const html = satir({ hedef: "sohbet-grup", cls: "sl-grup", resim: `<span class="sb-grup-avatar">${IKON.sohbet}</span>`, ad: "Ekip Sohbeti", yazi: "Bütün ekip görür", okunmamis: grup.okunmamis })
+  const html = satir({ hedef: "sohbet-grup", cls: "sl-grup", resim: `<span class="sb-grup-avatar">${IKON.sohbet}</span>`, ad: BURO, okunmamis: grup.okunmamis })
     + kisiler.map(({ p, o }) => satir({ hedef: `sohbet-${p.id}`, ile: p.id, ad: p.ad, yazi: p.unvan || ROL_AD[p.rol], okunmamis: o?.okunmamis, tel: telUluslararasi(p.telefon),
       resim: cizimAvatar(p, 50) + (gorulme?.[p.id]?.cevrimici ? `<i class="ek-nokta" title="çevrimiçi"></i>` : "") })).join("");
   // Fotoğraf adresleri her istekte yenilendiği için imzaya katılmaz
@@ -1168,7 +1168,7 @@ window.addEventListener("pagehide", () => geriAlBitir?.(true));
 // Yalnız Kurucu Avukat: grubun ya da kendi özel yazışmasının tamamını herkesten kalıcı siler (ekli dosyalar dahil).
 // Geri alınamaz olduğu için iki kez sorulur.
 async function sohbetiTemizle(karsi) {
-  const ne = karsi ? `${karsi.ad} ile özel yazışmanızın tamamı` : "Ekip Sohbeti'ndeki bütün mesajlar";
+  const ne = karsi ? `${karsi.ad} ile özel yazışmanızın tamamı` : `${BURO} grubundaki bütün mesajlar`;
   if (!(await onayla(`${ne} sizden, yazanlardan ve programdan kalıcı olarak silinecek. Fotoğraf, belge ve sesli mesajlar da silinir.`, "Devam et"))) return;
   if (!(await onayla("Bu işlem geri alınamaz. Silinsin mi?", "Evet, tamamen sil"))) return;
   try {
@@ -1226,7 +1226,7 @@ async function sohbetEkrani(alt) {
   // Birebir yazışmada: kişinin resmi ve adı, altında unvanı ya da "yazıyor…"
   const grupAvatar = karsi ? `<span class="sb-kisi-avatar" id="sb-kisi-avatar">${cizimAvatar(karsi, 40)}</span>` : `<span class="sb-grup-avatar">${IKON.sohbet}</span>`;
   SB.uyeler = karsi ? (karsi.unvan || ROL_AD[karsi.rol]) : S.kisiler.map((k) => hitap(k.ad).replace(/^Av\.\s*/, "")).join(", ");
-  sayfa(`<span class="sb-baslik" id="sb-baslik">${grupAvatar}<span><b>${karsi ? h(karsi.ad.replace(/^(Stj\.\s*)?Av\.\s*/, "")) : "Ekip Sohbeti"}</b><small id="sb-alt">${h(SB.uyeler)}</small></span></span>`,
+  sayfa(`<span class="sb-baslik" id="sb-baslik">${grupAvatar}<span><b>${karsi ? h(karsi.ad.replace(/^(Stj\.\s*)?Av\.\s*/, "")) : BURO}</b><small id="sb-alt">${h(SB.uyeler)}</small></span></span>`,
     `<div class="sb-duvar" id="sohbet"><div class="sohbet-yukleniyor">${bos("⏳", "Yükleniyor…")}</div></div>
     <button class="sb-asagi" id="sb-asagi" hidden aria-label="En alta in">⌄<span class="rozet" id="sb-yeni" hidden></span></button>
     <div class="sb-yazma"><div class="sb-ic">
@@ -1951,7 +1951,7 @@ async function mesajIlet(x) {
     const blob = await (await fetch(adres)).blob();
     const ad = x.dosya_adi || (x.tur === "resim" ? "fotograf.jpg" : x.tur === "ses" ? "sesli-mesaj.webm" : "belge");
     const dosya = new File([blob], ad, { type: blob.type });
-    if (navigator.canShare?.({ files: [dosya] })) return await navigator.share({ files: [dosya], text: `${kim} · Ekip Sohbeti` });
+    if (navigator.canShare?.({ files: [dosya] })) return await navigator.share({ files: [dosya], text: `${kim} · ${BURO}` });
     // Paylaşma yoksa dosyayı indir
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = ad; a.click();
   } catch (e) { if (e?.name !== "AbortError") hata(e); }
