@@ -984,7 +984,7 @@ function gorevForm() {
   $$("[data-gek]", f).forEach((b) => b.onclick = () => (ekMenu(false), {
     galeri: () => $("#galeri-dosya", f).click(),
     kamera: () => $("#kamera-dosya", f).click(),
-    belge: () => $("#belge-dosya", f).click(),
+    belge: () => belgeSec($("#belge-dosya", f)),
     kisi: () => ekSiniri() && kisiGonder(async (ad, tel) => { ekler.push({ tur: "kisi", ad, tel }); ekCiz(); }, "👤 Kişi ekle", "Ekle"),
     konum: () => ekSiniri() && konumGonder(async (k) => { ekler.push({ tur: "konum", ...k }); ekCiz(); }, "Mevcut konumu ekle"),
   })[b.dataset.gek]());
@@ -1342,7 +1342,7 @@ async function sohbetEkrani(alt) {
   }
   $$("[data-ek]", panel).forEach((b) => b.onclick = () => {
     panelKapat();
-    ({ galeri: () => $("#galeri-dosya").click(), kamera: () => $("#kamera-dosya").click(), belge: () => $("#dosya").click(),
+    ({ galeri: () => $("#galeri-dosya").click(), kamera: () => $("#kamera-dosya").click(), belge: () => belgeSec($("#dosya")),
       konum: konumGonder, kisi: kisiGonder, anket: anketForm, etkinlik: etkinlikForm })[b.dataset.ek]();
   });
   $("#kamera").onclick = () => $("#kamera-dosya").click();
@@ -1868,6 +1868,26 @@ async function ozelGonder(tur, metin, veri) {
   if (SB.ekranNo === ekranNo) yanitBirak();
   await api("sohbet_gonder", { tur, metin, veri, yanit_id, ile });
   if (SB.ekranNo === ekranNo) await sohbetYenile(false, true);
+}
+// Belge: Android'de dosya kutusu araya kamera/video seçenekleri koyar. Dosya seçici doğrudan açılır, seçilenler
+// kutuya konup aynı yoldan işlenir (Kurucu Avukat, 2027-01-02). iPhone ve bilgisayarda kutunun kendisi açılır.
+async function belgeSec(kutu) {
+  if (!/Android/i.test(navigator.userAgent)) return kutu.click();
+  // Seçici yoksa: tek tür verilince kamera sorulmaz (PDF, Word, Excel, UDF, zip)
+  const yedek = () => { kutu.accept = "application/*"; kutu.click(); };
+  if (!window.showOpenFilePicker) return yedek();
+  try {
+    disariCikiyor();
+    const secilenler = await window.showOpenFilePicker({ multiple: kutu.multiple });
+    const dt = new DataTransfer();
+    for (const s of secilenler) dt.items.add(await s.getFile());
+    if (!kutu.isConnected || !dt.files.length) return;
+    kutu.files = dt.files;
+    kutu.dispatchEvent(new Event("change"));
+  } catch (er) {
+    if (er?.name === "AbortError") return; // vazgeçildi
+    if (navigator.userActivation?.isActive) yedek(); else toast("Dosya açılamadı. Bir daha deneyin.", true);
+  }
 }
 // Konum ve kişi seçimi hem sohbette hem görev formunda kullanılır: secince(veri) çağrılır
 function konumGonder(secince = (konum) => ozelGonder("konum", "", konum), dugmeYazi = "Mevcut konumu gönder") {
