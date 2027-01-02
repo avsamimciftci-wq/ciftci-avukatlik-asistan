@@ -1125,14 +1125,14 @@ body.sb-secim .sb-balon.secili .sb-sec-daire { background: #00a884; border-color
 /* ===== 2026-12-30: Ekip Sohbeti logosu: ekibin çizgi film resmi (icons/ekip-logo.svg, kendi içinde hareketli) ===== */
 .ekip-logo { display: block; aspect-ratio: 284 / 129; height: auto; }
 body.ana-acik .kutu.r-sohbet { gap: 3px !important; padding-top: 5px; padding-bottom: 5px; }
-body.ana-acik .kutu.r-sohbet .ekip-logo { height: clamp(64px, 11.2dvh, 104px); width: auto; }
+body.ana-acik .kutu.r-sohbet .ekip-logo { height: clamp(77px, 13.44dvh, 125px); width: auto; }
 .sb-baslik:has(.sb-grup-avatar .ekip-logo) { gap: 6px; }
 .sb-baslik:has(.sb-grup-avatar .ekip-logo) b { font-size: 15px; letter-spacing: -.01em; }
 .sb-grup-avatar:has(.ekip-logo) { width: 44px; height: 44px; background: #fffaf0; overflow: hidden; }
 .sb-grup-avatar .ekip-logo { width: 88px; height: 40px; margin-left: 12px; max-width: none; border-radius: 0; object-fit: cover; flex: none; margin-top: 8px; }
 @media (max-height: 700px) {
   body.ana-acik .kutu.r-sohbet { gap: 1px !important; padding-top: 3px; padding-bottom: 3px; }
-  body.ana-acik .kutu.r-sohbet .ekip-logo { height: 54px; }
+  body.ana-acik .kutu.r-sohbet .ekip-logo { height: 65px; }
 }
 /* Büyüyen logo sığsın: ana ekranda her satır en az içeriği kadar yüksek, kalan yer eşit paylaşılır */
 body.ana-acik .kutular { grid-auto-rows: minmax(min-content, 1fr); }
@@ -1245,3 +1245,6 @@ body.geri-al-var .sb-duvar { padding-bottom: 64px; }
 body.sohbet-acik:not(.sohbet-ozel) .sb-baslik b { white-space: normal; line-height: 1.15; text-wrap: balance; }
 body.sohbet-acik:not(.sohbet-ozel) .sb-baslik:has(.ekip-logo) b { font-size: clamp(13.5px, 3.9vw, 17px); }
 @media (max-width: 389px) { body.sohbet-acik .sb-grup-avatar .ekip-logo { width: 60px; } }
+.sl-grup .sl-orta b { white-space: nowrap; }
+@media (max-width: 389px) { .sl-grup .sl-resim, .sl-grup .sl-resim .ekip-logo { width: 102px; } }
+@media (max-width: 349px) { .sl-grup .sl-resim, .sl-grup .sl-resim .ekip-logo { width: 66px; } .sl-grup .sl-orta b { font-size: 14.5px; } }
