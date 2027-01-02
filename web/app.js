@@ -597,7 +597,7 @@ async function anaEkran() {
     <div class="bk-liste">${bugunkuler.map((x) =>
       `<div class="satir${turSinif(x)}"><b>${h(x.saat || "—")}</b> ${turSinif(x) ? `<span class="bk-tur">${turAd(x).toLocaleUpperCase("tr-TR")}</span> ` : ""}${h([x.mahkeme, x.esas_no].filter(Boolean).join(" · "))}${x.muvekkil ? ` <span class="bk-muv">· ${h(x.muvekkil)}</span>` : ""}</div>`).join("")}</div></div>`;
   const sonKutu = !benMi("kurucu"); // kurucu dışında Ayarlar yok: son satırı Büro Bilgileri doldurur
-  const serit = ozelden.slice(0, 1).map((o) => `<a class="mesaj-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b><small>size ${o.okunmamis > 1 ? `${o.okunmamis} özel mesaj` : "özel mesaj"} yazdı${ozelden.length > 1 ? ` · ${ozelden.length - 1} kişi daha` : ""}</small></span><em>Oku ›</em></a>`).join("");
+  const serit = ozelden.slice(0, 1).map((o) => `<a class="mesaj-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b>${ozelden.length > 1 ? `<small>+ ${ozelden.length - 1} kişi daha</small>` : ""}</span><em>Oku ›</em></a>`).join("");
   const baslik = `<img class="ust-logo ana-logo" src="logo.png" alt="${BURO}">`;
   const govde = (serit) => `
     <div class="selam"><span>${new Date().getDate()} ${AYLAR[new Date().getMonth()]} ${new Date().getFullYear()} – <em>${GUNLER[new Date().getDay()]}</em></span></div>
@@ -1140,7 +1140,7 @@ async function ozelUyariGuncelle() {
   const { ozel } = await api("sohbet_ozet");
   if (!k.isConnected) return;
   const yeni = ozel.filter((o) => o.okunmamis > 0 && S.kisiler.some((x) => x.id === o.kisi_id));
-  const html = yeni.map((o) => `<a class="sb-ozel-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b> size özel mesaj yazdı${o.okunmamis > 1 ? ` (${o.okunmamis})` : ""}</span><em>Aç ›</em></a>`).join("");
+  const html = yeni.map((o) => `<a class="sb-ozel-serit yanar" href="#sohbet-${o.kisi_id}">${OZEL_LOGO}<span><b>${h(kisiAd(o.kisi_id))}</b>${o.okunmamis > 1 ? ` (${o.okunmamis})` : ""}</span><em>Aç ›</em></a>`).join("");
   if (k.dataset.imza !== html) { k.innerHTML = html; k.dataset.imza = html; k.hidden = !html; }
 }
 // Sohbet listesi, WhatsApp'taki gibi: en üstte büro grubu, altında kişiler (sabit sırayla).
