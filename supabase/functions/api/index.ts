@@ -472,7 +472,9 @@ async function isle(g: any, ip: string): Promise<unknown> {
       const varsayilan = resimler.length ? "📷 Fotoğraflı iş" : ilkEk?.tur === "dosya" ? "📄 " + ilkEk.ad : ilkEk?.tur === "kisi" ? "👤 " + ilkEk.ad : ilkEk ? "📍 Konum" : "";
       const v = { baslik: baslik || varsayilan, aciklama: temiz(g.aciklama, 2000), veren_id: ben.id, atanan_id: atanan,
         son_tarih: gunMu(g.son_tarih), oncelik: g.oncelik === "acil" ? "acil" : "normal", resimler, ekler,
-        hatirlat_at: hatirlatmaZamani(`${baslik}\n${temiz(g.aciklama, 2000)}`)?.toISOString() ?? null };
+        // Yazıdaki gün önceliklidir; yoksa seçilen son günün sabahı 09:00
+        hatirlat_at: (hatirlatmaZamani(`${baslik}\n${temiz(g.aciklama, 2000)}`)?.toISOString()
+          ?? ((gunMu(g.son_tarih) ?? "") > trGun() ? `${gunMu(g.son_tarih)}T06:00:00.000Z` : null)) as string | null };
       const { data, error } = await db.from("gorevler").insert(v).select("id").single();
       if (error) throw error;
       const kime = atanan === null ? "Herkes" : (await kisiAdlari()).find((k: any) => k.id === atanan)?.ad ?? "";

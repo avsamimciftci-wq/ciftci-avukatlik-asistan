@@ -917,25 +917,36 @@ function gorevForm() {
   const veren = benMi(...GOREV_VEREN), b = bugun();
   const p = pencere(`<form id="f"><h2>${veren ? "İş ver" : "Kendime not"}</h2>
     ${veren ? `<label class="alan"><span>Kime</span><select name="atanan_id" required><option value="herkes" selected>Herkes</option>${kisiSecenekleri(null)}</select></label>` : `<input type="hidden" name="atanan_id" value="${S.kisi.id}">`}
-    <label class="alan"><span>İş</span><textarea name="is" rows="4" placeholder="Örn. 2026/45 E. dosyasından tensip zaptını al. Pazartesi hatırlat."></textarea></label>
-    <div class="alan"><span>Ekle (isteğe bağlı)</span>
-      <div class="gorev-ek-izgara">${GOREV_EK.map(([k, ad, renk, ik]) => `<button type="button" class="sb-ek-tus" data-gek="${k}"><span class="sb-ek-ik" style="color:${renk}">${ik}</span><span>${ad}</span></button>`).join("")}</div>
+    <!-- Ekler ve gün: WhatsApp gibi ataş simgesi, yalnız Acil ve küçük takvim (Kurucu Avukat, 2027-01-02) -->
+    <label class="alan gorev-is"><span>İş</span><textarea name="is" rows="4" placeholder="Örn. 2026/45 E. dosyasından tensip zaptını al. Pazartesi hatırlat."></textarea>
+      <button type="button" class="gorev-atas" id="atas" aria-label="Ekle" aria-expanded="false"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.9-2.8l8.5-8.5"/></svg></button></label>
+    <div class="alan gorev-ekler">
+      <div class="gorev-ek-izgara" id="ek-menu" hidden>${GOREV_EK.map(([k, ad, renk, ik]) => `<button type="button" class="sb-ek-tus" data-gek="${k}"><span class="sb-ek-ik" style="color:${renk}">${ik}</span><span>${ad}</span></button>`).join("")}</div>
       <div class="gorev-resimler" id="onizle"></div>
       <div id="ek-liste"></div>
       <input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
       <input type="file" id="galeri-dosya" accept="image/*" multiple hidden>
       <input type="file" id="belge-dosya" multiple hidden></div>
-    <!-- Tarih kutusu ve "Bugün" kaldırıldı: bugünkü iş için Acil (Kurucu Avukat, 2026-12-23) -->
-    <div class="alan"><span>Son gün (isteğe bağlı)</span><input type="hidden" name="son_tarih" value="">
-      <div class="secenekler gorev-gun"><label><input type="checkbox" name="oncelik" value="acil"><span>🔴 Acil</span></label>${[["Yarın", gunEkle(b, 1)], ["3 gün", gunEkle(b, 3)], ["1 hafta", gunEkle(b, 7)]].map(([a, g]) =>
-        `<label><input type="radio" name="hizli" value="${g}"><span>${a}</span></label>`).join("")}</div></div>
+    <div class="alan"><input type="hidden" name="son_tarih" value="">
+      <div class="secenekler gorev-gun"><label><input type="checkbox" name="oncelik" value="acil"><span>🔴 Acil</span></label>
+        <label class="gun-sec"><span id="gun-yazi">📅 Gün seç</span><input type="date" id="gun-sec" min="${b}" aria-label="Takvimden gün seç"></label></div>
+      <p class="alt gun-not" id="gun-not" hidden><span></span> <button type="button" id="gun-sil">Kaldır</button></p></div>
     <div class="dugmeler"><button type="button" class="dugme ikincil" data-kapat>Vazgeç</button><button class="dugme" id="gonder">${veren ? "Gönder" : "Kaydet"}</button></div></form>`);
   const f = $("#f", p);
-  // Gün seçimi: seçili güne yeniden dokununca kaldırılır (son gün yok)
-  $$("[name=hizli]", f).forEach((r) => {
-    r.closest("label").onpointerdown = () => { r.dataset.secili = r.checked ? "1" : ""; };
-    r.onclick = () => { if (r.dataset.secili) { r.checked = false; r.dataset.secili = ""; } f.son_tarih.value = r.checked ? r.value : ""; };
-  });
+  const ekMenu = (ac) => { $("#ek-menu", f).hidden = !ac; $("#atas", f).setAttribute("aria-expanded", ac); };
+  $("#atas", f).onclick = (e) => { e.preventDefault(); ekMenu($("#ek-menu", f).hidden); };
+  // Takvimden gün: herhangi bir gün seçilebilir; seçilen gün sabah 09:00'da sunucu herkese hatırlatır (Kurucu Avukat, 2027-01-02)
+  const takvim = $("#gun-sec", f);
+  const gunKoy = (g) => {
+    f.son_tarih.value = takvim.value = g;
+    takvim.parentElement.classList.toggle("secili", !!g);
+    $("#gun-yazi", f).textContent = "📅 " + (g ? gunAdi(g) : "Gün seç");
+    $("#gun-not", f).hidden = !g;
+    $("#gun-not span", f).textContent = g > b ? "⏰ Sabah 09:00'da hatırlatılacak." : "Son gün bugün.";
+  };
+  $("#gun-sil", f).onclick = () => gunKoy("");
+  takvim.onclick = () => { try { takvim.showPicker?.(); } catch { /* telefon takvimi kendisi açar */ } };
+  takvim.onchange = () => { if (takvim.value && takvim.value < b) { toast("Geçmiş bir gün seçilemez."); takvim.value = ""; } gunKoy(takvim.value); };
   // Fotoğraflar: kamera ya da galeri, en çok 6; gönderirken yüklenir
   const secilen = [];
   const onizle = () => {
@@ -969,7 +980,7 @@ function gorevForm() {
     }
     e.target.value = ""; ekCiz(); onizle();
   };
-  $$("[data-gek]", f).forEach((b) => b.onclick = () => ({
+  $$("[data-gek]", f).forEach((b) => b.onclick = () => (ekMenu(false), {
     galeri: () => $("#galeri-dosya", f).click(),
     kamera: () => $("#kamera-dosya", f).click(),
     belge: () => $("#belge-dosya", f).click(),
@@ -980,7 +991,7 @@ function gorevForm() {
   f.onsubmit = async (e) => {
     e.preventDefault();
     if (!String(f.is.value).trim() && !secilen.length && !ekler.length) { toast("İşi yazın ya da bir şey ekleyin."); f.is.focus(); return; }
-    const v = formVeri(f); delete v.hizli;
+    const v = formVeri(f);
     // Acil ve gün seçilmediyse son gün bugündür ("Bugün" tuşu yerine Acil — Kurucu Avukat, 2026-12-23)
     if (v.oncelik === "acil" && !v.son_tarih) v.son_tarih = b;
     // Tek kutu: ilk satır işin başlığı olur (listede görünen), metnin tamamı da açıklamada kalır
