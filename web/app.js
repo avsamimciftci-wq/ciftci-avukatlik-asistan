@@ -2513,8 +2513,7 @@ function buroEkrani() {
     // Büro e-postası ayrı bölüm: Vekâletname bilgileri ile IBAN arasında (Kurucu Avukat, 2026-12-22)
     html += `<div class="gun-baslik">Büro e-postası</div>
       <div class="kart buro-eposta-kart" style="cursor:default"><a class="buro-eposta-adres" href="mailto:${b.eposta}">✉️ ${h(b.eposta)}</a>
-        <div class="buro-eposta-tuslar"><a class="vekalet-kopya" href="mailto:${b.eposta}">✉️ E-posta yaz</a>
-          <a class="vekalet-kopya wa" href="${waPaylas(b.eposta)}" target="_blank" rel="noopener">${ILETISIM_IKON.wa} WhatsApp</a></div></div>`;
+        <div class="buro-eposta-tuslar"><a class="vekalet-kopya" href="mailto:${b.eposta}">✉️ E-posta yaz</a></div></div>`;
     if (iban?.iban) html += `<div class="gun-baslik">IBAN</div>
       <div class="kart vekalet-toplu" style="cursor:default"><span class="iban">${h(iban.iban)}</span>
         ${iban.sahibi ? `<span class="alt" style="display:block">${h(iban.sahibi)}</span>` : ""}
