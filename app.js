@@ -1214,7 +1214,7 @@ async function sohbetiTemizle(karsi) {
   } catch (e) { hata(e); }
 }
 // Özel mesajların okunduktan sonra kendiliğinden silinmesi: süreyi yalnız Kurucu Avukat seçer (2026-12-30). Silmeyi sunucu yapar.
-const OZEL_SIL = [[0, "Kapalı"], [2, "Hemen sonra"], [60, "1 saat sonra"], [1440, "1 gün sonra"], [10080, "1 hafta sonra"]];
+const OZEL_SIL = [[0, "Kapalı"], [2, "Hemen sonra"], [1, "1 dakika sonra"], [60, "1 saat sonra"]];
 const ozelSilYaz = (dk) => (OZEL_SIL.find(([d]) => d === dk) || OZEL_SIL[0])[1].toLocaleLowerCase("tr");
 // Her yazışmanın süresi ayrıdır; yalnız kendi yazışmaları için seçer, başkalarının yazışmalarından mesaj silinmez
 async function ozelSilPenceresi(ile, bitince = () => {}) {
@@ -1229,7 +1229,8 @@ async function ozelSilPenceresi(ile, bitince = () => {}) {
     const dakika = Number($("input[name=ozelsil]:checked", p)?.value ?? simdi);
     if (dakika === simdi) return p.remove();
     // Süre kısalırsa daha önce okunmuş olanlar da hemen silinebilir: ayrıca sorulur
-    if (dakika && simdi && dakika < simdi && !(await onayla("Süreyi kısaltınca, yeni süresi dolmuş okunmuş mesajlar birkaç dakika içinde silinir. Devam edilsin mi?", "Evet, kısalt"))) return;
+    const sira = (d) => OZEL_SIL.findIndex(([x]) => x === d); // kısadan uzuna
+    if (dakika && simdi && sira(dakika) < sira(simdi) && !(await onayla("Süreyi kısaltınca, yeni süresi dolmuş okunmuş mesajlar birkaç dakika içinde silinir. Devam edilsin mi?", "Evet, kısalt"))) return;
     try { await api("ozel_sil_ayar", { ile, dakika }); p.remove(); toast(dakika ? `${kisiAd(ile)}: mesajlar okunduktan ${ozelSilYaz(dakika)} silinecek.` : `${kisiAd(ile)}: otomatik silme kapatıldı.`); bitince(); } catch (e) { hata(e); }
   };
 }
